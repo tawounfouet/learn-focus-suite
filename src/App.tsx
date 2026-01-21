@@ -12,6 +12,10 @@ import LessonPage from "./pages/LessonPage";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
+import CreateCourse from "./pages/instructor/CreateCourse";
+import InstructorMyCourses from "./pages/instructor/MyCourses";
+import InstructorStudents from "./pages/instructor/Students";
+import InstructorAnalytics from "./pages/instructor/Analytics";
 
 const queryClient = new QueryClient();
 
@@ -30,9 +34,11 @@ const App = () => (
           
           {/* Instructor Routes */}
           <Route path="/instructor" element={<InstructorDashboard />} />
-          <Route path="/instructor/courses" element={<InstructorDashboard />} />
-          <Route path="/instructor/students" element={<InstructorDashboard />} />
-          <Route path="/instructor/analytics" element={<InstructorDashboard />} />
+          <Route path="/instructor/courses" element={<InstructorMyCourses />} />
+          <Route path="/instructor/courses/create" element={<CreateCourse />} />
+          <Route path="/instructor/courses/:id/edit" element={<CreateCourse />} />
+          <Route path="/instructor/students" element={<InstructorStudents />} />
+          <Route path="/instructor/analytics" element={<InstructorAnalytics />} />
           
           {/* Admin Routes */}
           <Route path="/admin" element={<AdminDashboard />} />
