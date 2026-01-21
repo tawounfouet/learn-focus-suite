@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { currentUser } from '@/mock/data';
+import { useSidebarContext } from './DashboardLayout';
 
 interface NavItem {
   icon: React.ElementType;
@@ -50,7 +50,7 @@ const bottomNav: NavItem[] = [
 ];
 
 export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+  const { collapsed, setCollapsed } = useSidebarContext();
   const location = useLocation();
 
   const getNavItems = () => {
