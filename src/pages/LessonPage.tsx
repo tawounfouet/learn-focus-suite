@@ -13,7 +13,9 @@ import {
   Download,
   MessageSquare,
   BookOpen,
+  X,
 } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { courses, courseModules } from '@/mock/data';
@@ -22,7 +24,8 @@ import { cn } from '@/lib/utils';
 export default function LessonPage() {
   const { id } = useParams();
   const course = courses.find((c) => c.id === id) || courses[0];
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const isMobile = useIsMobile();
+  const [sidebarOpen, setSidebarOpen] = useState(!isMobile);
   const [activeLesson, setActiveLesson] = useState(courseModules[1].lessons[2]);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -39,7 +42,7 @@ export default function LessonPage() {
   return (
     <div className="min-h-screen bg-background flex">
       {/* Main Content */}
-      <div className={cn('flex-1 flex flex-col', sidebarOpen && 'mr-80')}>
+      <div className={cn('flex-1 flex flex-col', sidebarOpen && !isMobile && 'mr-80')}>
         {/* Top Bar */}
         <div className="h-14 bg-card border-b border-border flex items-center justify-between px-4">
           <div className="flex items-center gap-4">
@@ -198,17 +201,38 @@ export default function LessonPage() {
         </div>
       </div>
 
+      {/* Mobile Overlay */}
+      {sidebarOpen && isMobile && (
+        <div 
+          className="fixed inset-0 bg-foreground/50 z-40"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* Sidebar */}
       {sidebarOpen && (
-        <aside className="fixed right-0 top-0 bottom-0 w-80 bg-card border-l border-border flex flex-col">
+        <aside className={cn(
+          "fixed right-0 top-0 bottom-0 w-80 bg-card border-l border-border flex flex-col z-50",
+          isMobile && "w-full max-w-80"
+        )}>
           {/* Header */}
-          <div className="p-4 border-b border-border">
-            <h2 className="font-semibold text-foreground">Contenu du cours</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {progress}% terminé · {completedLessons}/{totalLessons} leçons
-            </p>
-            <ProgressBar value={progress} size="sm" className="mt-2" />
+          <div className="p-4 border-b border-border flex items-center justify-between">
+            <div>
+              <h2 className="font-semibold text-foreground">Contenu du cours</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {progress}% terminé · {completedLessons}/{totalLessons} leçons
+              </p>
+            </div>
+            {isMobile && (
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="p-2 hover:bg-secondary rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5 text-muted-foreground" />
+              </button>
+            )}
           </div>
+          <ProgressBar value={progress} size="sm" className="mx-4 mb-2" />
 
           {/* Modules */}
           <div className="flex-1 overflow-y-auto">
