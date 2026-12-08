@@ -1,0 +1,846 @@
+# LearnHub — API REST v1
+
+> Version du 8 décembre 2026. Le contrat qui fait foi est le fichier `openapi.json` généré par FastAPI ; ce document en donne la conception. Voir aussi [`DATA_MODEL.md`](./DATA_MODEL.md), [`STACK.md`](./STACK.md) et [`ROADMAP.md`](./ROADMAP.md).
+
+## En bref
+
+- **63 endpoints** sous `/api/v1`, répartis en 5 domaines.
+- Chacune des **34 fonctions** de `src/data/api.ts` (maquette) a son équivalent ; la colonne « Remplace » l'indique.
+- Le front utilise un **client TypeScript généré** depuis `openapi.json` ; les noms de champs restent ceux des types de la maquette.
+
+| Domaine | Endpoints | Jalon |
+| --- | --- | --- |
+| [Authentification et compte](#1-authentification-et-compte) | 12 | J1 |
+| [Catalogue et contenu](#2-catalogue-et-contenu) | 11 | J1, J2 |
+| [Apprentissage](#3-apprentissage-certificats-et-notifications) | 14 | J2, J4 |
+| [Formateur](#4-formateur) | 17 | J3, J4, v1.1 |
+| [Administration](#5-administration) | 9 | J3, J4 |
+
+---
+
+## Conventions
+
+### Format
+
+- Requêtes et réponses en JSON (`application/json`), champs en `camelCase`.
+- Dates en ISO 8601 UTC (`2027-01-04T09:30:00Z`) ; jours locaux en `YYYY-MM-DD`.
+- Montants en centimes, entiers (`priceCents: 4900` = 49,00 €), toujours TTC.
+- Identifiants : UUID v7 en texte. Les cours acceptent aussi leur `slug` en lecture.
+
+### Authentification
+
+- Session par cookie `lh_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), posé par `POST /auth/login`.
+- Toute requête qui modifie des données (`POST`, `PUT`, `PATCH`, `DELETE`) envoie l'en-tête **`X-CSRF-Token`**, dont la valeur est renvoyée par `GET /me` et par `POST /auth/login`. L'en-tête `Origin` est aussi vérifié.
+- Exceptions : les webhooks (`/webhooks/*`), authentifiés par signature.
+
+### Niveaux d'accès
+
+| Niveau | Signification |
+| --- | --- |
+| public | Aucune session nécessaire |
+| connecté | Session valide, compte actif |
+| vérifié | Connecté **et** e-mail vérifié |
+| inscrit actif | Inscription `active` au cours concerné |
+| propriétaire | La ressource appartient à l'utilisateur |
+| formateur du cours | Le cours appartient au formateur connecté |
+| admin | Rôle `admin` |
+
+Une ressource à laquelle l'utilisateur n'a pas droit répond **404** et non 403, pour ne pas en révéler l'existence.
+
+### Pagination
+
+Listes paginées par curseur : `?limit=20&cursor=…` (20 par défaut, 50 au maximum).
+
+```json
+{ "items": [ ... ], "nextCursor": "eyJpZCI6Ij..." }
+```
+
+`nextCursor` vaut `null` sur la dernière page.
+
+### Idempotence
+
+L'en-tête `Idempotency-Key` (UUID choisi par le client) est accepté sur `POST /courses/{id}/enrollments` et `POST /courses/{id}/checkout`. Rejouer la même clé dans les 24 h renvoie la première réponse.
+
+### Erreurs
+
+Format RFC 9457 (`application/problem+json`) :
+
+```json
+{
+  "type": "https://learnhub.example/errors/validation_error",
+  "title": "Données invalides",
+  "status": 422,
+  "code": "validation_error",
+  "detail": "Ajoutez au moins une leçon avant de soumettre le cours.",
+  "errors": [{ "field": "modules", "message": "Au moins une leçon est requise." }]
+}
+```
+
+| Code | Statut | Cas |
+| --- | --- | --- |
+| `unauthenticated` | 401 | Pas de session, ou session expirée |
+| `invalid_credentials` | 401 | E-mail ou mot de passe incorrect |
+| `account_suspended` | 401 | Compte suspendu |
+| `csrf_failed` | 403 | En-tête `X-CSRF-Token` absent ou invalide |
+| `email_not_verified` | 403 | Action réservée aux comptes vérifiés |
+| `forbidden` | 403 | Rôle insuffisant sur une ressource dont l'existence est publique |
+| `not_found` | 404 | Ressource absente ou non accessible |
+| `payment_required` | 402 | Inscription directe à un cours payant |
+| `conflict` | 409 | Conflit générique (e-mail déjà utilisé, etc.) |
+| `lesson_in_use` | 409 | Suppression d'une leçon déjà suivie (R10) |
+| `course_in_review` | 409 | Modification d'un cours en cours de modération |
+| `youtube_pending` | 409 | Publication d'un cours dont une vidéo attend son identifiant YouTube |
+| `last_admin` | 409 | Rétrograder, suspendre ou supprimer le dernier admin actif |
+| `validation_error` | 422 | Corps ou paramètres invalides, détail par champ |
+| `withdrawal_waiver_required` | 422 | Paiement sans renonciation au délai de rétractation |
+| `unsupported_media` | 422 | Type ou taille de fichier refusé |
+| `rate_limited` | 429 | Limite de débit dépassée (en-tête `Retry-After`) |
+
+### Limites de débit
+
+| Route | Limite |
+| --- | --- |
+| `POST /auth/login` | 10 par minute et par IP ; verrouillage temporaire après 10 échecs sur un compte |
+| `POST /auth/register`, `/auth/password/forgot` | 5 par heure et par IP |
+| `POST /auth/verify-email/resend` | 3 par heure et par compte |
+| Toutes les autres routes | 120 par minute et par session |
+
+---
+
+## Schémas communs
+
+Notation TypeScript, identique au client généré. Les champs facultatifs portent `?`.
+
+```ts
+type Role = "learner" | "instructor" | "admin";
+type CourseStatus = "draft" | "review" | "published" | "archived";
+type CourseLevel = "beginner" | "intermediate" | "advanced";
+type LessonType = "video" | "reading" | "quiz" | "exercise";
+type LessonAccess = "public" | "enrolled";
+type VideoTier = "public" | "enrolled" | "protected";
+
+interface PublicUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  bio: string;
+  avatarUrl?: string;          // URL R2 pré-signée
+}
+
+interface Me extends PublicUser {
+  email: string;
+  emailVerified: boolean;
+  status: "active" | "suspended";
+  location: string;
+  timezone: string;            // IANA, ex. "Europe/Paris"
+  interests: string[];
+  preferences: { courseUpdates: boolean; learningReminders: boolean; promotions: boolean; newsletter: boolean };
+  joinedAt: string;
+  csrfToken: string;
+}
+
+interface Course {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  category: string;
+  level: CourseLevel;
+  tags: string[];
+  objectives: string[];
+  priceCents: number | null;   // null ou 0 : gratuit ; TTC
+  currency: "EUR";
+  status: CourseStatus;
+  coverUrl: string;
+  rating: number | null;       // null sous 3 avis visibles
+  reviewCount: number;
+  publishedAt?: string;
+}
+
+interface CourseSummary {
+  course: Course;
+  instructor: PublicUser;
+  lessonCount: number;
+  durationMin: number;
+  learnerCount: number;
+}
+
+interface LearnerProgress {
+  enrollment?: { id: string; status: "active" | "revoked"; enrolledAt: string; completedAt?: string; lastLessonId?: string };
+  progress: number;            // 0 à 100
+  completed: number;           // leçons terminées
+  nextLessonId?: string;
+}
+
+interface LessonOutline {
+  id: string;
+  title: string;
+  type: LessonType;
+  access: LessonAccess;
+  durationMin: number;
+  completed: boolean;          // false si non connecté
+}
+
+interface CourseDetail extends CourseSummary, LearnerProgress {
+  modules: { id: string; title: string; durationMin: number; lessons: LessonOutline[] }[];
+  lessonIds: string[];
+}
+
+interface Lesson extends LessonOutline {
+  courseId: string;
+  moduleId: string;
+  summary: string;
+  content: ContentBlock[];     // heading | paragraph | list | code | callout
+  quiz: { id: string; prompt: string; options: string[] }[];   // sans answerIndex
+  resources: { id: string; name: string; kind: "pdf" | "zip" | "link"; url: string; sizeBytes?: number }[];
+  video?: { tier: VideoTier; durationS?: number };
+  prevLessonId?: string;
+  nextLessonId?: string;
+}
+
+interface Page<T> { items: T[]; nextCursor: string | null }
+```
+
+---
+
+## 1. Authentification et compte
+
+| Méthode et chemin | Accès | Remplace | Succès |
+| --- | --- | --- | --- |
+| `POST /auth/register` | public | — | 201 |
+| `POST /auth/login` | public | `DemoSession` | 200 |
+| `POST /auth/logout` | connecté | `clearDemoRole` | 204 |
+| `POST /auth/verify-email` | public | — | 204 |
+| `POST /auth/verify-email/resend` | connecté | — | 202 |
+| `POST /auth/password/forgot` | public | — | 202 |
+| `POST /auth/password/reset` | public | — | 204 |
+| `GET /me` | connecté | `getUser` | 200 |
+| `PATCH /me` | connecté | `updateProfile` | 200 |
+| `PUT /me/preferences` | connecté | `updatePreferences` | 200 |
+| `GET /me/export` | connecté | — | 200 |
+| `DELETE /me` | connecté | — | 204 |
+
+### `POST /auth/register`
+
+Crée un compte `learner`, ouvre une session et envoie l'e-mail de vérification.
+
+```ts
+// Requête
+{ firstName: string; lastName: string; email: string; password: string;  // 12 caractères au moins
+  timezone: string; captchaToken: string }
+// Réponse 201 : Me (cookie de session posé)
+```
+
+Erreurs : `validation_error` (mot de passe trop court ou trop courant, fuseau inconnu, CAPTCHA refusé), `conflict` (e-mail déjà utilisé), `rate_limited`.
+
+### `POST /auth/login`
+
+```ts
+// Requête
+{ email: string; password: string; rememberMe?: boolean }
+// Réponse 200 : Me (cookie de session posé)
+```
+
+Erreurs : `invalid_credentials`, `account_suspended`, `rate_limited`.
+
+### `POST /auth/logout`
+
+Révoque la session courante et efface le cookie. Réponse 204.
+
+### `POST /auth/verify-email`
+
+```ts
+// Requête
+{ token: string }   // reçu par e-mail, valable 48 h, usage unique
+```
+
+Erreurs : `validation_error` (jeton invalide, expiré ou déjà utilisé).
+
+### `POST /auth/verify-email/resend`
+
+Renvoie l'e-mail de vérification. Réponse 202. Erreurs : `rate_limited`.
+
+### `POST /auth/password/forgot`
+
+```ts
+{ email: string }
+```
+
+Réponse 202 **identique que le compte existe ou non**, pour ne pas révéler les adresses inscrites.
+
+### `POST /auth/password/reset`
+
+```ts
+{ token: string; password: string }   // jeton valable 1 h
+```
+
+Change le mot de passe et **révoque toutes les sessions** du compte. Erreurs : `validation_error`.
+
+### `GET /me`
+
+Réponse 200 : `Me`. Sert aussi à récupérer le `csrfToken` au chargement de l'application.
+
+### `PATCH /me`
+
+```ts
+// Requête, tous les champs facultatifs
+{ firstName?: string; lastName?: string; bio?: string; location?: string;
+  interests?: string[]; timezone?: string;
+  avatarUploadId?: string | null }   // dépôt finalisé via POST /uploads ; null retire l'avatar
+// Réponse 200 : Me
+```
+
+### `PUT /me/preferences`
+
+```ts
+{ courseUpdates: boolean; learningReminders: boolean; promotions: boolean; newsletter: boolean }
+// Réponse 200 : Me
+```
+
+### `GET /me/export`
+
+Réponse 200 : export JSON de toutes les données personnelles (profil, inscriptions, progression, avis, commentaires, paiements, notifications). Droit d'accès RGPD.
+
+### `DELETE /me`
+
+```ts
+{ password: string }   // confirmation
+```
+
+Anonymise le compte (voir `DATA_MODEL.md`) et révoque toutes les sessions. Erreurs : `invalid_credentials`, `last_admin`.
+
+---
+
+## 2. Catalogue et contenu
+
+| Méthode et chemin | Accès | Remplace | Succès |
+| --- | --- | --- | --- |
+| `GET /courses` | public | `listCatalog` | 200 |
+| `GET /courses/{idOrSlug}` | public | `getCourseDetail` | 200 |
+| `GET /courses/{id}/lessons/{lessonId}` | public si la leçon est publique ; sinon inscrit actif, formateur du cours, admin | `LessonPlayer` | 200 |
+| `POST /lessons/{id}/playback` | mêmes règles que la leçon | — | 200 |
+| `POST /lessons/{id}/quiz-attempts` | inscrit actif | correction côté client | 200 |
+| `GET /lessons/{id}/comments` | inscrit actif, formateur du cours, admin | `listComments` | 200 |
+| `POST /lessons/{id}/comments` | vérifié, inscrit actif ou formateur du cours | `addComment` | 201 |
+| `DELETE /comments/{id}` | auteur, formateur du cours, admin | — | 204 |
+| `GET /courses/{id}/reviews` | public | — | 200 |
+| `PUT /courses/{id}/reviews/me` | vérifié, inscrit actif | — | 200 |
+| `DELETE /courses/{id}/reviews/me` | auteur | — | 204 |
+
+### `GET /courses`
+
+Cours publiés uniquement.
+
+| Paramètre | Type | Description |
+| --- | --- | --- |
+| `q` | texte | Recherche plein texte (titre, sous-titre, tags), insensible aux accents |
+| `category` | texte | Une des 8 catégories |
+| `level` | `CourseLevel` | |
+| `free` | booléen | Cours gratuits uniquement |
+| `minRating` | 1 à 5 | Note moyenne minimale |
+| `sort` | `popular` \| `recent` \| `rating` \| `price_asc` \| `price_desc` | `popular` par défaut |
+| `limit`, `cursor` | | Pagination |
+
+Réponse 200 : `Page<CourseSummary & LearnerProgress>` (la progression est vide si l'appelant n'est pas connecté).
+
+### `GET /courses/{idOrSlug}`
+
+Réponse 200 : `CourseDetail`. Les leçons n'ont pas de contenu ; leur champ `access` signale celles visibles sans compte. Un cours non publié n'est visible que par son formateur, un admin et ses inscrits (R1).
+
+### `GET /courses/{id}/lessons/{lessonId}`
+
+Réponse 200 : `Lesson`. Pour un utilisateur inscrit, l'appel met aussi à jour la dernière leçon ouverte (remplace `setLastLesson`, voir aussi la section 3).
+
+### `POST /lessons/{id}/playback`
+
+Renvoie de quoi lire la vidéo, selon son niveau.
+
+```ts
+// Réponse 200
+| { tier: "public"; youtubeId: string }
+| { tier: "enrolled"; url: string; expiresAt: string }                   // URL R2 pré-signée, 2 h
+| { tier: "protected"; playlistUrl: string; drmToken: string; expiresAt: string }   // v1.1, Bunny, 2 h
+```
+
+Erreurs : `not_found` (pas de vidéo ou pas d'accès, y compris après un remboursement).
+
+### `POST /lessons/{id}/quiz-attempts`
+
+```ts
+// Requête
+{ answers: { questionId: string; optionIndex: number }[] }
+// Réponse 200
+{ score: number; total: number;
+  results: { questionId: string; correct: boolean; answerIndex: number; explanation: string }[] }
+```
+
+La bonne réponse n'est révélée qu'ici, après la tentative.
+
+### `GET /lessons/{id}/comments`
+
+Réponse 200 : `Page<{ id: string; author: PublicUser; body: string; createdAt: string; parentId?: string; deleted: boolean }>`, du plus ancien au plus récent. Un commentaire supprimé garde sa place, avec `body` vide et `deleted: true`.
+
+### `POST /lessons/{id}/comments`
+
+```ts
+{ body: string; parentId?: string }   // 2 à 2 000 caractères ; un seul niveau de réponse
+// Réponse 201 : le commentaire créé
+```
+
+Erreurs : `email_not_verified`, `validation_error`.
+
+### `DELETE /comments/{id}`
+
+Suppression logique. Réponse 204.
+
+### `GET /courses/{id}/reviews`
+
+```ts
+// Réponse 200
+{ rating: number | null; reviewCount: number;
+  distribution: { 1: number; 2: number; 3: number; 4: number; 5: number };
+  items: { id: string; author: PublicUser; rating: number; body: string; createdAt: string; updatedAt: string }[];
+  nextCursor: string | null }
+```
+
+Avis visibles uniquement, les plus récents d'abord.
+
+### `PUT /courses/{id}/reviews/me`
+
+```ts
+{ rating: 1 | 2 | 3 | 4 | 5; body?: string }   // 2 000 caractères au plus
+// Réponse 200 : l'avis créé ou modifié
+```
+
+Un avis par apprenant et par cours (R12). Erreurs : `email_not_verified`, `forbidden` (formateur de son propre cours).
+
+### `DELETE /courses/{id}/reviews/me`
+
+Réponse 204.
+
+---
+
+## 3. Apprentissage, certificats et notifications
+
+| Méthode et chemin | Accès | Remplace | Succès |
+| --- | --- | --- | --- |
+| `POST /courses/{id}/enrollments` | vérifié | `enroll` (gratuit) | 201 ou 200 |
+| `POST /courses/{id}/checkout` | vérifié | `enroll` (payant) | 201 |
+| `POST /webhooks/stripe` | Stripe (signature) | — | 200 |
+| `GET /me/courses` | connecté | `listMyCourses` | 200 |
+| `PUT /me/courses/{id}/lessons/{lessonId}/completion` | inscrit actif | `setLessonCompleted` | 200 |
+| `PUT /me/courses/{id}/last-lesson` | inscrit actif | `setLastLesson` | 204 |
+| `GET /me/dashboard` | connecté | `getLearnerDashboard` | 200 |
+| `GET /me/certificates` | connecté | `listCertificates` | 200 |
+| `GET /certificates/{id}` | propriétaire, admin | `getCertificate` | 200 |
+| `GET /certificates/{id}/pdf` | propriétaire, admin | — | 302 |
+| `GET /certificates/verify/{code}` | public | — | 200 |
+| `GET /me/notifications` | connecté | `listNotifications` | 200 |
+| `POST /notifications/{id}/read` | propriétaire | `markNotificationRead` | 204 |
+| `POST /me/notifications/read-all` | connecté | `markAllNotificationsRead` | 204 |
+
+### `POST /courses/{id}/enrollments`
+
+Inscription à un **cours gratuit publié**. Réponse 201 à la création, 200 si l'inscription existe déjà (idempotent, R2).
+
+```ts
+// Réponse : { id: string; courseId: string; status: "active"; enrolledAt: string }
+```
+
+Erreurs : `payment_required` (cours payant : utiliser `checkout`), `not_found` (cours non publié), `email_not_verified`.
+
+### `POST /courses/{id}/checkout`
+
+```ts
+// Requête
+{ withdrawalWaiver: true }   // case obligatoire : accès immédiat et renonciation au délai de rétractation
+// Réponse 201
+{ checkoutUrl: string; sessionId: string }
+```
+
+Le front redirige vers `checkoutUrl` (Stripe Checkout, prix TTC, Stripe Tax). **Aucune inscription n'est créée à ce stade.** Au retour, le front interroge `GET /courses/{id}` jusqu'à voir l'inscription active.
+
+Erreurs : `withdrawal_waiver_required`, `conflict` (déjà inscrit), `validation_error` (cours gratuit : utiliser `enrollments`).
+
+### `POST /webhooks/stripe`
+
+Vérifie la signature `Stripe-Signature`, puis traite l'événement de façon idempotente :
+
+| Événement | Effet |
+| --- | --- |
+| `checkout.session.completed` | Crée le paiement `paid` et l'inscription `active` dans la même transaction ; notification « Inscription confirmée » |
+| `charge.refunded` | Paiement `refunded`, inscription `revoked`, certificat révoqué, avis masqué ; notification à l'apprenant (R3) |
+
+Répond toujours 200 une fois l'événement enregistré ; un événement déjà traité est ignoré.
+
+### `GET /me/courses`
+
+Réponse 200 : `(CourseSummary & LearnerProgress)[]`, inscriptions actives uniquement, la plus récemment suivie en premier.
+
+### `PUT /me/courses/{id}/lessons/{lessonId}/completion`
+
+```ts
+// Requête
+{ completed: boolean }
+// Réponse 200
+{ progress: number; completed: number; nextLessonId?: string;
+  courseCompleted: boolean;     // vrai seulement à l'instant où le cours vient d'être terminé
+  certificateId?: string }
+```
+
+Effets (R5, R6) : ajoute les minutes de la leçon au jour local de l'utilisateur à la première validation ; émet le certificat une seule fois quand toutes les leçons sont terminées. Décocher une leçon efface `completedAt` mais conserve le certificat.
+
+### `PUT /me/courses/{id}/last-lesson`
+
+```ts
+{ lessonId: string }
+```
+
+Réponse 204. Gardé pour compatibilité ; `GET /courses/{id}/lessons/{lessonId}` fait déjà ce travail.
+
+### `GET /me/dashboard`
+
+```ts
+// Réponse 200
+{ overview: { inProgress: number; completed: number; averageProgress: number;
+              minutesThisMonth: number; minutesTrend: number | null;
+              streak: number;            // jours consécutifs, dans le fuseau de l'utilisateur (R7)
+              certificates: number };
+  monthlyHours: { month: string; hours: number }[];   // 6 derniers mois
+  resume?: CourseSummary & LearnerProgress }          // cours à reprendre
+```
+
+### `GET /me/certificates`
+
+Réponse 200 : `{ id: string; code: string; issuedAt: string; revoked: boolean; course: { id: string; title: string }; instructor: PublicUser }[]`.
+
+### `GET /certificates/{id}`
+
+Réponse 200 : le certificat, avec le nom de l'apprenant, le cours, la durée totale et l'URL de vérification publique.
+
+### `GET /certificates/{id}/pdf`
+
+Réponse 302 vers une URL R2 pré-signée (10 min). Si le PDF n'est pas encore généré par le worker : 202 avec `Retry-After`.
+
+### `GET /certificates/verify/{code}`
+
+```ts
+// Réponse 200
+{ valid: boolean; revoked: boolean; holderName: string; courseTitle: string; issuedAt: string }
+```
+
+Aucune autre donnée personnelle. `not_found` si le code n'existe pas.
+
+### `GET /me/notifications`
+
+Réponse 200 : `Page<{ id: string; kind: "info" | "success" | "warning"; title: string; message: string; link?: string; createdAt: string; read: boolean }>`, plus `unreadCount: number`.
+
+### `POST /notifications/{id}/read` et `POST /me/notifications/read-all`
+
+Réponse 204.
+
+---
+
+## 4. Formateur
+
+Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
+
+| Méthode et chemin | Accès | Remplace | Succès |
+| --- | --- | --- | --- |
+| `GET /instructor/dashboard` | formateur | `getInstructorDashboard` | 200 |
+| `GET /instructor/analytics?months=` | formateur | `getInstructorAnalytics` | 200 |
+| `GET /instructor/courses` | formateur | `listInstructorCourses` | 200 |
+| `POST /instructor/courses` | formateur | `saveCourse` (création) | 201 |
+| `GET /instructor/courses/{id}` | formateur du cours | `getCourseDraft` | 200 |
+| `PUT /instructor/courses/{id}` | formateur du cours | `saveCourse` (mise à jour) | 200 |
+| `POST /instructor/courses/{id}/submit` | formateur du cours | `saveCourse` (statut `review`) | 200 |
+| `POST /instructor/courses/{id}/request-review` | formateur du cours | — | 200 |
+| `POST /instructor/courses/{id}/duplicate` | formateur du cours | `duplicateCourse` | 201 |
+| `POST /instructor/courses/{id}/archive` | formateur du cours | `setCourseArchived(true)` | 200 |
+| `POST /instructor/courses/{id}/unarchive` | formateur du cours | `setCourseArchived(false)` | 200 |
+| `GET /instructor/students` | formateur | `listInstructorStudents` | 200 |
+| `POST /instructor/students/{userId}/messages` | formateur | `sendMessageToLearner` | 202 |
+| `POST /uploads` | formateur ; connecté pour l'avatar | — | 201 |
+| `POST /uploads/{id}/complete` | auteur du dépôt | — | 200 |
+| `POST /instructor/videos` | formateur | — | 201 |
+| `POST /webhooks/bunny` | Bunny (signature) | — | 200 (v1.1) |
+
+### `GET /instructor/dashboard`
+
+Réponse 200 : indicateurs (cours publiés, apprenants, taux d'achèvement, revenu hors taxes du mois et tendance, note moyenne) et activité récente.
+
+### `GET /instructor/analytics?months=6`
+
+```ts
+// Réponse 200
+{ monthly: { month: string; enrollments: number; completions: number; revenueCents: number }[];   // hors taxes
+  progressDistribution: { bucket: "0-25" | "25-50" | "50-75" | "75-100" | "100"; count: number }[];
+  perCourse: { id: string; title: string; learners: number; completionRate: number; rating: number | null; revenueCents: number }[] }
+```
+
+`months` : 3, 6 ou 12.
+
+### `GET /instructor/courses`
+
+Réponse 200 : `(CourseSummary & { completionRate: number; revenueCents: number; reviewNote?: string })[]`, tous statuts.
+
+### `POST /instructor/courses` et `PUT /instructor/courses/{id}`
+
+Le corps décrit le cours complet, modules et leçons compris (même forme que le `CourseDraft` de la maquette). Un élément **avec** `id` est mis à jour, un élément **sans** `id` est créé, un élément existant absent est supprimé.
+
+```ts
+interface CourseDraft {
+  title: string; subtitle: string; description: string;
+  category: string; level: CourseLevel; tags: string[]; objectives: string[];
+  priceCents: number | null; coverUploadId?: string | null;
+  modules: {
+    id?: string; title: string;
+    lessons: { id?: string; title: string; type: LessonType; access: LessonAccess; durationMin: number;
+               summary?: string; content?: ContentBlock[];
+               quiz?: { id?: string; prompt: string; options: string[]; answerIndex: number; explanation: string }[];
+               resources?: { id?: string; name: string; kind: "pdf" | "zip" | "link"; uploadId?: string; url?: string }[];
+               videoId?: string | null }[];
+  }[];
+}
+// Réponse : 201 (création) ou 200 (mise à jour) avec le cours complet, identifiants compris
+```
+
+Règles :
+- un cours créé est toujours en `draft` ;
+- un cours publié reste publié après modification (R10) ;
+- supprimer une leçon déjà suivie par un apprenant : `lesson_in_use` (409) ;
+- modifier un cours en `review` : `course_in_review` (409).
+
+### `GET /instructor/courses/{id}`
+
+Réponse 200 : le `CourseDraft` complet, avec `status` et `reviewNote` (motif du dernier refus).
+
+### `POST /instructor/courses/{id}/submit`
+
+Passe un brouillon en `review` et notifie les admins. Erreurs : `validation_error` (aucune leçon), `conflict` (statut autre que `draft`).
+
+### `POST /instructor/courses/{id}/request-review`
+
+Revue facultative d'un cours **publié** : le cours reste en ligne, `revisionRequestedAt` est renseigné et les admins sont notifiés (R11). Erreurs : `conflict` (cours non publié ou revue déjà demandée).
+
+### `POST /instructor/courses/{id}/duplicate`
+
+Réponse 201 : la copie, en `draft`, titre suffixé « (copie) ». Avis, inscriptions et note ne sont pas copiés.
+
+### `POST /instructor/courses/{id}/archive` et `/unarchive`
+
+Archive le cours (hors catalogue, les inscrits gardent l'accès) ou le remet en `draft`. Réponse 200 : le cours.
+
+### `GET /instructor/students`
+
+| Paramètre | Description |
+| --- | --- |
+| `courseId` | Filtre sur un cours |
+| `status` | `active`, `inactive` (aucune activité depuis 30 jours) ou `completed` (R8) |
+| `q` | Recherche par nom ou e-mail |
+
+Réponse 200 : `Page<{ enrollmentId: string; user: PublicUser & { email: string }; course: { id: string; title: string }; progress: number; enrolledAt: string; lastActivityAt: string; status: "active" | "inactive" | "completed" }>`.
+
+### `POST /instructor/students/{userId}/messages`
+
+```ts
+{ body: string }   // 2 à 2 000 caractères
+```
+
+Réponse 202 : notification in-app et e-mail envoyés par le worker. `not_found` si l'utilisateur n'est inscrit à aucun cours du formateur.
+
+### `POST /uploads`
+
+```ts
+// Requête
+{ purpose: "avatar" | "cover" | "resource" | "video";
+  contentType: string; sizeBytes: number; fileName: string }
+// Réponse 201
+{ uploadId: string;
+  url?: string;                                  // dépôt simple : PUT direct vers R2, valable 10 min
+  multipart?: { partSize: number; partUrls: string[] } }   // vidéos de plus de 100 Mo
+```
+
+| `purpose` | Types acceptés | Taille maximale |
+| --- | --- | --- |
+| `avatar`, `cover` | JPEG, PNG, WebP | 5 Mo |
+| `resource` | PDF, ZIP | 50 Mo |
+| `video` | MP4 (H.264) | 4 Go |
+
+Erreurs : `unsupported_media`.
+
+### `POST /uploads/{id}/complete`
+
+```ts
+// Requête (dépôt en plusieurs parties uniquement)
+{ parts?: { partNumber: number; etag: string }[] }
+// Réponse 200
+{ uploadId: string; status: "ready" }
+```
+
+Vérifie le type réel du fichier (signature, pas l'extension) et sa taille. Erreurs : `unsupported_media` (le fichier est supprimé de R2).
+
+### `POST /instructor/videos`
+
+Enregistre une vidéo et renvoie son `videoId`, à placer ensuite sur une leçon.
+
+```ts
+// Requête : une des trois formes
+| { tier: "enrolled"; uploadId: string }                              // MP4 déjà déposé dans R2
+| { tier: "public"; uploadId: string; publishToYoutube: true }        // l'équipe LearnHub la publiera
+| { tier: "protected"; fileName: string; sizeBytes: number }          // v1.1
+// Réponse 201
+{ videoId: string; status: "ready" | "awaiting_youtube" | "uploading";
+  tusUpload?: { endpoint: string; headers: Record<string, string> } }   // v1.1 : dépôt direct chez Bunny
+```
+
+Seul un admin renseigne l'identifiant YouTube, pendant la modération (section 5).
+
+### `POST /webhooks/bunny` (v1.1)
+
+Vérifie la signature, puis met à jour le statut d'encodage (`processing`, `ready`, `failed`) et la durée de la vidéo protégée.
+
+---
+
+## 5. Administration
+
+Toutes ces routes exigent le rôle `admin`. Chaque action d'écriture ajoute une ligne à `audit_log`.
+
+| Méthode et chemin | Accès | Remplace | Succès |
+| --- | --- | --- | --- |
+| `GET /admin/dashboard` | admin | `getAdminDashboard` | 200 |
+| `GET /admin/reports?months=` | admin | `getAdminReports` | 200 |
+| `GET /admin/users` | admin | `listUsers` | 200 |
+| `POST /admin/users` | admin | `createUser` | 201 |
+| `PATCH /admin/users/{id}` | admin | `setUserRole`, `setUserStatus` | 200 |
+| `GET /admin/moderation/courses` | admin | `listModerationCourses` | 200 |
+| `POST /admin/courses/{id}/moderation` | admin | `moderateCourse` | 200 |
+| `POST /admin/payments/{id}/refund` | admin | — | 202 |
+| `PATCH /admin/reviews/{id}` | admin | — | 200 |
+
+### `GET /admin/dashboard`
+
+Réponse 200 : utilisateurs actifs, nouveaux comptes, inscriptions, chiffre d'affaires TTC et hors taxes, cours en attente de modération, séries sur 6 mois.
+
+### `GET /admin/reports?months=6`
+
+```ts
+// Réponse 200
+{ monthly: { month: string; enrollments: number; completions: number; newUsers: number;
+             grossCents: number; taxCents: number; refundedCents: number }[];
+  perCourse: { id: string; title: string; learners: number; completionRate: number;
+               rating: number | null; netRevenueCents: number }[];
+  perInstructor: { instructor: PublicUser; courses: number; netRevenueCents: number }[] }   // base du reversement mensuel
+```
+
+### `GET /admin/users`
+
+Paramètres : `q` (nom ou e-mail), `role`, `status`, pagination. Réponse 200 : `Page<{ user: Me sans csrfToken; enrollments: number; coursesOwned: number; lastActiveAt: string }>`.
+
+### `POST /admin/users`
+
+```ts
+{ firstName: string; lastName: string; email: string; role: Role }
+// Réponse 201 : l'utilisateur ; un e-mail d'invitation lui permet de choisir son mot de passe
+```
+
+Erreurs : `conflict` (e-mail déjà utilisé).
+
+### `PATCH /admin/users/{id}`
+
+```ts
+{ role?: Role; status?: "active" | "suspended" }
+```
+
+Changer le rôle ou suspendre **révoque immédiatement toutes les sessions** du compte. Erreurs : `last_admin` (dernier admin actif, ou l'admin lui-même).
+
+### `GET /admin/moderation/courses`
+
+Réponse 200 : `Page<CourseSummary & { revisionRequestedAt?: string; pendingYoutube: { videoId: string; lessonTitle: string; downloadUrl: string }[] }>`. Ordre : cours en `review`, puis revues demandées, puis le reste par date de modification.
+
+`pendingYoutube` liste les vidéos à publier sur la chaîne LearnHub, avec un lien de téléchargement temporaire.
+
+### `POST /admin/courses/{id}/moderation`
+
+```ts
+{ decision: "publish" | "reject" | "unpublish" | "approve_revision";
+  note?: string;                                  // obligatoire pour "reject" et "unpublish"
+  youtubeIds?: { videoId: string; youtubeId: string }[] }   // vidéos publiées sur la chaîne
+// Réponse 200 : le cours
+```
+
+| Décision | Statut de départ | Effet |
+| --- | --- | --- |
+| `publish` | `review` | `published`, `publishedAt` renseigné, motif effacé |
+| `reject` | `review` | `draft`, motif envoyé au formateur |
+| `unpublish` | `published` | `draft`, motif envoyé au formateur |
+| `approve_revision` | `published` avec revue demandée | Reste publié, `revisionRequestedAt` effacé |
+
+Chaque décision notifie le formateur (R14). Erreurs : `validation_error` (motif manquant), `conflict` (statut de départ incorrect), `youtube_pending` (une vidéo publique attend encore son identifiant).
+
+### `POST /admin/payments/{id}/refund`
+
+```ts
+{ reason: string }
+// Réponse 202
+```
+
+Lance le remboursement chez Stripe. Le retrait d'accès, la révocation du certificat et le masquage de l'avis n'ont lieu qu'à réception du webhook `charge.refunded`. Erreurs : `conflict` (paiement déjà remboursé ou non payé).
+
+### `PATCH /admin/reviews/{id}`
+
+```ts
+{ hidden: boolean; reason?: string }   // motif obligatoire pour masquer
+// Réponse 200 : l'avis
+```
+
+La note moyenne du cours est recalculée.
+
+---
+
+## Correspondance avec `src/data/api.ts`
+
+| Fonction de la maquette | Endpoint |
+| --- | --- |
+| `listCatalog` | `GET /courses` |
+| `getCourseDetail` | `GET /courses/{idOrSlug}` |
+| `listMyCourses` | `GET /me/courses` |
+| `enroll` | `POST /courses/{id}/enrollments` (gratuit) ou `POST /courses/{id}/checkout` (payant) |
+| `setLessonCompleted` | `PUT /me/courses/{id}/lessons/{lessonId}/completion` |
+| `setLastLesson` | `PUT /me/courses/{id}/last-lesson` |
+| `listCertificates` | `GET /me/certificates` |
+| `getCertificate` | `GET /certificates/{id}` |
+| `listComments` | `GET /lessons/{id}/comments` |
+| `addComment` | `POST /lessons/{id}/comments` |
+| `listNotifications` | `GET /me/notifications` |
+| `markNotificationRead` | `POST /notifications/{id}/read` |
+| `markAllNotificationsRead` | `POST /me/notifications/read-all` |
+| `getUser` | `GET /me` |
+| `updateProfile` | `PATCH /me` |
+| `updatePreferences` | `PUT /me/preferences` |
+| `getLearnerDashboard` | `GET /me/dashboard` |
+| `listInstructorCourses` | `GET /instructor/courses` |
+| `getInstructorDashboard` | `GET /instructor/dashboard` |
+| `getInstructorAnalytics` | `GET /instructor/analytics` |
+| `listInstructorStudents` | `GET /instructor/students` |
+| `sendMessageToLearner` | `POST /instructor/students/{userId}/messages` |
+| `getCourseDraft` | `GET /instructor/courses/{id}` |
+| `saveCourse` | `POST /instructor/courses`, `PUT /instructor/courses/{id}`, `POST …/submit` |
+| `duplicateCourse` | `POST /instructor/courses/{id}/duplicate` |
+| `setCourseArchived` | `POST /instructor/courses/{id}/archive` ou `/unarchive` |
+| `getAdminDashboard` | `GET /admin/dashboard` |
+| `listUsers` | `GET /admin/users` |
+| `createUser` | `POST /admin/users` |
+| `setUserRole` | `PATCH /admin/users/{id}` avec `{ role }` |
+| `setUserStatus` | `PATCH /admin/users/{id}` avec `{ status }` |
+| `listModerationCourses` | `GET /admin/moderation/courses` |
+| `moderateCourse` | `POST /admin/courses/{id}/moderation` |
+| `getAdminReports` | `GET /admin/reports` |
+
+## Vérifications automatiques
+
+- **Contrôles d'accès** : un test parcourt `openapi.json` et échoue si une route d'écriture n'a ni dépendance d'authentification ni signature de webhook.
+- **Compatibilité** : `oasdiff` en CI refuse tout changement incompatible sans nouvelle version de chemin (`/api/v2`).
+- **Spécification exécutable** : les tests Vitest de la couche données de la maquette sont rejoués contre l'API réelle.
