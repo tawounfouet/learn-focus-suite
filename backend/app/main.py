@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.db import DbSession, dispose_engine, get_engine
 from app.core.errors import install_error_handlers, problem
+from app.modules.catalog.router import router as catalog_router
 from app.modules.identity.router import router as identity_router
 
 API_PREFIX = "/api/v1"
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(identity_router, prefix=API_PREFIX)
+    app.include_router(catalog_router, prefix=API_PREFIX)
     return app
 
 

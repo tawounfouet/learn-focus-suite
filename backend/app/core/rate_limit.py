@@ -9,6 +9,7 @@ from collections import defaultdict, deque
 
 from fastapi import Request
 
+from app.core.config import get_settings
 from app.core.errors import ApiError
 
 
@@ -17,6 +18,8 @@ class RateLimiter:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
 
     def hit(self, key: str, limit: int, window_s: int) -> None:
+        if not get_settings().rate_limit_enabled:
+            return
         now = time.monotonic()
         hits = self._hits[key]
         while hits and hits[0] <= now - window_s:

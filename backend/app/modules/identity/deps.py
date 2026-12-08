@@ -46,6 +46,18 @@ async def get_auth(request: Request, db: DbSession) -> Auth:
 CurrentAuth = Annotated[Auth, Depends(get_auth)]
 
 
+async def get_optional_auth(request: Request, db: DbSession) -> Auth | None:
+    """Pour les routes publiques qui affichent plus de choses à un utilisateur connecté (lecture seule)."""
+    token = request.cookies.get(get_settings().cookie_name)
+    resolved = await resolve_session(db, token) if token else None
+    if resolved is None or resolved[1].status is not UserStatus.ACTIVE:
+        return None
+    return Auth(user=resolved[1], session=resolved[0])
+
+
+OptionalAuth = Annotated[Auth | None, Depends(get_optional_auth)]
+
+
 async def get_verified_auth(auth: CurrentAuth) -> Auth:
     if auth.user.email_verified_at is None:
         raise ApiError("email_not_verified", 403, "Confirmez votre adresse e-mail pour continuer.")

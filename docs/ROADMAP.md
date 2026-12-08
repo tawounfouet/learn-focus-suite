@@ -59,7 +59,7 @@ gantt
 **Objectif** : figer les décisions et préparer les comptes, pour que le développement démarre sans blocage.
 
 - [ ] Relire et valider les décisions D1 à D14 du document d'architecture
-- [ ] Ouvrir les comptes : Hetzner Cloud, Cloudflare (R2), Neon, Stripe (mode test), Sentry
+- [ ] Ouvrir les comptes : Hetzner Cloud, Cloudflare (R2), Neon, Stripe (mode test), Sentry, Resend (domaine d'envoi vérifié : SPF, DKIM, DMARC)
 - [ ] Créer la chaîne YouTube LearnHub et définir qui y a accès (équipe LearnHub uniquement)
 - [ ] Réserver le nom de domaine et définir les sous-domaines (`app.`, `api.`, `recette.`)
 - [ ] Rédiger la politique de remboursement et les conditions de vente (brouillon à faire valider par un juriste)
@@ -87,13 +87,13 @@ gantt
 - [x] Inscription publique (CAPTCHA, vérification d'e-mail), connexion, déconnexion, mot de passe oublié
 - [x] Sessions serveur, cookie `HttpOnly`, protection CSRF, dépendances `current_user`, `require_role` (`require_owner` avec les premières routes de cours)
 - [x] `GET /me`, `PATCH /me` (fuseau horaire compris), `PUT /me/preferences`, export et suppression du compte
-- [ ] Catalogue en lecture : `GET /courses`, `GET /courses/{idOrSlug}`
-- [ ] Script de fixtures repris du jeu de démonstration de la maquette (hors production)
+- [x] Catalogue en lecture : `GET /courses`, `GET /courses/{idOrSlug}`
+- [x] Script de fixtures repris du jeu de démonstration de la maquette (hors production)
 
 **Front**
-- [ ] Client TypeScript généré depuis `openapi.json`
-- [ ] Variable `VITE_API=mock|http` : la maquette locale reste disponible en mode démonstration
-- [ ] Écrans de connexion et d'inscription branchés sur l'API
+- [x] Client TypeScript généré depuis `openapi.json`
+- [x] Variable `VITE_API=mock|http` : la maquette locale reste disponible en mode démonstration
+- [x] Écrans de connexion et d'inscription branchés sur l'API (plus vérification d'e-mail, mot de passe oublié et suppression du compte)
 
 **Critère de sortie** : inscription et connexion réelles depuis le front, catalogue lu depuis l'API, restauration de sauvegarde réussie.
 

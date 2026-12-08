@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { Sidebar, SidebarContent } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { DemoBanner } from "./DemoBanner";
+import { EmailVerificationBanner } from "./EmailVerificationBanner";
+import { isLiveApi } from "@/lib/runtime";
 import { CommandPaletteProvider } from "./CommandPalette";
 import { Logo } from "./Logo";
 
@@ -84,7 +86,7 @@ export function AppShell() {
             collapsed ? "md:pl-[72px]" : "md:pl-56",
           )}
         >
-          <DemoBanner />
+          {isLiveApi ? <EmailVerificationBanner /> : <DemoBanner />}
           <Topbar onOpenNav={() => setMobileOpen(true)} />
           <main
             id="main"

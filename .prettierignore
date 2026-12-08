@@ -10,3 +10,6 @@ backend/.venv
 backend/.mypy_cache
 backend/.ruff_cache
 backend/.pytest_cache
+backend/app/scripts/demo_catalog.json
+src/api/openapi.json
+dist-live

@@ -1,0 +1,157 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Parcours réels contre l'API (voir playwright.live.config.ts).
+
+const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025";
+const SEED_PASSWORD = process.env.LH_SEED_PASSWORD ?? "";
+const PASSWORD = "Une phrase de passe pour les tests";
+
+async function lastLinkSentTo(email: string): Promise<string> {
+  // Mailpit : dernier message reçu pour cette adresse, puis le lien qu'il contient.
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const search = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
+    const { messages } = (await search.json()) as { messages: { ID: string }[] };
+    if (messages.length) {
+      const message = (await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json()) as {
+        Text: string;
+      };
+      const link = message.Text.match(/https?:\/\/\S+token=[\w-]+/)?.[0];
+      if (link) return link;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Aucun e-mail reçu pour ${email}`);
+}
+
+async function login(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+}
+
+test("visiteur non connecté : redirigé vers la connexion, puis ramené à la page demandée", async ({
+  page,
+}) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await page.goto("/courses/python-data-science");
+  await expect(page).toHaveURL(/\/login\?next=%2Fcourses%2Fpython-data-science/);
+  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
+
+  await page.getByLabel("Adresse e-mail").fill("marie.dupont@example.com");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("pas le bon mot de passe");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
+
+  await page.getByLabel("Mot de passe", { exact: true }).fill(SEED_PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/courses\/python-data-science$/);
+  await expect(page.getByRole("heading", { name: "Python pour la data science", level: 1 })).toBeVisible();
+});
+
+test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await expect(page).toHaveURL(/\/catalog$/);
+
+  // 8 cours publiés dans les données de démonstration (le brouillon et le cours en revue sont exclus).
+  await expect(page.getByText(/^8\s+cours trouvés$/)).toBeVisible();
+  await expect(page.getByText("Deep learning")).toHaveCount(0);
+
+  await page.getByRole("searchbox", { name: "Rechercher dans le catalogue" }).fill("pandas");
+  await expect(page.getByText(/^1\s+cours trouvé$/)).toBeVisible();
+  await page
+    .getByRole("link", { name: /Python pour la data science/ })
+    .first()
+    .click();
+
+  await expect(page.getByRole("heading", { name: "Python pour la data science", level: 1 })).toBeVisible();
+  await expect(page.getByText("Jean Martin").first()).toBeVisible();
+});
+
+test("fonctions des prochains jalons : message clair au lieu d'une erreur", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/my-courses");
+  await expect(page.getByRole("heading", { name: "Bientôt disponible" })).toBeVisible();
+});
+
+test("inscription, confirmation de l'e-mail, profil, préférences et déconnexion", async ({ page }) => {
+  const email = `test.${Date.now()}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Prénom").fill("Léa");
+  await page.getByLabel("Nom", { exact: true }).fill("Testeuse");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+
+  await expect(page).toHaveURL(/\/catalog$/);
+  const banner = page.getByRole("status").filter({ hasText: "Confirmez votre adresse e-mail" });
+  await expect(banner).toBeVisible();
+
+  // Lien reçu par e-mail (Mailpit), ouvert dans le même navigateur.
+  const link = new URL(await lastLinkSentTo(email));
+  await page.goto(link.pathname + link.search);
+  await expect(page.getByRole("heading", { name: "Adresse e-mail confirmée" })).toBeVisible();
+  await page.getByRole("link", { name: "Parcourir le catalogue" }).click();
+  await expect(banner).toHaveCount(0);
+
+  // Profil : enregistré côté serveur, donc toujours là après rechargement.
+  await page.goto("/profile");
+  await page.getByLabel("Présentation").fill("Je teste LearnHub de bout en bout.");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Profil enregistré")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Présentation")).toHaveValue("Je teste LearnHub de bout en bout.");
+
+  // Pas de bloc « démo » avec l'API réelle.
+  await page.goto("/settings");
+  await expect(page.getByText("Données de démonstration")).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Menu du compte/ }).click();
+  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile/);
+});
+
+test("inscription refusée : adresse déjà utilisée, message sous le champ", async ({ page }) => {
+  await page.goto("/register");
+  await page.getByLabel("Prénom").fill("Marie");
+  await page.getByLabel("Nom", { exact: true }).fill("Doublon");
+  await page.getByLabel("Adresse e-mail").fill("marie.dupont@example.com");
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByText("Un compte existe déjà avec cette adresse e-mail.")).toBeVisible();
+  await expect(page.getByLabel("Adresse e-mail")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("mot de passe oublié : lien par e-mail, nouveau mot de passe, reconnexion", async ({ page }) => {
+  const email = `oubli.${Date.now()}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Prénom").fill("Paul");
+  await page.getByLabel("Nom", { exact: true }).fill("Oublieux");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/catalog$/);
+  await page.getByRole("button", { name: /Menu du compte/ }).click();
+  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+
+  await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByRole("button", { name: "Envoyer le lien" }).click();
+  await expect(page.getByRole("heading", { name: "Vérifiez votre boîte de réception" })).toBeVisible();
+
+  const link = new URL(await lastLinkSentTo(email));
+  await page.goto(link.pathname + link.search);
+  const newPassword = "Un tout nouveau mot de passe";
+  await page.getByLabel("Nouveau mot de passe").fill(newPassword);
+  await page.getByLabel("Confirmez le mot de passe").fill(newPassword);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await login(page, email, newPassword);
+  await expect(page).toHaveURL(/\/catalog$/);
+});

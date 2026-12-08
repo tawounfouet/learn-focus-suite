@@ -18,13 +18,15 @@ export const ROLE_HOME: Record<Role, string> = {
   admin: "/admin",
 };
 
-interface DemoSessionValue {
+export interface DemoSessionValue {
+  /** `demo` : rôle choisi librement (maquette) ; `live` : rôle du compte connecté (API réelle). */
+  mode: "demo" | "live";
   role: Role;
   userId: string;
   setRole: (role: Role) => void;
 }
 
-const DemoSessionContext = createContext<DemoSessionValue | null>(null);
+export const DemoSessionContext = createContext<DemoSessionValue | null>(null);
 
 function readRole(): Role {
   try {
@@ -48,7 +50,10 @@ export function DemoSessionProvider({ children, initialRole }: { children: React
     }
   }, []);
 
-  const value = useMemo(() => ({ role, userId: DEMO_ACCOUNTS[role], setRole }), [role, setRole]);
+  const value = useMemo(
+    () => ({ mode: "demo" as const, role, userId: DEMO_ACCOUNTS[role], setRole }),
+    [role, setRole],
+  );
   return <DemoSessionContext.Provider value={value}>{children}</DemoSessionContext.Provider>;
 }
 

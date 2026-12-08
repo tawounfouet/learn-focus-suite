@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { client, unwrap } from "@/data/http/client";
+import { useLiveAuth } from "@/session/LiveSession";
+import { AuthField, AuthLayout, FormError, PASSWORD_HINT } from "./AuthLayout";
+import { applyApiError } from "./forms";
+
+const schema = z.object({
+  firstName: z.string().trim().min(1, "Indiquez votre prénom.").max(80, "80 caractères maximum."),
+  lastName: z.string().trim().min(1, "Indiquez votre nom.").max(80, "80 caractères maximum."),
+  email: z.string().trim().email("Adresse e-mail invalide."),
+  password: z.string().min(12, "12 caractères minimum.").max(128, "128 caractères maximum."),
+});
+type Values = z.infer<typeof schema>;
+
+function browserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
+  } catch {
+    return "Europe/Paris";
+  }
+}
+
+export default function Register() {
+  const { signedIn } = useLiveAuth();
+  const navigate = useNavigate();
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { firstName: "", lastName: "", email: "", password: "" },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      const me = await unwrap(
+        client.POST("/api/v1/auth/register", { body: { ...values, timezone: browserTimezone() } }),
+      );
+      signedIn(me);
+      navigate("/catalog", { replace: true });
+    } catch (error) {
+      setFormError(applyApiError(error, setError, ["firstName", "lastName", "email", "password"]));
+    }
+  });
+
+  return (
+    <AuthLayout
+      title="Créer un compte"
+      description="Gratuit. Vous recevrez un e-mail pour confirmer votre adresse."
+      footer={
+        <>
+          Déjà inscrit ?{" "}
+          <Link to="/login" className="font-medium text-primary hover:underline">
+            Se connecter
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <FormError message={formError} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <AuthField
+            id="firstName"
+            label="Prénom"
+            autoComplete="given-name"
+            error={errors.firstName?.message}
+            {...register("firstName")}
+          />
+          <AuthField
+            id="lastName"
+            label="Nom"
+            autoComplete="family-name"
+            error={errors.lastName?.message}
+            {...register("lastName")}
+          />
+        </div>
+        <AuthField
+          id="email"
+          label="Adresse e-mail"
+          type="email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register("email")}
+        />
+        <AuthField
+          id="password"
+          label="Mot de passe"
+          type="password"
+          autoComplete="new-password"
+          hint={PASSWORD_HINT}
+          error={errors.password?.message}
+          {...register("password")}
+        />
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+          Créer mon compte
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

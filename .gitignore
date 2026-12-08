@@ -28,3 +28,4 @@ playwright-report
 test-results
 coverage
 dist-artifact
+dist-live

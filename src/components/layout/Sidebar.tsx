@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { NAV_BY_ROLE, SECONDARY_NAV } from "./nav-config";
 import { NavList } from "./NavList";
 import { RoleSwitcher } from "./RoleSwitcher";
+import { isLiveApi } from "@/lib/runtime";
 import { Logo } from "./Logo";
 
 const SPACE_LABELS: Record<Role, string> = {
@@ -64,7 +65,7 @@ export function SidebarContent({
         <NavList items={SECONDARY_NAV} collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
       <div className={cn("shrink-0 border-t border-sidebar-border py-3", collapsed ? "px-2" : "px-3")}>
-        <RoleSwitcher collapsed={collapsed} onSwitched={onNavigate} />
+        {!isLiveApi && <RoleSwitcher collapsed={collapsed} onSwitched={onNavigate} />}
       </div>
     </>
   );

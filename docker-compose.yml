@@ -2,7 +2,7 @@
 #   API        http://localhost:8000/api/v1/docs
 #   Mailpit    http://localhost:8025  (e-mails envoyés par l'API)
 #   PostgreSQL localhost:5432  (learnhub / learnhub)
-# Le front se lance à part : `npm run dev` (http://localhost:5173).
+# Le front se lance à part, branché sur cette API : `npm run dev:api` (http://localhost:8080).
 
 services:
   db:
@@ -38,8 +38,8 @@ services:
     environment:
       LH_ENVIRONMENT: development
       LH_DATABASE_URL: postgresql+asyncpg://learnhub:learnhub@db:5432/learnhub
-      LH_FRONTEND_URL: http://localhost:5173
-      LH_ALLOWED_ORIGINS: '["http://localhost:5173"]'
+      LH_FRONTEND_URL: http://localhost:8080
+      LH_ALLOWED_ORIGINS: '["http://localhost:8080", "http://localhost:4173"]'
       LH_COOKIE_SECURE: "false"
       LH_SMTP_HOST: mailpit
       LH_SMTP_PORT: "1025"
