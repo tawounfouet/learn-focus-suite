@@ -1,224 +1,131 @@
-import { NavLink, useLocation } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  BookOpen,
-  GraduationCap,
-  Award,
-  Users,
-  BarChart3,
-  Settings,
-  HelpCircle,
-  ChevronLeft,
-  ChevronRight,
-  LogOut,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { currentUser } from '@/mock/data';
-import { useSidebarContext } from './DashboardLayout';
+import { Link } from "react-router";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { useCurrentUser, useModerationCourses } from "@/hooks/queries";
+import { useDemoSession, ROLE_HOME } from "@/session/DemoSession";
+import { ROLE_LABELS } from "@/domain/labels";
+import { fullName } from "@/domain/selectors";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { NAV_BY_ROLE, SECONDARY_NAV } from "./nav-config";
+import { NavList } from "./NavList";
+import { RoleSwitcher } from "./RoleSwitcher";
+import { Logo } from "./Logo";
 
-interface NavItem {
-  icon: React.ElementType;
-  label: string;
-  path: string;
-  badge?: number;
+export function usePendingReviewBadge(): Record<string, number> {
+  const { role } = useDemoSession();
+  const moderation = useModerationCourses();
+  if (role !== "admin" || !moderation.data) return {};
+  const pending = moderation.data.filter((c) => c.course.status === "review").length;
+  return pending ? { "/admin/courses": pending } : {};
 }
 
-const learnerNav: NavItem[] = [
-  { icon: LayoutDashboard, label: 'Tableau de bord', path: '/' },
-  { icon: BookOpen, label: 'Mes cours', path: '/my-courses' },
-  { icon: GraduationCap, label: 'Catalogue', path: '/catalog' },
-  { icon: Award, label: 'Certificats', path: '/certificates' },
-];
+/** Contenu de navigation partagé entre la barre latérale et le tiroir mobile. */
+export function SidebarContent({
+  collapsed = false,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { role } = useDemoSession();
+  const user = useCurrentUser();
+  const badges = usePendingReviewBadge();
+  return (
+    <>
+      <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto p-3">
+        <NavList items={NAV_BY_ROLE[role]} collapsed={collapsed} onNavigate={onNavigate} badges={badges} />
+      </nav>
+      {!collapsed && (
+        <div className="px-3 pb-3">
+          <RoleSwitcher onSwitched={onNavigate} />
+        </div>
+      )}
+      <nav aria-label="Navigation secondaire" className="border-t border-sidebar-border p-3">
+        <NavList items={SECONDARY_NAV} collapsed={collapsed} onNavigate={onNavigate} />
+      </nav>
+      {user.data && (
+        <div className="border-t border-sidebar-border p-3">
+          <Link
+            to="/profile"
+            onClick={onNavigate}
+            aria-label={collapsed ? `Mon profil : ${fullName(user.data)}` : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-lg p-2 hover:bg-sidebar-accent focus-ring",
+              collapsed && "justify-center p-1",
+            )}
+          >
+            <UserAvatar user={user.data} size="sm" />
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-foreground">
+                  {fullName(user.data)}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">{ROLE_LABELS[role]}</span>
+              </span>
+            )}
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}
 
-const instructorNav: NavItem[] = [
-  { icon: LayoutDashboard, label: 'Tableau de bord', path: '/instructor' },
-  { icon: BookOpen, label: 'Mes cours', path: '/instructor/courses' },
-  { icon: Users, label: 'Apprenants', path: '/instructor/students' },
-  { icon: BarChart3, label: 'Analytics', path: '/instructor/analytics' },
-];
+interface Props {
+  collapsed: boolean;
+  onToggle: () => void;
+}
 
-const adminNav: NavItem[] = [
-  { icon: LayoutDashboard, label: 'Tableau de bord', path: '/admin' },
-  { icon: Users, label: 'Utilisateurs', path: '/admin/users' },
-  { icon: BookOpen, label: 'Formations', path: '/admin/courses' },
-  { icon: BarChart3, label: 'Rapports', path: '/admin/reports' },
-];
-
-const bottomNav: NavItem[] = [
-  { icon: Settings, label: 'Paramètres', path: '/settings' },
-  { icon: HelpCircle, label: 'Aide', path: '/help' },
-];
-
-export function Sidebar() {
-  const { collapsed, setCollapsed } = useSidebarContext();
-  const location = useLocation();
-
-  const getNavItems = () => {
-    if (location.pathname.startsWith('/admin')) return adminNav;
-    if (location.pathname.startsWith('/instructor')) return instructorNav;
-    return learnerNav;
-  };
-
-  const navItems = getNavItems();
-
+export function Sidebar({ collapsed, onToggle }: Props) {
+  const { role } = useDemoSession();
+  const toggleLabel = collapsed ? "Déplier la barre latérale" : "Réduire la barre latérale";
   return (
     <aside
       className={cn(
-        'fixed left-0 top-0 z-40 h-screen bg-sidebar border-r border-sidebar-border flex flex-col transition-all duration-300 ease-in-out',
-        collapsed ? 'w-[72px]' : 'w-64'
+        "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 motion-reduce:transition-none md:flex print:hidden",
+        collapsed ? "w-[72px]" : "w-64",
       )}
     >
-      {/* Logo */}
-      <div className={cn(
-        'h-16 flex items-center border-b border-sidebar-border px-4',
-        collapsed ? 'justify-center' : 'justify-between'
-      )}>
+      <div
+        className={cn(
+          "flex h-16 items-center border-b border-sidebar-border px-4",
+          collapsed ? "justify-center" : "justify-between",
+        )}
+      >
+        <Link to={ROLE_HOME[role]} className="rounded-lg focus-ring" aria-label="LearnHub, accueil">
+          <Logo compact={collapsed} />
+        </Link>
         {!collapsed && (
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
-              <GraduationCap className="w-5 h-5 text-primary-foreground" />
-            </div>
-            <span className="font-bold text-lg text-foreground">LearnHub</span>
-          </div>
-        )}
-        {collapsed && (
-          <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
-            <GraduationCap className="w-5 h-5 text-primary-foreground" />
-          </div>
-        )}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className={cn(
-            'p-1.5 rounded-lg hover:bg-sidebar-accent transition-colors',
-            collapsed && 'absolute -right-3 top-6 bg-sidebar border border-sidebar-border shadow-sm'
-          )}
-        >
-          {collapsed ? (
-            <ChevronRight className="w-4 h-4 text-sidebar-foreground" />
-          ) : (
-            <ChevronLeft className="w-4 h-4 text-sidebar-foreground" />
-          )}
-        </button>
-      </div>
-
-      {/* Navigation */}
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              cn(
-                'nav-item',
-                isActive && 'nav-item-active',
-                collapsed && 'justify-center px-0'
-              )
-            }
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            className="rounded-lg p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-ring"
           >
-            <item.icon className={cn('w-5 h-5 flex-shrink-0', collapsed && 'mx-auto')} />
-            {!collapsed && <span>{item.label}</span>}
-            {!collapsed && item.badge && (
-              <span className="ml-auto badge-primary">{item.badge}</span>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-
-      {/* Role Switcher (for demo) */}
-      {!collapsed && (
-        <div className="px-3 py-2">
-          <div className="p-3 rounded-lg bg-accent/50 border border-border">
-            <p className="text-xs text-muted-foreground mb-2">Démo : Changer de vue</p>
-            <div className="flex gap-1">
-              <NavLink
-                to="/"
-                className={({ isActive }) =>
-                  cn(
-                    'flex-1 text-xs py-1.5 px-2 rounded text-center transition-colors',
-                    isActive && !location.pathname.startsWith('/instructor') && !location.pathname.startsWith('/admin')
-                      ? 'bg-primary text-primary-foreground'
-                      : 'hover:bg-secondary'
-                  )
-                }
+            <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {collapsed && (
+        <div className="flex justify-center border-b border-sidebar-border py-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={onToggle}
+                aria-label={toggleLabel}
+                aria-expanded={!collapsed}
+                className="rounded-lg p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-ring"
               >
-                Apprenant
-              </NavLink>
-              <NavLink
-                to="/instructor"
-                className={({ isActive }) =>
-                  cn(
-                    'flex-1 text-xs py-1.5 px-2 rounded text-center transition-colors',
-                    location.pathname.startsWith('/instructor')
-                      ? 'bg-primary text-primary-foreground'
-                      : 'hover:bg-secondary'
-                  )
-                }
-              >
-                Formateur
-              </NavLink>
-              <NavLink
-                to="/admin"
-                className={({ isActive }) =>
-                  cn(
-                    'flex-1 text-xs py-1.5 px-2 rounded text-center transition-colors',
-                    location.pathname.startsWith('/admin')
-                      ? 'bg-primary text-primary-foreground'
-                      : 'hover:bg-secondary'
-                  )
-                }
-              >
-                Admin
-              </NavLink>
-            </div>
-          </div>
+                <ChevronsRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{toggleLabel}</TooltipContent>
+          </Tooltip>
         </div>
       )}
-
-      {/* Bottom Navigation */}
-      <div className="p-3 space-y-1 border-t border-sidebar-border">
-        {bottomNav.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              cn(
-                'nav-item',
-                isActive && 'nav-item-active',
-                collapsed && 'justify-center px-0'
-              )
-            }
-          >
-            <item.icon className={cn('w-5 h-5 flex-shrink-0', collapsed && 'mx-auto')} />
-            {!collapsed && <span>{item.label}</span>}
-          </NavLink>
-        ))}
-      </div>
-
-      {/* User Profile */}
-      <div className={cn(
-        'p-3 border-t border-sidebar-border',
-        collapsed && 'flex justify-center'
-      )}>
-        <div className={cn(
-          'flex items-center gap-3 p-2 rounded-lg hover:bg-sidebar-accent transition-colors cursor-pointer',
-          collapsed && 'p-0'
-        )}>
-          <img
-            src={currentUser.avatar}
-            alt={currentUser.name}
-            className="w-9 h-9 rounded-full object-cover ring-2 ring-border"
-          />
-          {!collapsed && (
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-foreground truncate">{currentUser.name}</p>
-              <p className="text-xs text-muted-foreground truncate">{currentUser.email}</p>
-            </div>
-          )}
-          {!collapsed && (
-            <LogOut className="w-4 h-4 text-muted-foreground hover:text-foreground transition-colors" />
-          )}
-        </div>
-      </div>
+      <SidebarContent collapsed={collapsed} />
     </aside>
   );
 }
