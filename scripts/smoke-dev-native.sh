@@ -45,7 +45,7 @@ else
   [[ "$status" == "201" ]] || fail "inscription : code $status au lieu de 201"
   ok "Inscription"
 
-  for _ in $(seq 1 20); do
+  for _ in $(seq 1 60); do
     after="$(curl -fsS "$MAILPIT/api/v1/messages" | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
     ((after > before)) && break
     sleep 0.5

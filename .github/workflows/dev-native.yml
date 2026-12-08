@@ -83,6 +83,9 @@ jobs:
         if: always()
         run: cat "$RUNNER_TEMP/dev.log" || true
 
+      # TERM et non INT : un processus lancé en arrière-plan par un shell non interactif ignore SIGINT.
       - name: Arrêt
         if: always()
-        run: kill -INT "$DEV_PID" 2>/dev/null || true
+        run: |
+          kill -TERM "$DEV_PID" 2>/dev/null || true
+          for _ in $(seq 1 15); do kill -0 "$DEV_PID" 2>/dev/null || break; sleep 1; done

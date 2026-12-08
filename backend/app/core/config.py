@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     mail_reply_to: str | None = None
     resend_api_key: SecretStr | None = None
     resend_api_url: str = "https://api.resend.com"
-    smtp_host: str = "localhost"
+    smtp_host: str = "127.0.0.1"
     smtp_port: int = 1025
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
