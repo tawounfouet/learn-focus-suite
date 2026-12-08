@@ -1,73 +1,98 @@
-# Welcome to your Lovable project
+# LearnHub — démo LMS
 
-## Project info
+Démonstration cliquable d'une plateforme de formation en ligne (LMS), en français, avec trois parcours complets : **apprenant**, **formateur** et **administrateur**.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+La démo fonctionne **sans back-end** : les données sont fictives, générées au premier lancement et enregistrées dans le navigateur (`localStorage`). Chaque action (inscription, progression, création de cours, modération…) est réellement simulée et se répercute sur tous les écrans.
 
-## How can I edit this code?
+> Mode démonstration : aucune donnée n'est envoyée à un serveur. Les paramètres permettent de réinitialiser la démo à tout moment.
 
-There are several ways of editing your application.
+## Fonctionnalités
 
-**Use Lovable**
+| Parcours | Ce que l'on peut faire |
+| --- | --- |
+| Apprenant | Catalogue avec recherche, filtres et tri dans l'URL · inscription (paiement simulé pour les cours payants) · lecteur de leçons : vidéo sous-titrée, lecture, quiz noté, exercice · progression, série de jours, certificats imprimables · discussion par leçon · profil avec photo |
+| Formateur | Tableau de bord · création et édition de cours (validation, modules et leçons réordonnables, image de couverture) · soumission à la modération · duplication et archivage · liste des apprenants (tri, filtres, export CSV, message) · statistiques par période |
+| Administrateur | Indicateurs de la plateforme · gestion des utilisateurs (création, rôle, suspension) · modération (publier, refuser avec motif, dépublier) · rapports exportables en CSV |
+| Tous | Interface responsive (360 à 1440 px et plus) · thème clair, sombre ou système · recherche rapide `Ctrl + K` · notifications · accessibilité WCAG 2.2 AA vérifiée automatiquement |
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+Le sélecteur **« Démo : changer de vue »** (barre latérale ou menu du compte) permet de passer d'un rôle à l'autre. Chaque rôle correspond à un compte fictif : Marie Dupont (apprenante), Jean Martin (formateur), Camille Laurent (administratrice).
 
-Changes made via Lovable will be committed automatically to this repo.
+## Démarrage
 
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
+Prérequis : Node.js 20 ou plus récent.
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+npm ci          # installe les dépendances (voir .npmrc)
+npm run dev     # http://localhost:8080
 ```
 
-**Edit a file directly in GitHub**
+Pour exposer le serveur de développement au réseau local : `VITE_HOST=0.0.0.0 npm run dev`.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+Ajouter `?simulateErrors=1` à l'URL (ou activer l'option dans **Paramètres → Données de démonstration**) fait échouer une requête sur deux, pour vérifier les écrans d'erreur.
 
-**Use GitHub Codespaces**
+## Scripts
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+| Commande | Rôle |
+| --- | --- |
+| `npm run dev` | Serveur de développement |
+| `npm run build` | Build de production dans `dist/` |
+| `npm run preview` | Sert le build de production (port 4173) |
+| `npm run lint` | ESLint (TypeScript, hooks React, accessibilité `jsx-a11y`) |
+| `npm run typecheck` | TypeScript en mode strict |
+| `npm run format` / `format:check` | Prettier |
+| `npm test` | Tests unitaires et de composants (Vitest) |
+| `npm run test:coverage` | Idem avec couverture (seuil : 80 % sur `domain/`, `data/`, `lib/`) |
+| `npm run test:e2e` | Tests Playwright : parcours, routes à 5 largeurs, audit axe en thème clair et sombre |
 
-## What technologies are used for this project?
+Pour les tests de bout en bout, installer d'abord le navigateur : `npx playwright install chromium` (ou indiquer un Chrome existant avec `PW_CHROMIUM_PATH`). Les tests s'exécutent sur le build : lancer `npm run build` avant.
 
-This project is built with:
+## Architecture
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+```
+src/
+  app/            Fournisseurs (React Query, thème, session), routes chargées à la demande
+  session/        Session de démonstration : rôle courant et compte fictif associé
+  domain/         Types métier, libellés, calculs dérivés purs (progression, statistiques…)
+  data/
+    seed/         Jeu de données initial, déterministe, daté par rapport au jour courant
+    mockDb.ts     Base simulée : latence, persistance localStorage, erreurs simulées
+    api.ts        Couche de services : seule porte d'accès aux données
+  hooks/          Hooks React Query (lecture et mutations) et utilitaires
+  components/
+    ui/           Composants shadcn/ui
+    common/       Composants partagés (cartes, badges, états vides et d'erreur, graphiques accessibles…)
+    layout/       Coquille : barre latérale, bandeau, menus, palette de recherche
+  pages/          Écrans, regroupés par parcours (learner, instructor, admin, lesson)
+e2e/              Tests Playwright
+```
 
-## How can I deploy this project?
+Principes :
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+- **Une seule source de vérité.** Les pages ne lisent jamais de données en dur : elles passent par les hooks de `hooks/queries.ts`, qui appellent `data/api.ts`. Remplacer la base simulée par une vraie API ne touche pas l'interface.
+- **Valeurs dérivées, jamais stockées.** Progression, durée d'un cours, nombre d'apprenants, revenus et statistiques sont calculés dans `domain/selectors.ts`, ce qui garantit des chiffres identiques sur tous les écrans.
+- **Libellés et formats centralisés.** `domain/labels.ts` pour les valeurs métier, `lib/format.ts` pour les nombres, prix, durées et dates (`Intl`, `fr-FR`).
+- **Aucun contrôle inerte.** Tout bouton visible a un effet ; une fonctionnalité non simulable est désactivée avec une explication.
 
-## Can I connect a custom domain to my Lovable project?
+## Qualité
 
-Yes, you can!
+- TypeScript strict, ESLint (dont `jsx-a11y`) et Prettier sans erreur.
+- 63 tests unitaires et de composants ; couverture de 97 % des lignes sur les couches domaine, données et utilitaires.
+- 86 tests Playwright : 3 parcours complets (desktop et mobile), 24 routes sans erreur console ni défilement horizontal de 360 à 1440 px, audit axe-core sans violation grave en thème clair et sombre.
+- `npm audit --omit=dev` : 0 vulnérabilité.
+- Chargement initial d'environ 130 ko de JavaScript compressé ; les pages, les graphiques et la palette de recherche sont chargés à la demande.
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+L'intégration continue (`.github/workflows/ci.yml`) exécute l'ensemble à chaque pull request.
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+## Déploiement
+
+Le build est un site statique (`dist/`). Les fichiers `public/_redirects` (Netlify) et `vercel.json` (Vercel) renvoient toutes les URL vers `index.html`, nécessaire au routage côté navigateur.
+
+Le projet reste compatible avec Lovable : le plugin `lovable-tagger` n'est actif qu'en développement.
+
+## Limites connues
+
+- Pas d'authentification ni de contrôle d'accès réel : la séparation des rôles est une simulation côté navigateur.
+- Une seule vidéo de démonstration est utilisée pour toutes les leçons vidéo.
+- Les données ne sont pas partagées entre navigateurs ou appareils.
+
+Le plan de remédiation suivi pour cette version est détaillé dans [`docs/REMEDIATION.md`](docs/REMEDIATION.md).
