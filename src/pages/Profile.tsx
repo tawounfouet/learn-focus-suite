@@ -242,16 +242,18 @@ function ProfileForm({ user }: { user: User }) {
                 <Calendar className="h-4 w-4" aria-hidden="true" />
                 {ROLE_LABELS[role]} depuis {formatMonthYear(user.joinedAt)}
               </p>
-              <div className="flex gap-2">
+              {/* Empilés sur mobile : côte à côte, les deux boutons dépassent de la carte à 360 px. */}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button
                   type="button"
                   variant="ghost"
+                  className="w-full sm:w-auto"
                   disabled={!isDirty || update.isPending}
                   onClick={() => reset(toForm(user))}
                 >
                   Annuler les modifications
                 </Button>
-                <Button type="submit" disabled={!isDirty || update.isPending}>
+                <Button type="submit" className="w-full sm:w-auto" disabled={!isDirty || update.isPending}>
                   {update.isPending ? "Enregistrement…" : "Enregistrer"}
                 </Button>
               </div>
