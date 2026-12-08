@@ -1,0 +1,88 @@
+name: Local natif
+
+# Vérifie le mode « local natif » (sans Docker) sur un poste neuf, Ubuntu et macOS :
+# installation de PostgreSQL 16 et Mailpit, make db-native, make dev, puis test de fumée.
+on:
+  pull_request:
+    paths:
+      - "scripts/dev-native.sh"
+      - "scripts/setup-native-db.sh"
+      - "scripts/smoke-dev-native.sh"
+      - "Makefile"
+      - "backend/.env.example"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - "package.json"
+      - ".github/workflows/dev-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/dev-native.sh"
+      - "scripts/setup-native-db.sh"
+      - "scripts/smoke-dev-native.sh"
+      - "Makefile"
+      - ".github/workflows/dev-native.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Local natif (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      LH_SEED_PASSWORD: Natif-ci-2026
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+
+      - name: PostgreSQL 16 et Mailpit (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16
+          sudo systemctl start postgresql
+          curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh | sudo bash
+
+      - name: PostgreSQL 16 et Mailpit (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql@16 mailpit
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+          brew services start postgresql@16
+          for _ in $(seq 1 30); do "$(brew --prefix postgresql@16)/bin/pg_isready" -q -h localhost && break; sleep 1; done
+
+      - name: make db-native
+        run: make db-native
+
+      # Équivalent de « make dev SEED=1 », lancé directement pour pouvoir l'arrêter proprement.
+      - name: Lancement (en arrière-plan)
+        run: |
+          ./scripts/dev-native.sh --seed > "$RUNNER_TEMP/dev.log" 2>&1 &
+          echo "DEV_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Test de fumée
+        run: ./scripts/smoke-dev-native.sh
+
+      - name: Tests du backend sur le PostgreSQL du poste
+        run: make test-api
+
+      - name: Journaux
+        if: always()
+        run: cat "$RUNNER_TEMP/dev.log" || true
+
+      - name: Arrêt
+        if: always()
+        run: kill -INT "$DEV_PID" 2>/dev/null || true

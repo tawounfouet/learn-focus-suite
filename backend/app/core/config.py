@@ -1,5 +1,6 @@
 """Réglages de l'application, lus dans l'environnement (préfixe `LH_`) ou un fichier `.env`."""
 
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -8,7 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LH_", env_file=".env", extra="ignore")
+    # LH_ENV_FILE choisit le fichier lu (`.env` par défaut) ; vide, aucun fichier n'est lu (tests).
+    model_config = SettingsConfigDict(
+        env_prefix="LH_", env_file=os.environ.get("LH_ENV_FILE", ".env") or None, extra="ignore"
+    )
 
     environment: Literal["development", "test", "staging", "production"] = "development"
 
@@ -56,6 +60,10 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
 
+    # Mot de passe des comptes de démonstration (script seed, hors production). Lu dans
+    # l'environnement ou dans .env ; sans valeur, un mot de passe aléatoire est généré.
+    seed_password: SecretStr | None = None
+
     # CAPTCHA (Friendly Captcha). Désactivé si aucune clé n'est fournie.
     captcha_api_key: SecretStr | None = None
     captcha_sitekey: str | None = None
@@ -63,7 +71,8 @@ class Settings(BaseSettings):
 
     @property
     def captcha_enabled(self) -> bool:
-        return self.captcha_api_key is not None and self.captcha_sitekey is not None
+        # Des valeurs vides (`LH_CAPTCHA_API_KEY=` dans .env) désactivent aussi le contrôle.
+        return bool(self.captcha_api_key and self.captcha_api_key.get_secret_value() and self.captcha_sitekey)
 
     @property
     def is_production_like(self) -> bool:

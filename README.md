@@ -39,6 +39,10 @@ docker compose up   # API sur :8000, PostgreSQL, Mailpit sur :8025 (e-mails envo
 npm run dev:api     # front sur http://localhost:8080, /api relayé vers l'API
 ```
 
+Sans Docker, avec PostgreSQL 16 et Mailpit installés sur le poste : `make db-native` une fois, puis
+`make dev` (API, front et Mailpit ensemble). Détails : [`backend/README.md`](backend/README.md),
+section « Local natif ».
+
 Les comptes de démonstration (Marie, Jean, Camille et les autres formateurs) sont créés au démarrage
 de l'API, avec le mot de passe défini par `LH_SEED_PASSWORD` (sinon affiché dans les journaux de
 l'API). Les fonctions que l'API ne propose pas encore (inscription aux cours, progression,

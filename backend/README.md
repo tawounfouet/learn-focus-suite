@@ -12,29 +12,78 @@ Conception : [`docs/API.md`](../docs/API.md), [`docs/DATA_MODEL.md`](../docs/DAT
 | Migrations : identité (`users`, `sessions`, `email_tokens`) et contenu des cours (7 tables, recherche plein texte) | Fait |
 | Authentification et compte : les 12 endpoints de la section 1 de `docs/API.md` | Fait |
 | Comptes de démonstration (`python -m app.scripts.seed`) | Fait |
+| Développement local natif, sans Docker (`make db-native`, `make dev`) | Fait |
 | E-mails : Resend en recette et en production, Mailpit en local (texte et HTML) | Fait |
 | Catalogue en lecture (`GET /courses`, `GET /courses/{idOrSlug}`), cours de démonstration de la maquette | Fait |
 | Client TypeScript généré et branchement du front (`npm run dev:api`) | Fait |
 | Infrastructure et déploiement : Terraform et Ansible dans [`infra/`](../infra/README.md) | Écrit, environnements à créer |
 
-## Démarrer avec Docker
+## Démarrer en local
 
-```bash
-docker compose up          # depuis la racine du dépôt
-```
+Deux modes au choix, avec le même code et la même configuration (`LH_ENVIRONMENT=development`) :
+**local Docker** et **local natif** (sans Docker). Ils utilisent les mêmes ports (5432, 1025, 8025,
+8000, 8080) : lancer l'un ou l'autre. Raisons de ce choix : [ADR 0007](../docs/adr/0007-developpement-local-natif-et-docker.md).
 
+Une fois lancé, quel que soit le mode :
+
+- Front branché sur l'API : http://localhost:8080
 - API et documentation interactive : http://localhost:8000/api/v1/docs
 - E-mails envoyés (vérification, mot de passe oublié) : http://localhost:8025
-- Front branché sur cette API : `npm run dev:api` à la racine (http://localhost:8080).
 - Données de démonstration : le catalogue de la maquette (10 cours et leurs 7 formateurs) et les
   comptes `marie.dupont@example.com` (apprenante), `jean.martin@example.com` (formateur),
-  `camille.laurent@example.com` (administratrice). Leur mot de passe est celui de la
-  variable `LH_SEED_PASSWORD` (fichier `.env` à la racine, lu par Docker Compose) ; sans elle, un mot
-  de passe aléatoire est généré et affiché dans les journaux de l'API au premier démarrage.
+  `camille.laurent@example.com` (administratrice). Leur mot de passe est celui de la variable
+  `LH_SEED_PASSWORD` ; sans elle, un mot de passe aléatoire est généré et affiché au chargement des
+  données.
 
-## Démarrer sans Docker
+### Local Docker
 
-Prérequis : [uv](https://docs.astral.sh/uv/) et un PostgreSQL 16 avec une base `learnhub`.
+```bash
+make dev-docker            # ou : docker compose up (PostgreSQL, Mailpit, API)
+npm run dev:api            # le front, dans un autre terminal
+```
+
+`LH_SEED_PASSWORD` se met dans le fichier `.env` à la racine, lu par Docker Compose.
+
+### Local natif (sans Docker)
+
+**Prérequis**
+
+| Outil | macOS (Homebrew) | Ubuntu, Debian | Windows |
+| --- | --- | --- | --- |
+| uv (installe Python 3.12) | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `winget install astral-sh.uv` |
+| Node.js 22 | `brew install node@22` | NodeSource ou `nvm install 22` | `winget install OpenJS.NodeJS.LTS` |
+| PostgreSQL 16 | `brew install postgresql@16`, puis `brew services start postgresql@16` | `sudo apt install postgresql-16` (dépôt PGDG si absent) | Installateur EDB |
+| Mailpit | `brew install mailpit` | Script d'installation de Mailpit | Binaire publié par le projet |
+
+Sous Windows, les scripts se lancent depuis WSL ou Git Bash.
+
+**Une seule fois** : créer le rôle `learnhub` et les bases `learnhub` et `learnhub_test`.
+
+```bash
+make db-native             # ou : ./scripts/setup-native-db.sh
+```
+
+Le script cherche un accès administrateur à PostgreSQL (utilisateur courant, puis
+`sudo -u postgres`) ; sinon, le donner avec `PG_ADMIN="psql -U postgres -h localhost"`.
+
+**Au quotidien**
+
+```bash
+make dev                   # ou : ./scripts/dev-native.sh
+make dev SEED=1            # charge aussi les données de démonstration (idempotent)
+```
+
+Le script crée `backend/.env` s'il manque (copie de `.env.example`), installe les dépendances,
+applique les migrations, puis lance Mailpit, l'API (rechargement automatique) et le front, avec
+des journaux préfixés `[mail]`, `[api]` et `[web]`. Ctrl-C arrête les trois. Si Mailpit tourne déjà
+comme service, il est réutilisé ; `LH_SKIP_MAILPIT=1` permet de s'en passer (les e-mails échouent
+alors). `LH_SEED_PASSWORD` peut se mettre dans `backend/.env`.
+
+Vérification de bout en bout (inscription, e-mail reçu, connexion, catalogue), une fois `make dev`
+lancé : `LH_SEED_PASSWORD=… ./scripts/smoke-dev-native.sh`. Le workflow « Local natif » la rejoue
+sur Ubuntu et macOS.
+
+**Sans les scripts**, les commandes équivalentes :
 
 ```bash
 cd backend
@@ -43,13 +92,16 @@ uv sync
 uv run alembic upgrade head
 uv run python -m app.scripts.seed
 uv run uvicorn app.main:app --reload
+# dans un autre terminal, à la racine :
+npm run dev:api
 ```
 
 ## Tests et qualité
 
-Les tests tournent contre un vrai PostgreSQL 16 (base `learnhub_test`, créée automatiquement par
-Docker Compose ; sinon définir `LH_TEST_DATABASE_URL`). Ils appliquent les migrations dans les
-deux sens et vérifient que les modèles et les migrations ne divergent pas.
+Les tests tournent contre un vrai PostgreSQL 16 (base `learnhub_test`, créée par Docker Compose ou
+par `make db-native` ; sinon définir `LH_TEST_DATABASE_URL`). Ils appliquent les migrations dans les
+deux sens et vérifient que les modèles et les migrations ne divergent pas. Ils ignorent le fichier
+`.env` du développeur (`LH_ENV_FILE` vide).
 
 ```bash
 uv run pytest

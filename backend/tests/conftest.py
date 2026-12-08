@@ -13,6 +13,8 @@ from pathlib import Path
 TEST_DB_URL = os.environ.get(
     "LH_TEST_DATABASE_URL", "postgresql+asyncpg://learnhub:learnhub@localhost:5432/learnhub_test"
 )
+# Les tests ne lisent pas le fichier .env du développeur : seules ces valeurs comptent.
+os.environ["LH_ENV_FILE"] = ""
 os.environ["LH_DATABASE_URL"] = TEST_DB_URL
 os.environ["LH_ENVIRONMENT"] = "test"
 os.environ["LH_ALLOWED_ORIGINS"] = '["https://app.learnhub.test"]'

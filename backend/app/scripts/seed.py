@@ -8,13 +8,12 @@
 
 Le script est idempotent : relancé, il ne crée pas de doublon.
 
-Le mot de passe vient de `LH_SEED_PASSWORD`. Sans cette variable, un mot de passe aléatoire est
-généré et affiché une seule fois : aucun mot de passe n'est écrit dans le dépôt.
+Le mot de passe vient de `LH_SEED_PASSWORD` (environnement ou `.env`). Sans cette variable, un mot
+de passe aléatoire est généré et affiché une seule fois : aucun mot de passe n'est écrit dans le dépôt.
 """
 
 import asyncio
 import json
-import os
 import secrets
 from datetime import timedelta
 from importlib import resources
@@ -215,16 +214,18 @@ async def seed_database(db: AsyncSession, password: str) -> list[str]:
 
 
 async def seed() -> None:
-    if get_settings().environment == "production":
+    settings = get_settings()
+    if settings.environment == "production":
         raise SystemExit("Refusé : pas de données de démonstration en production.")
-    password = os.environ.get("LH_SEED_PASSWORD") or secrets.token_urlsafe(12)
+    configured = settings.seed_password.get_secret_value() if settings.seed_password else None
+    password = configured or secrets.token_urlsafe(12)
     async with get_sessionmaker()() as db, db.begin():
         created = await seed_database(db, password)
     for line in created:
         print(f"Créé : {line}")
     if not created:
         print("Données de démonstration déjà présentes.")
-    elif not os.environ.get("LH_SEED_PASSWORD") and any(line.startswith("compte") for line in created):
+    elif not configured and any(line.startswith("compte") for line in created):
         print(f"Mot de passe des comptes de démonstration : {password}")
     await dispose_engine()
 
