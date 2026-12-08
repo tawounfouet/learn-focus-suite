@@ -33,6 +33,7 @@ const FAQ = [
 
 const SHORTCUTS = [
   ["Ctrl + K (⌘ + K sur Mac)", "Recherche rapide de pages et de cours"],
+  ["Ctrl + B (⌘ + B sur Mac)", "Replier ou déplier la barre latérale"],
   ["← / →", "Leçon précédente ou suivante (dans le lecteur)"],
   ["M", "Marquer la leçon comme terminée (dans le lecteur)"],
 ];

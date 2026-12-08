@@ -49,13 +49,26 @@ export function AppShell() {
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
+  // Raccourci Ctrl/⌘ + B : replier ou déplier la barre latérale (hors champs de saisie).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "b" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      e.preventDefault();
+      setCollapsedPref(!collapsed);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [collapsed, setCollapsedPref]);
+
   return (
     <CommandPaletteProvider>
       <div className="min-h-screen bg-background">
         <SkipLink />
         <Sidebar collapsed={collapsed} onToggle={() => setCollapsedPref(!collapsed)} />
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent side="left" className="flex w-72 flex-col bg-sidebar p-0">
+          <SheetContent side="left" className="flex w-64 max-w-[85vw] flex-col bg-sidebar p-0">
             <SheetHeader className="flex h-16 justify-center border-b border-sidebar-border px-4 text-left">
               <SheetTitle>
                 <Logo />
@@ -68,7 +81,7 @@ export function AppShell() {
         <div
           className={cn(
             "flex min-h-screen flex-col transition-[padding] duration-200 motion-reduce:transition-none print:pl-0",
-            collapsed ? "md:pl-[72px]" : "md:pl-64",
+            collapsed ? "md:pl-[72px]" : "md:pl-56",
           )}
         >
           <DemoBanner />

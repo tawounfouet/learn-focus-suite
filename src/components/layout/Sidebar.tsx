@@ -1,16 +1,23 @@
 import { Link } from "react-router";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
-import { useCurrentUser, useModerationCourses } from "@/hooks/queries";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useModerationCourses } from "@/hooks/queries";
 import { useDemoSession, ROLE_HOME } from "@/session/DemoSession";
-import { ROLE_LABELS } from "@/domain/labels";
-import { fullName } from "@/domain/selectors";
-import { UserAvatar } from "@/components/common/UserAvatar";
+import type { Role } from "@/domain/types";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { NAV_BY_ROLE, SECONDARY_NAV } from "./nav-config";
 import { NavList } from "./NavList";
 import { RoleSwitcher } from "./RoleSwitcher";
 import { Logo } from "./Logo";
+
+const SPACE_LABELS: Record<Role, string> = {
+  learner: "Espace apprenant",
+  instructor: "Espace formateur",
+  admin: "Administration",
+};
+
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+export const SIDEBAR_SHORTCUT = isMac ? "⌘ B" : "Ctrl B";
 
 export function usePendingReviewBadge(): Record<string, number> {
   const { role } = useDemoSession();
@@ -20,7 +27,11 @@ export function usePendingReviewBadge(): Record<string, number> {
   return pending ? { "/admin/courses": pending } : {};
 }
 
-/** Contenu de navigation partagé entre la barre latérale et le tiroir mobile. */
+/**
+ * Contenu de navigation partagé entre la barre latérale et le tiroir mobile.
+ * Priorité à la navigation : une seule liste (liens du rôle, puis Paramètres et Aide),
+ * et un pied réduit au sélecteur de vue. Le profil est accessible par l'avatar du bandeau.
+ */
 export function SidebarContent({
   collapsed = false,
   onNavigate,
@@ -29,44 +40,32 @@ export function SidebarContent({
   onNavigate?: () => void;
 }) {
   const { role } = useDemoSession();
-  const user = useCurrentUser();
   const badges = usePendingReviewBadge();
   return (
     <>
-      <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto p-3">
+      <nav
+        aria-label="Navigation principale"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3",
+          // Replié : pas de barre de défilement visible, elle décentrerait les icônes.
+          collapsed
+            ? "px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "px-3 [scrollbar-width:thin]",
+        )}
+      >
+        {!collapsed && (
+          <p className="mb-1.5 px-3 text-xs font-medium text-muted-foreground">{SPACE_LABELS[role]}</p>
+        )}
         <NavList items={NAV_BY_ROLE[role]} collapsed={collapsed} onNavigate={onNavigate} badges={badges} />
-      </nav>
-      {!collapsed && (
-        <div className="px-3 pb-3">
-          <RoleSwitcher onSwitched={onNavigate} />
-        </div>
-      )}
-      <nav aria-label="Navigation secondaire" className="border-t border-sidebar-border p-3">
+        <div
+          className={cn("my-3 h-px bg-sidebar-border", collapsed ? "mx-auto w-8" : "mx-3")}
+          aria-hidden="true"
+        />
         <NavList items={SECONDARY_NAV} collapsed={collapsed} onNavigate={onNavigate} />
       </nav>
-      {user.data && (
-        <div className="border-t border-sidebar-border p-3">
-          <Link
-            to="/profile"
-            onClick={onNavigate}
-            aria-label={collapsed ? `Mon profil : ${fullName(user.data)}` : undefined}
-            className={cn(
-              "flex items-center gap-3 rounded-lg p-2 hover:bg-sidebar-accent focus-ring",
-              collapsed && "justify-center p-1",
-            )}
-          >
-            <UserAvatar user={user.data} size="sm" />
-            {!collapsed && (
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  {fullName(user.data)}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">{ROLE_LABELS[role]}</span>
-              </span>
-            )}
-          </Link>
-        </div>
-      )}
+      <div className={cn("shrink-0 border-t border-sidebar-border py-3", collapsed ? "px-2" : "px-3")}>
+        <RoleSwitcher collapsed={collapsed} onSwitched={onNavigate} />
+      </div>
     </>
   );
 }
@@ -78,53 +77,51 @@ interface Props {
 
 export function Sidebar({ collapsed, onToggle }: Props) {
   const { role } = useDemoSession();
-  const toggleLabel = collapsed ? "Déplier la barre latérale" : "Réduire la barre latérale";
+  const toggleLabel = `${collapsed ? "Déplier" : "Réduire"} la barre latérale (${SIDEBAR_SHORTCUT})`;
+
   return (
     <aside
+      id="app-sidebar"
+      aria-label="Barre latérale"
       className={cn(
-        "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 motion-reduce:transition-none md:flex print:hidden",
-        collapsed ? "w-[72px]" : "w-64",
+        "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex print:hidden",
+        collapsed ? "w-[72px]" : "w-56",
       )}
     >
       <div
         className={cn(
-          "flex h-16 items-center border-b border-sidebar-border px-4",
-          collapsed ? "justify-center" : "justify-between",
+          "flex h-16 shrink-0 items-center border-b border-sidebar-border",
+          collapsed ? "justify-center" : "px-4",
         )}
       >
         <Link to={ROLE_HOME[role]} className="rounded-lg focus-ring" aria-label="LearnHub, accueil">
           <Logo compact={collapsed} />
         </Link>
-        {!collapsed && (
+      </div>
+
+      {/* Pastille de repli posée sur le bord : ne consomme aucune hauteur. */}
+      <Tooltip>
+        <TooltipTrigger asChild>
           <button
             type="button"
             onClick={onToggle}
             aria-label={toggleLabel}
             aria-expanded={!collapsed}
-            className="rounded-lg p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-ring"
+            aria-controls="app-sidebar"
+            className="absolute -right-3 top-[52px] z-50 flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
-            <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
+            {collapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
           </button>
-        )}
-      </div>
-      {collapsed && (
-        <div className="flex justify-center border-b border-sidebar-border py-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onToggle}
-                aria-label={toggleLabel}
-                aria-expanded={!collapsed}
-                className="rounded-lg p-2 text-sidebar-foreground hover:bg-sidebar-accent focus-ring"
-              >
-                <ChevronsRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">{toggleLabel}</TooltipContent>
-          </Tooltip>
-        </div>
-      )}
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={8}>
+          {toggleLabel}
+        </TooltipContent>
+      </Tooltip>
+
       <SidebarContent collapsed={collapsed} />
     </aside>
   );

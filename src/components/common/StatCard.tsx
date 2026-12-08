@@ -39,7 +39,7 @@ export function StatCard({
           <p className="mt-1 text-2xl font-bold text-foreground sm:text-3xl">{value}</p>
           {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
           {trend !== undefined && trend !== null && (
-            <p className="mt-2 flex items-center gap-1 text-xs">
+            <p className="mt-2 text-xs text-muted-foreground">
               <span
                 className={cn(
                   "font-semibold",
@@ -48,8 +48,8 @@ export function StatCard({
               >
                 {trend > 0 ? "+" : trend < 0 ? "−" : ""}
                 {formatPercent(Math.abs(trend))}
-              </span>
-              <span className="text-muted-foreground">{trendLabel}</span>
+              </span>{" "}
+              {trendLabel}
             </p>
           )}
         </div>

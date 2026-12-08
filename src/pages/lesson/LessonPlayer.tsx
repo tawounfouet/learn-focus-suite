@@ -39,6 +39,7 @@ import { LESSON_TYPE_LABELS } from "@/domain/labels";
 import { errorMessage } from "@/lib/errors";
 import { formatDuration, NBSP } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { assetUrl } from "@/lib/asset";
 import { ContentBlocks } from "./ContentBlocks";
 import { QuizRunner } from "./QuizRunner";
 import { ExercisePanel } from "./ExercisePanel";
@@ -233,15 +234,15 @@ function Player({ data, lesson }: { data: CourseDetail; lesson: Lesson }) {
                     key={lesson.id}
                     controls
                     preload="metadata"
-                    poster="/videos/lecon-demo-poster.jpg"
+                    poster={assetUrl("/videos/lecon-demo-poster.jpg")}
                     className="mx-auto aspect-video max-h-[70vh] w-full"
                     aria-label={`Vidéo : ${lesson.title}`}
                     onEnded={() => enrolled && !completed && toggleComplete(true, false)}
                   >
-                    <source src="/videos/lecon-demo.mp4" type="video/mp4" />
+                    <source src={assetUrl("/videos/lecon-demo.mp4")} type="video/mp4" />
                     <track
                       kind="captions"
-                      src="/videos/lecon-demo.fr.vtt"
+                      src={assetUrl("/videos/lecon-demo.fr.vtt")}
                       srcLang="fr"
                       label="Français"
                       default
@@ -329,7 +330,7 @@ function Player({ data, lesson }: { data: CourseDetail; lesson: Lesson }) {
                               return (
                                 <li key={r.id}>
                                   <a
-                                    href={r.url}
+                                    href={assetUrl(r.url)}
                                     {...(external
                                       ? { target: "_blank", rel: "noopener noreferrer" }
                                       : { download: "" })}

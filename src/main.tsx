@@ -1,8 +1,9 @@
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/inter";
 import App from "./app/App";
 import { syncSimulatedErrorsFromUrl } from "./data/mockDb";
 import "./index.css";
+
+if (import.meta.env.MODE !== "artifact") void import("@fontsource-variable/inter");
 
 syncSimulatedErrorsFromUrl(window.location.search);
 

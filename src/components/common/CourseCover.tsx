@@ -1,6 +1,7 @@
 import { GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ImageWithFallback } from "./ImageWithFallback";
+import { assetUrl } from "@/lib/asset";
 
 interface Props {
   src: string;
@@ -15,7 +16,7 @@ interface Props {
 export function CourseCover({ src, title, className, decorative = true, priority = false }: Props) {
   return (
     <ImageWithFallback
-      src={src}
+      src={assetUrl(src)}
       alt={decorative ? "" : `Illustration du cours ${title}`}
       className={cn("object-cover", className)}
       width={800}
