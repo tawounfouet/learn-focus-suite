@@ -1,6 +1,6 @@
 # LearnHub — Stack technique v1
 
-> Version du 8 décembre 2026. Document de référence : *LearnHub — Backend : architecture et spécifications v1* (décisions D1 à D14). Feuille de route : [`ROADMAP.md`](./ROADMAP.md). Modèle de données : [`DATA_MODEL.md`](./DATA_MODEL.md). API : [`API.md`](./API.md).
+> Version du 8 décembre 2026. Document de référence : *LearnHub — Backend : architecture et spécifications v1* (décisions D1 à D14). Feuille de route : [`ROADMAP.md`](./ROADMAP.md). Modèle de données : [`DATA_MODEL.md`](./DATA_MODEL.md). API : [`API.md`](./API.md). Infrastructure : [`INFRA.md`](./INFRA.md). Décisions d'architecture : [`adr/`](./adr/README.md).
 
 Légende du statut :
 - **Validé** : choix confirmé par le porteur du projet.
@@ -38,7 +38,7 @@ flowchart LR
 | Migrations | Alembic | Proposé | Évolutions du schéma, compatibles avec la version précédente du code |
 | Style d'API | REST JSON, OpenAPI 3.1 | Proposé | Contrat unique entre le front et l'API |
 | Architecture | Monolithe modulaire, 9 modules | Proposé | Un seul déploiement ; couches `router` → `service` → `repository` |
-| Tâches de fond | procrastinate (file dans PostgreSQL) | Proposé | E-mails, PDF de certificat, notifications ; pas de Redis |
+| Tâches de fond | procrastinate (file dans PostgreSQL), derrière une interface `tasks.enqueue` | Validé | E-mails, PDF de certificat, notifications ; ni Redis ni Celery en v1 ([ADR 0008](./adr/0008-pas-de-redis-ni-celery-en-v1.md)) |
 | Authentification | Sessions serveur en base, cookie `HttpOnly` `SameSite=Lax`, CSRF | Proposé | Suspension d'un compte effective immédiatement |
 | Mots de passe | Argon2id (`argon2-cffi`) | Proposé | Hachage recommandé par l'OWASP |
 | Anti-robots | Friendly Captcha | Proposé | Protection de l'inscription publique, sans traceur |
@@ -129,7 +129,7 @@ Ces choix « Proposé » peuvent changer sans remettre en cause l'architecture :
 
 | Choix actuel | Alternative |
 | --- | --- |
-| procrastinate | Celery avec Redis |
+| procrastinate | Celery, arq ou Taskiq avec Valkey (voir ADR 0008 pour les signaux de révision) |
 | Caddy | Répartiteur de charge Hetzner et Traefik, au-delà d'un VPS applicatif |
 | OpenTofu | Terraform (mêmes fichiers) |
 | Friendly Captcha | Cloudflare Turnstile |
