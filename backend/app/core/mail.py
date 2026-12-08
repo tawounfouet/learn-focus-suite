@@ -95,6 +95,9 @@ class SmtpMailer:
                 username=settings.smtp_username,
                 password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
                 start_tls=settings.smtp_starttls,
+                # Nom annoncé au serveur (EHLO). Sans lui, aiosmtplib appelle socket.getfqdn(),
+                # qui peut bloquer une trentaine de secondes sous macOS (résolution inverse).
+                local_hostname=settings.smtp_local_hostname,
                 timeout=10,
             )
         except (aiosmtplib.SMTPException, OSError):

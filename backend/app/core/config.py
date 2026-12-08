@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
+    smtp_local_hostname: str = "localhost"
 
     # Mot de passe des comptes de démonstration (script seed, hors production). Lu dans
     # l'environnement ou dans .env ; sans valeur, un mot de passe aléatoire est généré.
