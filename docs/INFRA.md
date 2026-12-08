@@ -1,6 +1,6 @@
 # LearnHub — Infrastructure multi-fournisseur : spécifications v1
 
-> Version du 8 décembre 2026 (environnements `development` natif et `preview` ajoutés), à valider avant mise en œuvre. Complète [`STACK.md`](./STACK.md) (choix techniques) et [`infra/README.md`](../infra/README.md) (mode d'emploi). Les raisons des choix sont consignées dans les [ADR](./adr/README.md) 0002 à 0010. Remplace l'hypothèse « Hetzner uniquement » du commit `bde4013`.
+> Version du 8 décembre 2026 (environnements `development` natif et `preview` ajoutés). Décisions D1 à D7 validées. Plan détaillé : [`INFRA_PLAN.md`](./INFRA_PLAN.md). Complète [`STACK.md`](./STACK.md) (choix techniques) et [`infra/README.md`](../infra/README.md) (mode d'emploi). Les raisons des choix sont consignées dans les [ADR](./adr/README.md) 0002 à 0010. Remplace l'hypothèse « Hetzner uniquement » du commit `bde4013`.
 
 ## 1. Objectif
 
@@ -30,6 +30,7 @@ Fournisseurs de calcul couverts : **Hetzner Cloud**, **Microsoft Azure**, **Amaz
 | `test` | — | Poste et CI (`pytest`) | Base `learnhub_test` | En mémoire | Le temps des tests |
 | `preview` | — | Vercel, un déploiement par pull request | Une branche Neon par pull request | Redirigés vers une boîte de test | Supprimé à la fermeture de la PR |
 | `staging` (recette) | — | VM, identique à la production | Neon | Resend | Permanent |
+| `staging` (répétition `rehearsal`) | — | VM app et VM PostgreSQL, comme la production | PostgreSQL 16 sur VM | Redirigés vers une boîte de test | Le temps d'une répétition de bascule (section 8) |
 | `production` | — | VM | PostgreSQL 16 sur VM | Resend | Permanent |
 
 `LH_ENVIRONMENT` décrit le **comportement** de l'application (secrets exigés, cookies, e-mails), pas la façon de la lancer : les deux modes locaux partagent donc la même valeur, `development`, et ne diffèrent que par leur fichier `.env`.
@@ -153,6 +154,8 @@ infra/terraform/
     ├── production/
     │   ├── edge/
     │   └── hetzner/ azure/ aws/ gcp/ digitalocean/
+    ├── rehearsal/           répétitions de bascule, temporaire (section 8)
+    │   └── hetzner/ azure/ aws/ gcp/ digitalocean/
     └── preview/
         └── vercel/          projet Vercel et projet Neon des aperçus (section 3.2)
 ```
@@ -252,6 +255,8 @@ Traefik est écarté : il ne sert pas de fichiers et n'apporte rien avec deux se
 
 ## 8. Procédure de bascule
 
+**Environnement de répétition `rehearsal`.** La recette utilise Neon (D3) et n'a pas de VM PostgreSQL : elle ne peut pas servir à répéter une bascule. Les répétitions se font sur `rehearsal`, un environnement temporaire de même topologie que la production (VM applicative et VM PostgreSQL), créé depuis les racines `stacks/rehearsal/<fournisseur>`, alimenté par les données de démonstration et détruit après la répétition. L'application y tourne avec `LH_ENVIRONMENT=staging`.
+
 ### Objectifs
 
 | Mesure | Bascule planifiée | Reprise après perte du fournisseur actif |
@@ -307,8 +312,8 @@ Les autres secrets (clé SSH, coffre Ansible, état Terraform) sont inchangés. 
 
 1. `tofu validate` passe sur toutes les racines, `ansible-lint` en profil *production*.
 2. Les cinq modules de calcul produisent des inventaires de même structure (test automatique de comparaison des clés).
-3. La recette est créée chez Hetzner, puis migrée vers Azure avec `migrate.yml`, puis ramenée chez Hetzner, sans perte de données et dans le RTO fixé.
-4. AWS, GCP et DigitalOcean passent un test de fumée : environnement temporaire créé, `site.yml`, restauration de la recette, contrôles de santé, puis `destroy`.
+3. L'environnement `rehearsal` est créé chez Hetzner, migré vers Azure avec `migrate.yml`, puis ramené chez Hetzner, sans perte de données et dans le RTO fixé.
+4. AWS, GCP et DigitalOcean passent un test de fumée : environnement temporaire créé, `site.yml`, restauration d'une sauvegarde de `rehearsal`, contrôles de santé, puis `destroy`.
 5. Aucun fichier de `infra/ansible/roles` ne mentionne un fournisseur.
 6. Les critères des sections 3.1 (mode natif) et 3.2 (aperçus) sont remplis.
 7. Les quatre combinaisons de la section 7.1 passent le test de fumée hebdomadaire.
@@ -325,19 +330,21 @@ Les autres secrets (clé SSH, coffre Ansible, état Terraform) sont inchangés. 
 - Redis et Celery : file de tâches dans PostgreSQL ([ADR 0008](./adr/0008-pas-de-redis-ni-celery-en-v1.md)) ; Valkey le jour où un magasin clé-valeur devient nécessaire.
 - Stockage objet propre à chaque fournisseur (S3, Blob Storage, Cloud Storage, Spaces) : R2 reste le seul stockage, quel que soit le fournisseur actif.
 
-## 13. Décisions à confirmer
+## 13. Décisions validées
 
-| # | Question | Proposition |
+| # | Question | Décision (validée le 8 décembre 2026) |
 | --- | --- | --- |
 | D1 | Fournisseur actif au lancement | Hetzner, Azure en secours froid |
 | D2 | Région Azure | `francecentral` |
-| D3 | Base de la recette | Neon est le choix validé (compatible avec P3). Option : PostgreSQL sur la VM comme en production, pour répéter les bascules en recette. Proposition : **garder Neon** et répéter les bascules sur un environnement temporaire créé pour l'occasion |
-| D4 | Fréquence de répétition de la bascule | Une fois avant la mise en production, puis chaque trimestre en recette |
+| D3 | Base de la recette | Neon (compatible avec P3). Les bascules se répètent sur l'environnement temporaire `rehearsal` (section 8) |
+| D4 | Fréquence de répétition de la bascule | Une fois avant la mise en production, puis chaque trimestre |
 | D5 | Ordre de réalisation des modules | Hetzner et Azure d'abord (bascule répétée), puis AWS, GCP et DigitalOcean (test de fumée) |
 | D6 | Offre Vercel pour les aperçus | Pro (usage commercial) |
 | D7 | Base des aperçus | Projet Neon `learnhub-preview`, distinct de la recette |
 
 ## 14. Plan de mise en œuvre
+
+Détaillé, avec livrables, critères de fin et suivi, dans [`INFRA_PLAN.md`](./INFRA_PLAN.md).
 
 1. Mode local natif : section « Local natif » du README, `make dev` et `scripts/dev-native.sh`.
 2. Réorganiser `infra/terraform` en `modules/` et `stacks/` ; extraire `compute-hetzner` de l'actuel module `hetzner`.

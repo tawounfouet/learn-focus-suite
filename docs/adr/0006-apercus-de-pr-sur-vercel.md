@@ -1,6 +1,6 @@
 # 0006. Aperçus de pull request (`preview`) sur Vercel, recette sur VM
 
-- **Statut** : Accepté (offre Vercel et projet Neon : décisions D6 et D7 de `INFRA.md`)
+- **Statut** : Accepté (offre Vercel Pro et projet Neon séparé : décisions D6 et D7 de `INFRA.md`, validées)
 - **Date** : 2026-12-08
 - **Liens** : [`INFRA.md`](../INFRA.md), section 3.2 ; ADR 0003
 

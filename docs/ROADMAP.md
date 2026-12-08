@@ -76,7 +76,7 @@ gantt
 - [x] Docker Compose local : API, `postgres:16`, Mailpit (MinIO arrivera avec les dépôts de fichiers, J4)
 - [x] CI GitHub Actions : lint, types, tests, génération de `openapi.json` (`oasdiff` dès qu'une première version est publiée)
 
-**Infrastructure** (tout est décrit dans [`infra/`](../infra/README.md) : Terraform et Ansible)
+**Infrastructure** (tout est décrit dans [`infra/`](../infra/README.md) : Terraform et Ansible ; spécifications dans [`INFRA.md`](./INFRA.md), plan dans [`INFRA_PLAN.md`](./INFRA_PLAN.md))
 - [x] Code d'infrastructure : Terraform pour Hetzner, Cloudflare (DNS, R2) et Neon ; Ansible pour la configuration des serveurs et le déploiement
 - [x] Workflows GitHub Actions : contrôles de l'infrastructure, `plan` / `apply` à la demande, déploiement (recette à chaque fusion, production sur étiquette avec approbation)
 - [ ] Comptes, jetons et coffres Ansible, puis création des deux environnements (`make apply`, `make bootstrap`, `make site`)

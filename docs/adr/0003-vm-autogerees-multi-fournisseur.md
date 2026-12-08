@@ -1,6 +1,6 @@
 # 0003. VM gérées par nous, portables entre fournisseurs ; Cloudflare en couche commune
 
-- **Statut** : Accepté (les choix détaillés D1 à D7 de `INFRA.md` restent à confirmer)
+- **Statut** : Accepté (choix détaillés D1 à D7 de `INFRA.md` validés le 2026-12-08)
 - **Date** : 2026-12-08
 - **Liens** : [`INFRA.md`](../INFRA.md), ADR 0002, 0005
 
