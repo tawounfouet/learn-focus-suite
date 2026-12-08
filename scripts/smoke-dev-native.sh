@@ -40,7 +40,7 @@ else
 
   status="$(curl -sS -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" \
     -H "Origin: $FRONT" -H 'Content-Type: application/json' \
-    -d "{\"firstName\":\"Test\",\"lastName\":\"Natif\",\"email\":\"$email\",\"password\":\"Smoke-Test-2026!\"}" \
+    -d "{\"firstName\":\"Test\",\"lastName\":\"Natif\",\"email\":\"$email\",\"password\":\"Bleu-Horizon-2026!\"}" \
     "$FRONT/api/v1/auth/register")"
   [[ "$status" == "201" ]] || fail "inscription : code $status au lieu de 201"
   ok "Inscription"
