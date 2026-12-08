@@ -138,14 +138,18 @@ test("mot de passe oublié : lien par e-mail, nouveau mot de passe, reconnexion"
   await expect(page).toHaveURL(/\/catalog$/);
   await page.getByRole("button", { name: /Menu du compte/ }).click();
   await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 
+  // Attendre la nouvelle page : le champ « Adresse e-mail » existe aussi sur l'écran de connexion.
   await page.getByRole("link", { name: "Mot de passe oublié ?" }).click();
+  await expect(page.getByRole("heading", { name: "Mot de passe oublié" })).toBeVisible();
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByRole("button", { name: "Envoyer le lien" }).click();
   await expect(page.getByRole("heading", { name: "Vérifiez votre boîte de réception" })).toBeVisible();
 
   const link = new URL(await lastLinkSentTo(email));
   await page.goto(link.pathname + link.search);
+  await expect(page.getByRole("heading", { name: "Nouveau mot de passe" })).toBeVisible();
   const newPassword = "Un tout nouveau mot de passe";
   await page.getByLabel("Nouveau mot de passe").fill(newPassword);
   await page.getByLabel("Confirmez le mot de passe").fill(newPassword);
