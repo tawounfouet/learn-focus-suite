@@ -1,0 +1,29 @@
+---
+# Modèle du coffre de la production. Créer le vrai fichier, chiffré :
+#   ansible-vault create inventories/production/group_vars/all/vault.yml
+# et y recopier ces clés avec les vraies valeurs. Ce modèle ne contient
+# aucun secret ; ne jamais committer vault.yml en clair.
+vault_acme_email: ops@example.com
+
+# python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+vault_secret_key: <au moins 32 caractères aléatoires>
+vault_postgres_app_password: <mot de passe du rôle learnhub>
+
+vault_resend_api_key: <clé API Resend>
+vault_mail_from: LearnHub <no-reply@example.com>
+
+# pgBackRest vers R2 : jeton R2 « Object Read & Write » limité au
+# compartiment learnhub-production-backups (identifiant et secret S3).
+vault_r2_backups_access_key_id: <identifiant de la clé S3>
+vault_r2_backups_secret_access_key: <secret de la clé S3>
+# Phrase de chiffrement des sauvegardes. À conserver aussi hors du serveur :
+# sans elle, aucune restauration n'est possible.
+vault_pgbackrest_cipher_pass: <phrase longue et aléatoire>
+
+# Facultatif : Friendly Captcha.
+# vault_captcha_api_key: <clé>
+# vault_captcha_sitekey: <clé du site>
+
+# Facultatif : si le paquet GHCR de l'image est privé (jeton read:packages).
+# vault_registry_username: <compte GitHub>
+# vault_registry_token: <jeton>

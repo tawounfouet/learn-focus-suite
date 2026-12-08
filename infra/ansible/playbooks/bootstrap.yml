@@ -1,0 +1,11 @@
+---
+# Premier passage sur des serveurs neufs : connexion en root (clé posée par
+# Hetzner), création de l'utilisateur de déploiement, puis SSH fermé à root.
+#   ansible-playbook -i inventories/<env>/hosts.yml playbooks/bootstrap.yml
+- name: Préparer les serveurs neufs
+  hosts: all
+  remote_user: root
+  become: false
+  gather_facts: true
+  roles:
+    - common

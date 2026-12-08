@@ -10,10 +10,11 @@ Légende du statut :
 
 ```mermaid
 flowchart LR
-    SPA["SPA React<br/>(Vite, TypeScript)"] -->|HTTPS, cookie de session| API
+    SPA["SPA React<br/>(Vite, TypeScript)"] -->|HTTPS, cookie de session| CADDY
     SPA -->|lecteur intégré| YT["YouTube<br/>chaîne LearnHub"]
     SPA -->|URL pré-signées| R2["Cloudflare R2<br/>vidéos, images, PDF"]
     subgraph Hetzner["Hetzner Cloud (Allemagne)"]
+        CADDY["Caddy<br/>TLS, front statique"] --> API
         API["API FastAPI<br/>monolithe modulaire"]
         W["Worker<br/>procrastinate"]
         PG[("PostgreSQL 16")]
@@ -23,7 +24,7 @@ flowchart LR
     API -->|URL pré-signées| R2
     API <-->|Checkout, webhooks| ST["Stripe<br/>Checkout + Tax"]
     API <-.->|v1.1 : jetons DRM| BN["Bunny Stream<br/>DRM"]
-    PG -->|pgBackRest| BK["Hetzner Object Storage<br/>Helsinki"]
+    PG -->|pgBackRest, chiffré| BK["Cloudflare R2<br/>juridiction UE"]
 ```
 
 ## Backend
@@ -51,7 +52,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | Développement | Conteneur Docker `postgres:16` | Validé | Lancé par Docker Compose, données de démonstration |
 | Recette | Neon, PostgreSQL 16 | Validé | Une branche de base par pull request ; worker et migrations en connexion directe (pas de `LISTEN`/`NOTIFY` sur le pool) |
-| Production | PostgreSQL 16 auto-géré sur un VPS Hetzner | Validé | Réseau privé, sauvegardes continues pgBackRest vers Hetzner Object Storage (Helsinki), restauration testée chaque mois |
+| Production | PostgreSQL 16 auto-géré sur un VPS Hetzner | Validé | Réseau privé, volume de données dédié, sauvegardes continues pgBackRest chiffrées vers un compartiment R2 de juridiction UE, restauration testée chaque mois |
 
 Même version majeure (16) dans tous les environnements.
 
@@ -79,10 +80,13 @@ Même version majeure (16) dans tous les environnements.
 | --- | --- | --- | --- |
 | Hébergeur | Hetzner Cloud, Allemagne | Validé | VPS pour l'API, le worker et PostgreSQL |
 | Conteneurs | Docker | Proposé | Une image par version, étiquetée par SHA |
-| Déploiement | Kamal | Proposé | Déploiement sans orchestrateur ; secrets chiffrés |
-| CI/CD | GitHub Actions | Proposé | Lint, types, tests, contrat d'API ; recette à chaque fusion, production sur étiquette |
-| Sauvegardes | pgBackRest vers Hetzner Object Storage (Helsinki) | Proposé | Archivage continu, rétention 30 jours |
-| Réseau | Pare-feu Hetzner, réseau privé | Proposé | Seuls les ports 80 et 443 sont publics |
+| Infrastructure as Code | Terraform (compatible OpenTofu), dossier `infra/terraform` | Validé | VPS, réseau privé, pare-feux et volume Hetzner ; DNS et compartiments R2 Cloudflare ; projet Neon de recette. État dans un compartiment R2 |
+| Configuration et déploiement | Ansible, dossier `infra/ansible` | Validé | Durcissement des serveurs, Docker, PostgreSQL et pgBackRest ; déploiement de l'API et du front, migrations, retour arrière automatique |
+| Proxy HTTPS | Caddy, sur le VPS applicatif | Proposé | Certificats Let's Encrypt automatiques ; front et API sur la même origine. Pas de répartiteur de charge Hetzner tant qu'il n'y a qu'un VPS applicatif |
+| Images | GitHub Container Registry | Proposé | Image de l'API étiquetée par SHA du commit |
+| CI/CD | GitHub Actions | Proposé | Lint, types, tests, contrat d'API ; recette à chaque fusion, production sur étiquette avec approbation |
+| Sauvegardes | pgBackRest vers Cloudflare R2 (juridiction UE) | Proposé | Chiffrées avant l'envoi, archivage continu des WAL, complète hebdomadaire, rétention d'au moins 30 jours |
+| Réseau | Pare-feu Hetzner, ufw, réseau privé | Proposé | Seuls les ports 80 et 443 sont publics ; SSH par clé, limitable à des adresses |
 
 ## Supervision
 
@@ -126,7 +130,8 @@ Ces choix « Proposé » peuvent changer sans remettre en cause l'architecture :
 | Choix actuel | Alternative |
 | --- | --- |
 | procrastinate | Celery avec Redis |
-| Kamal | Docker Compose et un script de déploiement |
+| Caddy | Répartiteur de charge Hetzner et Traefik, au-delà d'un VPS applicatif |
+| OpenTofu | Terraform (mêmes fichiers) |
 | Friendly Captcha | Cloudflare Turnstile |
 | WeasyPrint | ReportLab |
 | Bunny Stream | Mux |

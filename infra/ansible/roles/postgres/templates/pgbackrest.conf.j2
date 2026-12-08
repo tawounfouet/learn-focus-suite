@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+[global]
+repo1-type=s3
+repo1-path=/pgbackrest/{{ lh_environment }}
+repo1-s3-bucket={{ postgres_pgbackrest_bucket }}
+repo1-s3-endpoint={{ postgres_pgbackrest_endpoint }}
+repo1-s3-region=auto
+repo1-s3-uri-style=path
+repo1-s3-key={{ postgres_pgbackrest_key }}
+repo1-s3-key-secret={{ postgres_pgbackrest_key_secret }}
+# Chiffrement côté serveur PostgreSQL : R2 ne voit que des données chiffrées.
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass={{ postgres_pgbackrest_cipher_pass }}
+repo1-retention-full={{ postgres_pgbackrest_retention_full }}
+repo1-bundle=y
+repo1-block=y
+
+archive-async=y
+spool-path=/var/spool/pgbackrest
+compress-type=zst
+process-max=2
+start-fast=y
+log-level-console=info
+log-level-file=detail
+
+[{{ postgres_pgbackrest_stanza }}]
+pg1-path={{ postgres_cluster_dir }}

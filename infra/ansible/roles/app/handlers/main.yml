@@ -1,0 +1,12 @@
+---
+- name: Recharger Caddy
+  ansible.builtin.command:
+    cmd: docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+    chdir: "{{ app_root }}"
+  become: true
+  become_user: "{{ app_user }}"
+  # Rien à recharger tant qu'aucune version n'a été déployée.
+  when: app_release_env.stat.exists or app_version | length > 0
+  register: app_caddy_reload
+  failed_when: app_caddy_reload.rc != 0 and 'is not running' not in app_caddy_reload.stderr
+  changed_when: app_caddy_reload.rc == 0

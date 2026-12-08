@@ -1,0 +1,155 @@
+name: Déploiement
+
+# Recette : chaque commit de main dont la CI est verte.
+# Production : chaque étiquette v* (approbation requise sur l'environnement GitHub).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    name: Cible
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.target.outputs.environment }}
+      sha: ${{ steps.target.outputs.sha }}
+    steps:
+      - id: target
+        run: |
+          case "${{ github.event_name }}" in
+            workflow_run) env=staging; sha="${{ github.event.workflow_run.head_sha }}" ;;
+            push) env=production; sha="${{ github.sha }}" ;;
+            *) env="${{ inputs.environment }}"; sha="${{ github.sha }}" ;;
+          esac
+          echo "environment=$env" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Image de l'API
+    needs: target
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ghcr.io/${{ github.repository }}-api:${{ needs.target.outputs.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  front:
+    name: Build du front
+    needs: target
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:api
+      - run: tar -C dist -czf front.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: front
+          path: front.tar.gz
+          retention-days: 7
+
+  deploy:
+    name: Déploiement (${{ needs.target.outputs.environment }})
+    needs: [target, image, front]
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ needs.target.outputs.environment }}
+      url: ${{ steps.url.outputs.url }}
+    concurrency:
+      group: deploy-${{ needs.target.outputs.environment }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra/ansible
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+      - id: hosts
+        name: Vérifier l'inventaire
+        run: |
+          if grep -q ansible_host "inventories/${{ needs.target.outputs.environment }}/hosts.yml"; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Inventaire vide : l'environnement n'est pas encore créé, déploiement ignoré."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.hosts.outputs.ready == 'true'
+        with:
+          name: front
+          path: ${{ runner.temp }}
+      - uses: actions/setup-python@v5
+        if: steps.hosts.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+      - name: Installer Ansible
+        if: steps.hosts.outputs.ready == 'true'
+        run: |
+          pip install ansible-core
+          ansible-galaxy collection install -r requirements.yml
+      - name: Clé SSH et coffre
+        if: steps.hosts.outputs.ready == 'true'
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          ANSIBLE_VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$RUNNER_TEMP/vault-pass"
+          chmod 600 "$RUNNER_TEMP/vault-pass"
+      - name: Déployer
+        if: steps.hosts.outputs.ready == 'true'
+        env:
+          ANSIBLE_VAULT_PASSWORD_FILE: ${{ runner.temp }}/vault-pass
+        run: |
+          ansible-playbook -i "inventories/${{ needs.target.outputs.environment }}/hosts.yml" playbooks/deploy.yml \
+            -e app_version=${{ needs.target.outputs.sha }} \
+            -e app_front_archive="$RUNNER_TEMP/front.tar.gz"
+      - id: url
+        if: steps.hosts.outputs.ready == 'true'
+        run: |
+          domain=$(ansible-inventory -i "inventories/${{ needs.target.outputs.environment }}/hosts.yml" --list \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["_meta"]["hostvars"].popitem()[1]["app_domain"])')
+          echo "url=https://$domain" >> "$GITHUB_OUTPUT"
+      - name: Nettoyer
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519 "$RUNNER_TEMP/vault-pass"

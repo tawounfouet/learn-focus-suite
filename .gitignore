@@ -29,3 +29,11 @@ test-results
 coverage
 dist-artifact
 dist-live
+
+# Infrastructure
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+infra/terraform/envs/*/terraform.tfvars
+infra/terraform/envs/*/backend.hcl

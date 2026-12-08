@@ -76,11 +76,13 @@ gantt
 - [x] Docker Compose local : API, `postgres:16`, Mailpit (MinIO arrivera avec les dépôts de fichiers, J4)
 - [x] CI GitHub Actions : lint, types, tests, génération de `openapi.json` (`oasdiff` dès qu'une première version est publiée)
 
-**Infrastructure**
-- [ ] VPS Hetzner de production : PostgreSQL 16 sur réseau privé, pare-feu, accès SSH par clé, `unattended-upgrades`
-- [ ] Sauvegardes pgBackRest vers Hetzner Object Storage (Helsinki), et **un test de restauration**
-- [ ] Projet Neon de recette, avec une branche de base par pull request (connexion directe pour le worker et les migrations)
-- [ ] Déploiement avec Kamal : recette à chaque fusion, production sur étiquette
+**Infrastructure** (tout est décrit dans [`infra/`](../infra/README.md) : Terraform et Ansible)
+- [x] Code d'infrastructure : Terraform pour Hetzner, Cloudflare (DNS, R2) et Neon ; Ansible pour la configuration des serveurs et le déploiement
+- [x] Workflows GitHub Actions : contrôles de l'infrastructure, `plan` / `apply` à la demande, déploiement (recette à chaque fusion, production sur étiquette avec approbation)
+- [ ] Comptes, jetons et coffres Ansible, puis création des deux environnements (`make apply`, `make bootstrap`, `make site`)
+- [ ] VPS Hetzner de production : PostgreSQL 16 sur réseau privé, pare-feu, accès SSH par clé, `unattended-upgrades` (décrit, à créer)
+- [ ] Sauvegardes pgBackRest chiffrées vers R2 (juridiction UE), et **un test de restauration**
+- [ ] Projet Neon de recette (décrit, à créer) ; une branche de base par pull request reste à ajouter
 
 **Fonctionnel**
 - [x] Schéma initial et migrations : `users`, `sessions`, `email_tokens`, `courses`, `modules`, `lessons`, `videos`, `quiz_questions`, `resources`, `media_uploads` (`audit_log` au J3)

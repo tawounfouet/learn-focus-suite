@@ -1,0 +1,13 @@
+---
+- name: Monter le volume des données
+  ansible.builtin.import_tasks: volume.yml
+
+- name: Installer PostgreSQL
+  ansible.builtin.import_tasks: install.yml
+
+- name: Configurer PostgreSQL
+  ansible.builtin.import_tasks: configure.yml
+
+- name: Configurer les sauvegardes pgBackRest
+  ansible.builtin.import_tasks: pgbackrest.yml
+  when: postgres_backup_enabled

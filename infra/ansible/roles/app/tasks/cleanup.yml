@@ -1,0 +1,27 @@
+---
+- name: Lister les versions du front
+  ansible.builtin.find:
+    paths: "{{ app_root }}/web/releases"
+    file_type: directory
+  register: app_releases
+
+- name: Supprimer les versions du front les plus anciennes
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ (app_releases.files | sort(attribute='mtime', reverse=true))[app_keep_releases:]
+       | rejectattr('path', 'search', '/' ~ app_version ~ '$')
+       | rejectattr('path', 'search', '/' ~ (app_previous_version | default('none', true)) ~ '$')
+       | list }}
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: Supprimer les images Docker inutilisées depuis plus d'une semaine
+  community.docker.docker_prune:
+    images: true
+    images_filters:
+      dangling: false
+      until: 168h
+  become: true
+  become_user: "{{ app_user }}"

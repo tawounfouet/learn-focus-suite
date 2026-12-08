@@ -1,0 +1,10 @@
+---
+- name: Durcir la configuration SSH
+  ansible.builtin.template:
+    src: sshd_learnhub.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-learnhub.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Redémarrer SSH

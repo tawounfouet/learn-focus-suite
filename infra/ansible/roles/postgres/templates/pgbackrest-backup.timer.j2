@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Sauvegarde pgBackRest ({{ item.type }}) planifiée
+
+[Timer]
+OnCalendar={{ item.schedule }}
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

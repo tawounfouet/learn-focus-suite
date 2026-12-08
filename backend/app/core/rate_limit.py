@@ -42,5 +42,5 @@ limiter = RateLimiter()
 
 
 def client_ip(request: Request) -> str:
-    # Derrière le proxy de Kamal, uvicorn est lancé avec --proxy-headers : request.client est fiable.
+    # Derrière Caddy, uvicorn est lancé avec --proxy-headers : request.client est fiable.
     return request.client.host if request.client else "inconnu"

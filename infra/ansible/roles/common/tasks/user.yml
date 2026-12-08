@@ -1,0 +1,29 @@
+---
+- name: Créer l'utilisateur de déploiement
+  ansible.builtin.user:
+    name: "{{ common_deploy_user }}"
+    shell: /bin/bash
+    groups: [sudo]
+    append: true
+    password: "!"
+    update_password: on_create
+
+- name: Autoriser sudo sans mot de passe pour l'utilisateur de déploiement
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/90-{{ common_deploy_user }}"
+    content: "{{ common_deploy_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Lire les clés posées par Hetzner pour root
+  ansible.builtin.slurp:
+    src: /root/.ssh/authorized_keys
+  register: common_root_keys
+
+- name: Autoriser ces clés pour l'utilisateur de déploiement
+  ansible.posix.authorized_key:
+    user: "{{ common_deploy_user }}"
+    key: "{{ ([common_root_keys.content | b64decode | trim] + common_extra_authorized_keys) | join('\n') }}"
+    exclusive: false

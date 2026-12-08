@@ -1,0 +1,5 @@
+// {{ ansible_managed }}
+// Correctifs de sécurité uniquement (configuration Ubuntu par défaut).
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ common_unattended_reboot | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";

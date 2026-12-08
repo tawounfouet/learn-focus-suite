@@ -1,0 +1,138 @@
+name: Infra
+
+# Contrôles de l'infrastructure (format, validation, lint) à chaque modification
+# de infra/ ; plan et application Terraform à la demande, par environnement.
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml", ".github/workflows/deploy.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement
+        type: choice
+        options: [staging, production]
+        default: staging
+      action:
+        description: "plan : afficher les changements ; apply : les appliquer"
+        type: choice
+        options: [plan, apply]
+        default: plan
+
+permissions:
+  contents: read
+
+env:
+  TOFU_VERSION: 1.10.7
+
+jobs:
+  checks:
+    name: Terraform et Ansible (format, validation, lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Format Terraform
+        run: tofu fmt -check -recursive -diff infra/terraform
+      - name: Validation Terraform
+        run: |
+          for env in staging production; do
+            tofu -chdir=infra/terraform/envs/$env init -backend=false -input=false
+            tofu -chdir=infra/terraform/envs/$env validate
+          done
+      - name: Coffres Ansible chiffrés
+        run: |
+          for f in infra/ansible/inventories/*/group_vars/all/vault.yml; do
+            [ -e "$f" ] || continue
+            head -c 14 "$f" | grep -q '^\$ANSIBLE_VAULT' || { echo "::error file=$f::Coffre non chiffré"; exit 1; }
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer Ansible
+        run: pip install ansible-core ansible-lint
+      - name: Collections Ansible
+        working-directory: infra/ansible
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Lint Ansible
+        working-directory: infra/ansible
+        run: ansible-lint
+      - name: Syntaxe des playbooks
+        working-directory: infra/ansible
+        run: |
+          for env in staging production; do
+            for p in playbooks/*.yml; do
+              ansible-playbook -i inventories/$env/hosts.yml "$p" --syntax-check
+            done
+          done
+
+  terraform:
+    name: Terraform ${{ inputs.action }} (${{ inputs.environment }})
+    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-latest
+    # Les secrets et l'approbation (production) sont portés par l'environnement GitHub.
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: terraform-${{ inputs.environment }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/${{ inputs.environment }}
+    env:
+      HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+      TF_VAR_domain: ${{ vars.DOMAIN }}
+      TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      TF_VAR_ssh_public_key: ${{ vars.DEPLOY_SSH_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Variables facultatives
+        run: |
+          if [ -n "${{ vars.SSH_ALLOWED_CIDRS }}" ]; then
+            echo 'TF_VAR_ssh_allowed_cidrs=${{ vars.SSH_ALLOWED_CIDRS }}' >> "$GITHUB_ENV"
+          fi
+          if [ "${{ inputs.environment }}" = staging ] && [ -n "${{ vars.NEON_ORG_ID }}" ]; then
+            echo 'TF_VAR_neon_org_id=${{ vars.NEON_ORG_ID }}' >> "$GITHUB_ENV"
+          fi
+      - name: Initialisation (état dans R2)
+        run: |
+          cat > backend.hcl <<EOF
+          bucket    = "learnhub-tfstate"
+          endpoints = { s3 = "https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com" }
+          EOF
+          tofu init -input=false -backend-config=backend.hcl
+      - name: Plan
+        run: tofu plan -input=false -out=tfplan
+      - name: Application
+        if: inputs.action == 'apply'
+        run: tofu apply -input=false tfplan
+      - name: Inventaire Ansible
+        if: inputs.action == 'apply'
+        run: |
+          {
+            echo "# Généré par Terraform : make inventory ENV=${{ inputs.environment }} (ne pas modifier à la main)."
+            tofu output -raw ansible_inventory
+          } > "$RUNNER_TEMP/hosts.yml"
+          if ! diff -q "$RUNNER_TEMP/hosts.yml" "$GITHUB_WORKSPACE/infra/ansible/inventories/${{ inputs.environment }}/hosts.yml" >/dev/null; then
+            echo "::warning::L'inventaire a changé : lancer « make inventory ENV=${{ inputs.environment }} » et committer infra/ansible/inventories/${{ inputs.environment }}/hosts.yml."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: inputs.action == 'apply'
+        with:
+          name: inventory-${{ inputs.environment }}
+          path: ${{ runner.temp }}/hosts.yml
+          retention-days: 7

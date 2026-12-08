@@ -15,7 +15,7 @@ Conception : [`docs/API.md`](../docs/API.md), [`docs/DATA_MODEL.md`](../docs/DAT
 | E-mails : Resend en recette et en production, Mailpit en local (texte et HTML) | Fait |
 | Catalogue en lecture (`GET /courses`, `GET /courses/{idOrSlug}`), cours de démonstration de la maquette | Fait |
 | Client TypeScript généré et branchement du front (`npm run dev:api`) | Fait |
-| VPS Hetzner, pgBackRest, Kamal, Neon | À faire |
+| Infrastructure et déploiement : Terraform et Ansible dans [`infra/`](../infra/README.md) | Écrit, environnements à créer |
 
 ## Démarrer avec Docker
 
