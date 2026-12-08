@@ -1,0 +1,253 @@
+import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import * as api from "@/data/api";
+import type { NotificationPreferences, Role, UserStatus } from "@/domain/types";
+import { useDemoSession } from "@/session/DemoSession";
+
+// Hooks React Query : seul point d'accès des pages aux données.
+// Après chaque mutation, toutes les requêtes sont invalidées : avec une base locale,
+// c'est simple et garantit des chiffres cohérents sur tous les écrans.
+
+export const keys = {
+  catalog: (userId: string) => ["catalog", userId] as QueryKey,
+  course: (courseId: string, userId: string) => ["course", courseId, userId] as QueryKey,
+  myCourses: (userId: string) => ["my-courses", userId] as QueryKey,
+  certificates: (userId: string) => ["certificates", userId] as QueryKey,
+  certificate: (id: string) => ["certificate", id] as QueryKey,
+  comments: (lessonId: string) => ["comments", lessonId] as QueryKey,
+  notifications: (userId: string) => ["notifications", userId] as QueryKey,
+  user: (id: string) => ["user", id] as QueryKey,
+  learnerDashboard: (userId: string) => ["learner-dashboard", userId] as QueryKey,
+  instructorCourses: (id: string) => ["instructor-courses", id] as QueryKey,
+  instructorDashboard: (id: string) => ["instructor-dashboard", id] as QueryKey,
+  instructorAnalytics: (id: string, months: number) => ["instructor-analytics", id, months] as QueryKey,
+  instructorStudents: (id: string) => ["instructor-students", id] as QueryKey,
+  courseDraft: (courseId: string) => ["course-draft", courseId] as QueryKey,
+  adminDashboard: ["admin-dashboard"] as QueryKey,
+  adminUsers: ["admin-users"] as QueryKey,
+  moderation: ["moderation"] as QueryKey,
+  adminReports: (months: number) => ["admin-reports", months] as QueryKey,
+};
+
+function useInvalidateAll() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries();
+}
+
+/** Mutation qui rafraîchit toutes les données une fois terminée. */
+function useAppMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>) {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: fn, onSuccess: () => invalidate() });
+}
+
+// ---------- Session ----------
+
+export function useCurrentUser() {
+  const { userId } = useDemoSession();
+  return useQuery({ queryKey: keys.user(userId), queryFn: () => api.getUser(userId) });
+}
+
+// ---------- Apprenant ----------
+
+export function useCatalog() {
+  const { userId } = useDemoSession();
+  return useQuery({ queryKey: keys.catalog(userId), queryFn: () => api.listCatalog(userId) });
+}
+
+export function useCourse(courseId: string) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.course(courseId, userId),
+    queryFn: () => api.getCourseDetail(courseId, userId),
+  });
+}
+
+export function useMyCourses() {
+  const { userId } = useDemoSession();
+  return useQuery({ queryKey: keys.myCourses(userId), queryFn: () => api.listMyCourses(userId) });
+}
+
+export function useLearnerDashboard() {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.learnerDashboard(userId),
+    queryFn: () => api.getLearnerDashboard(userId),
+  });
+}
+
+export function useCertificates() {
+  const { userId } = useDemoSession();
+  return useQuery({ queryKey: keys.certificates(userId), queryFn: () => api.listCertificates(userId) });
+}
+
+export function useCertificate(id: string) {
+  return useQuery({ queryKey: keys.certificate(id), queryFn: () => api.getCertificate(id) });
+}
+
+export function useEnroll() {
+  const { userId } = useDemoSession();
+  return useAppMutation((courseId: string) => api.enroll(userId, courseId));
+}
+
+export function useSetLessonCompleted() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { courseId: string; lessonId: string; completed: boolean }) =>
+    api.setLessonCompleted(userId, v.courseId, v.lessonId, v.completed),
+  );
+}
+
+export function useSetLastLesson() {
+  const { userId } = useDemoSession();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { courseId: string; lessonId: string }) =>
+      api.setLastLesson(userId, v.courseId, v.lessonId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.myCourses(userId) }),
+  });
+}
+
+export function useComments(lessonId: string) {
+  return useQuery({ queryKey: keys.comments(lessonId), queryFn: () => api.listComments(lessonId) });
+}
+
+export function useAddComment() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { lessonId: string; body: string; parentId?: string }) =>
+    api.addComment(userId, v.lessonId, v.body, v.parentId),
+  );
+}
+
+// ---------- Notifications et profil ----------
+
+export function useNotifications() {
+  const { userId } = useDemoSession();
+  return useQuery({ queryKey: keys.notifications(userId), queryFn: () => api.listNotifications(userId) });
+}
+
+export function useMarkNotificationRead() {
+  return useAppMutation((id: string) => api.markNotificationRead(id));
+}
+
+export function useMarkAllNotificationsRead() {
+  const { userId } = useDemoSession();
+  return useAppMutation(() => api.markAllNotificationsRead(userId));
+}
+
+export function useUpdateProfile() {
+  const { userId } = useDemoSession();
+  return useAppMutation((input: api.ProfileInput) => api.updateProfile(userId, input));
+}
+
+export function useUpdatePreferences() {
+  const { userId } = useDemoSession();
+  return useAppMutation((prefs: NotificationPreferences) => api.updatePreferences(userId, prefs));
+}
+
+// ---------- Formateur ----------
+
+export function useInstructorCourses() {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.instructorCourses(userId),
+    queryFn: () => api.listInstructorCourses(userId),
+  });
+}
+
+export function useInstructorDashboard() {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.instructorDashboard(userId),
+    queryFn: () => api.getInstructorDashboard(userId),
+  });
+}
+
+export function useInstructorAnalytics(months: number) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.instructorAnalytics(userId, months),
+    queryFn: () => api.getInstructorAnalytics(userId, months),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useInstructorStudents() {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.instructorStudents(userId),
+    queryFn: () => api.listInstructorStudents(userId),
+  });
+}
+
+export function useSendMessage() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { toId: string; body: string }) =>
+    api.sendMessageToLearner(userId, v.toId, v.body),
+  );
+}
+
+export function useCourseDraft(courseId: string | undefined) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.courseDraft(courseId ?? "new"),
+    queryFn: () => api.getCourseDraft(courseId as string, userId),
+    enabled: Boolean(courseId),
+    staleTime: Infinity,
+  });
+}
+
+export function useSaveCourse() {
+  const { userId } = useDemoSession();
+  return useAppMutation((draft: api.CourseDraft) => api.saveCourse(userId, draft));
+}
+
+export function useDuplicateCourse() {
+  const { userId } = useDemoSession();
+  return useAppMutation((courseId: string) => api.duplicateCourse(userId, courseId));
+}
+
+export function useArchiveCourse() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { courseId: string; archived: boolean }) =>
+    api.setCourseArchived(userId, v.courseId, v.archived),
+  );
+}
+
+// ---------- Administration ----------
+
+export function useAdminDashboard() {
+  return useQuery({ queryKey: keys.adminDashboard, queryFn: api.getAdminDashboard });
+}
+
+export function useAdminUsers() {
+  return useQuery({ queryKey: keys.adminUsers, queryFn: api.listUsers });
+}
+
+export function useCreateUser() {
+  return useAppMutation((input: api.NewUserInput) => api.createUser(input));
+}
+
+export function useSetUserRole() {
+  return useAppMutation((v: { userId: string; role: Role }) => api.setUserRole(v.userId, v.role));
+}
+
+export function useSetUserStatus() {
+  return useAppMutation((v: { userId: string; status: UserStatus }) => api.setUserStatus(v.userId, v.status));
+}
+
+export function useModerationCourses() {
+  return useQuery({ queryKey: keys.moderation, queryFn: api.listModerationCourses });
+}
+
+export function useModerateCourse() {
+  return useAppMutation(
+    (v: { courseId: string; decision: "publish" | "reject" | "unpublish"; note?: string }) =>
+      api.moderateCourse(v.courseId, v.decision, v.note),
+  );
+}
+
+export function useAdminReports(months: number) {
+  return useQuery({
+    queryKey: keys.adminReports(months),
+    queryFn: () => api.getAdminReports(months),
+    placeholderData: (prev) => prev,
+  });
+}

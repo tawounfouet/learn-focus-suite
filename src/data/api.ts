@@ -1,0 +1,1031 @@
+import type {
+  Category,
+  Certificate,
+  Comment,
+  ContentBlock,
+  Course,
+  CourseLevel,
+  CourseStatus,
+  Db,
+  Enrollment,
+  Lesson,
+  LessonType,
+  Module,
+  Notification,
+  NotificationPreferences,
+  Role,
+  User,
+  UserStatus,
+} from "@/domain/types";
+import {
+  adminOverview,
+  completedCount,
+  courseCompletionRate,
+  courseDurationMin,
+  courseLearnerCount,
+  courseLessons,
+  courseModules,
+  dayKey,
+  findEnrollment,
+  fullName,
+  instructorCourses,
+  instructorOverview,
+  learnerMonthlyHours,
+  learnerOverview,
+  moduleDurationMin,
+  moduleLessons,
+  monthlyCourseActivity,
+  monthlyNewUsers,
+  nextLessonId,
+  progressDistribution,
+  progressPct,
+} from "@/domain/selectors";
+import { mutate, newId, query } from "./mockDb";
+
+// Couche de services de la démo. Les pages n'accèdent aux données que par ces fonctions,
+// ce qui permettra de les remplacer par de vrais appels HTTP sans toucher à l'interface.
+
+export class NotFoundError extends Error {
+  constructor(what = "Ressource") {
+    super(`${what} introuvable.`);
+    this.name = "NotFoundError";
+  }
+}
+
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ValidationError";
+  }
+}
+
+export type PublicUser = Pick<User, "id" | "firstName" | "lastName" | "role" | "bio" | "avatarDataUrl">;
+
+function publicUser(db: Db, id: string): PublicUser {
+  const u = db.users.find((x) => x.id === id);
+  if (!u) {
+    return { id, firstName: "Utilisateur", lastName: "supprimé", role: "learner", bio: "" };
+  }
+  return {
+    id: u.id,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    role: u.role,
+    bio: u.bio,
+    avatarDataUrl: u.avatarDataUrl,
+  };
+}
+
+function requireUser(db: Db, id: string): User {
+  const u = db.users.find((x) => x.id === id);
+  if (!u) throw new NotFoundError("Utilisateur");
+  return u;
+}
+
+function requireCourse(db: Db, id: string): Course {
+  const c = db.courses.find((x) => x.id === id);
+  if (!c) throw new NotFoundError("Cours");
+  return c;
+}
+
+/** Un cours non publié n'est visible que par son formateur, les administrateurs et les apprenants déjà inscrits. */
+function canView(db: Db, course: Course, viewerId: string): boolean {
+  if (course.status === "published") return true;
+  if (findEnrollment(db, viewerId, course.id)) return true;
+  const viewer = db.users.find((u) => u.id === viewerId);
+  return Boolean(viewer && (viewer.role === "admin" || viewer.id === course.instructorId));
+}
+
+// ---------- Vues ----------
+
+export interface CourseSummary {
+  course: Course;
+  instructor: PublicUser;
+  lessonCount: number;
+  durationMin: number;
+  learnerCount: number;
+}
+
+function summarize(db: Db, course: Course): CourseSummary {
+  return {
+    course,
+    instructor: publicUser(db, course.instructorId),
+    lessonCount: courseLessons(db, course).length,
+    durationMin: courseDurationMin(db, course),
+    learnerCount: courseLearnerCount(db, course.id),
+  };
+}
+
+export interface LearnerProgress {
+  enrollment?: Enrollment;
+  progress: number;
+  completed: number;
+  nextLessonId?: string;
+}
+
+function learnerProgress(db: Db, course: Course, userId: string): LearnerProgress {
+  const ids = courseLessons(db, course).map((l) => l.id);
+  const enrollment = findEnrollment(db, userId, course.id);
+  return {
+    enrollment,
+    progress: progressPct(enrollment, ids),
+    completed: completedCount(enrollment, ids),
+    nextLessonId: nextLessonId(ids, enrollment),
+  };
+}
+
+export interface ModuleView extends Module {
+  lessons: Lesson[];
+  durationMin: number;
+}
+
+export interface CourseDetail extends CourseSummary, LearnerProgress {
+  modules: ModuleView[];
+  lessonIds: string[];
+}
+
+// ---------- Catalogue et cours ----------
+
+export function listCatalog(userId: string) {
+  return query((db) =>
+    db.courses
+      .filter((c) => c.status === "published")
+      .map((c) => ({ ...summarize(db, c), ...learnerProgress(db, c, userId) })),
+  );
+}
+
+export function getCourseDetail(courseId: string, userId: string): Promise<CourseDetail> {
+  return query((db) => {
+    const course = requireCourse(db, courseId);
+    if (!canView(db, course, userId)) throw new NotFoundError("Cours");
+    const modules = courseModules(db, course).map((m) => ({
+      ...m,
+      lessons: moduleLessons(db, m),
+      durationMin: moduleDurationMin(db, m),
+    }));
+    return {
+      ...summarize(db, course),
+      ...learnerProgress(db, course, userId),
+      modules,
+      lessonIds: modules.flatMap((m) => m.lessonIds),
+    };
+  });
+}
+
+export interface MyCourse extends CourseSummary, LearnerProgress {
+  enrollment: Enrollment;
+}
+
+export function listMyCourses(userId: string): Promise<MyCourse[]> {
+  return query((db) =>
+    db.enrollments
+      .filter((e) => e.userId === userId)
+      .map((e) => {
+        const course = db.courses.find((c) => c.id === e.courseId);
+        return course
+          ? ({ ...summarize(db, course), ...learnerProgress(db, course, userId), enrollment: e } as MyCourse)
+          : null;
+      })
+      .filter((x): x is MyCourse => x !== null)
+      .sort((a, b) => b.enrollment.lastActivityAt.localeCompare(a.enrollment.lastActivityAt)),
+  );
+}
+
+export function enroll(userId: string, courseId: string): Promise<Enrollment> {
+  return mutate((db) => {
+    const course = requireCourse(db, courseId);
+    if (course.status !== "published")
+      throw new ValidationError("Ce cours n'est pas ouvert aux inscriptions.");
+    const existing = findEnrollment(db, userId, courseId);
+    if (existing) return existing;
+    const now = new Date().toISOString();
+    const enrollment: Enrollment = {
+      id: newId("e"),
+      userId,
+      courseId,
+      enrolledAt: now,
+      completedLessonIds: [],
+      lastActivityAt: now,
+    };
+    db.enrollments.push(enrollment);
+    if (course.priceEur && course.priceEur > 0) {
+      db.payments.push({ id: newId("p"), userId, courseId, amountEur: course.priceEur, paidAt: now });
+    }
+    db.notifications.unshift({
+      id: newId("n"),
+      userId,
+      title: "Inscription confirmée",
+      message: `Vous êtes inscrit au cours « ${course.title} ». Bon apprentissage !`,
+      kind: "success",
+      read: false,
+      createdAt: now,
+      link: `/courses/${course.id}`,
+    });
+    touchUser(db, userId);
+    return enrollment;
+  });
+}
+
+function touchUser(db: Db, userId: string) {
+  const u = db.users.find((x) => x.id === userId);
+  if (u) u.lastActiveAt = new Date().toISOString();
+}
+
+export interface CompletionResult {
+  enrollment: Enrollment;
+  courseCompleted: boolean;
+  certificateId?: string;
+}
+
+export function setLessonCompleted(
+  userId: string,
+  courseId: string,
+  lessonId: string,
+  completed: boolean,
+): Promise<CompletionResult> {
+  return mutate((db) => {
+    const course = requireCourse(db, courseId);
+    const enrollment = findEnrollment(db, userId, courseId);
+    if (!enrollment) throw new ValidationError("Inscrivez-vous au cours pour suivre votre progression.");
+    const lessons = courseLessons(db, course);
+    const lesson = lessons.find((l) => l.id === lessonId);
+    if (!lesson) throw new NotFoundError("Leçon");
+    const now = new Date();
+    const already = enrollment.completedLessonIds.includes(lessonId);
+    if (completed && !already) {
+      enrollment.completedLessonIds.push(lessonId);
+      const key = dayKey(now);
+      const entry = db.activity.find((a) => a.userId === userId && a.date === key);
+      if (entry) entry.minutes += lesson.durationMin;
+      else db.activity.push({ userId, date: key, minutes: lesson.durationMin });
+    }
+    if (!completed && already) {
+      enrollment.completedLessonIds = enrollment.completedLessonIds.filter((id) => id !== lessonId);
+    }
+    enrollment.lastLessonId = lessonId;
+    enrollment.lastActivityAt = now.toISOString();
+    touchUser(db, userId);
+
+    const allDone = lessons.every((l) => enrollment.completedLessonIds.includes(l.id));
+    let certificateId: string | undefined;
+    let courseCompleted = false;
+    if (allDone && !enrollment.completedAt) {
+      enrollment.completedAt = now.toISOString();
+      courseCompleted = true;
+      const existing = db.certificates.find((c) => c.userId === userId && c.courseId === courseId);
+      if (existing) {
+        certificateId = existing.id;
+      } else {
+        const cert: Certificate = {
+          id: newId("cert"),
+          userId,
+          courseId,
+          issuedAt: now.toISOString(),
+          code: `LH-${now.getFullYear()}-${String(db.certificates.length + 1).padStart(4, "0")}`,
+        };
+        db.certificates.push(cert);
+        certificateId = cert.id;
+        db.notifications.unshift({
+          id: newId("n"),
+          userId,
+          title: "Certificat obtenu",
+          message: `Félicitations ! Votre certificat « ${course.title} » est disponible.`,
+          kind: "success",
+          read: false,
+          createdAt: now.toISOString(),
+          link: `/certificates/${cert.id}`,
+        });
+      }
+    }
+    if (!allDone && enrollment.completedAt) enrollment.completedAt = undefined;
+    return { enrollment, courseCompleted, certificateId };
+  });
+}
+
+export function setLastLesson(userId: string, courseId: string, lessonId: string) {
+  return mutate((db) => {
+    const enrollment = findEnrollment(db, userId, courseId);
+    if (enrollment) {
+      enrollment.lastLessonId = lessonId;
+      enrollment.lastActivityAt = new Date().toISOString();
+    }
+    return enrollment ?? null;
+  });
+}
+
+// ---------- Certificats ----------
+
+export interface CertificateView {
+  certificate: Certificate;
+  course: Course;
+  instructor: PublicUser;
+  learner: PublicUser;
+  durationMin: number;
+}
+
+function certificateView(db: Db, cert: Certificate): CertificateView {
+  const course = requireCourse(db, cert.courseId);
+  return {
+    certificate: cert,
+    course,
+    instructor: publicUser(db, course.instructorId),
+    learner: publicUser(db, cert.userId),
+    durationMin: courseDurationMin(db, course),
+  };
+}
+
+export function listCertificates(userId: string) {
+  return query((db) =>
+    db.certificates
+      .filter((c) => c.userId === userId)
+      .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt))
+      .map((c) => certificateView(db, c)),
+  );
+}
+
+export function getCertificate(id: string) {
+  return query((db) => {
+    const cert = db.certificates.find((c) => c.id === id);
+    if (!cert) throw new NotFoundError("Certificat");
+    return certificateView(db, cert);
+  });
+}
+
+// ---------- Discussion ----------
+
+export interface CommentView extends Comment {
+  author: PublicUser;
+}
+
+export function listComments(lessonId: string): Promise<CommentView[]> {
+  return query((db) =>
+    db.comments
+      .filter((c) => c.lessonId === lessonId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((c) => ({ ...c, author: publicUser(db, c.authorId) })),
+  );
+}
+
+export function addComment(userId: string, lessonId: string, body: string, parentId?: string) {
+  return mutate((db) => {
+    const text = body.trim();
+    if (text.length < 2) throw new ValidationError("Votre message est trop court.");
+    if (text.length > 2000) throw new ValidationError("Votre message dépasse 2 000 caractères.");
+    if (!db.lessons.some((l) => l.id === lessonId)) throw new NotFoundError("Leçon");
+    const comment: Comment = {
+      id: newId("c"),
+      lessonId,
+      authorId: userId,
+      body: text,
+      createdAt: new Date().toISOString(),
+      parentId,
+    };
+    db.comments.push(comment);
+    return comment;
+  });
+}
+
+// ---------- Notifications ----------
+
+export function listNotifications(userId: string): Promise<Notification[]> {
+  return query((db) =>
+    db.notifications
+      .filter((n) => n.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  );
+}
+
+export function markNotificationRead(id: string) {
+  return mutate((db) => {
+    const n = db.notifications.find((x) => x.id === id);
+    if (n) n.read = true;
+    return n ?? null;
+  });
+}
+
+export function markAllNotificationsRead(userId: string) {
+  return mutate((db) => {
+    db.notifications.filter((n) => n.userId === userId).forEach((n) => (n.read = true));
+    return true;
+  });
+}
+
+// ---------- Profil ----------
+
+export function getUser(id: string): Promise<User> {
+  return query((db) => requireUser(db, id));
+}
+
+export interface ProfileInput {
+  firstName: string;
+  lastName: string;
+  location: string;
+  bio: string;
+  interests: string[];
+  avatarDataUrl?: string | null;
+}
+
+export function updateProfile(userId: string, input: ProfileInput) {
+  return mutate((db) => {
+    const u = requireUser(db, userId);
+    u.firstName = input.firstName.trim();
+    u.lastName = input.lastName.trim();
+    u.location = input.location.trim();
+    u.bio = input.bio.trim();
+    u.interests = Array.from(new Set(input.interests.map((i) => i.trim()).filter(Boolean)));
+    if (input.avatarDataUrl === null) delete u.avatarDataUrl;
+    else if (input.avatarDataUrl) u.avatarDataUrl = input.avatarDataUrl;
+    return u;
+  });
+}
+
+export function updatePreferences(userId: string, preferences: NotificationPreferences) {
+  return mutate((db) => {
+    const u = requireUser(db, userId);
+    u.preferences = { ...preferences };
+    return u;
+  });
+}
+
+// ---------- Tableaux de bord ----------
+
+export function getLearnerDashboard(userId: string) {
+  return query((db) => {
+    const now = new Date();
+    return {
+      overview: learnerOverview(db, userId, now),
+      monthly: learnerMonthlyHours(db, userId, 6, now).map((m) => ({ ...m, date: m.date.toISOString() })),
+    };
+  });
+}
+
+// ---------- Formateur ----------
+
+export interface InstructorCourseRow extends CourseSummary {
+  completionRate: number;
+  revenue: number;
+}
+
+export function listInstructorCourses(instructorId: string): Promise<InstructorCourseRow[]> {
+  return query((db) =>
+    db.courses
+      .filter((c) => c.instructorId === instructorId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((c) => ({
+        ...summarize(db, c),
+        completionRate: courseCompletionRate(db, c.id),
+        revenue: db.payments.filter((p) => p.courseId === c.id).reduce((s, p) => s + p.amountEur, 0),
+      })),
+  );
+}
+
+export function getInstructorDashboard(instructorId: string) {
+  return query((db) => {
+    const now = new Date();
+    const courses = instructorCourses(db, instructorId);
+    const ids = new Set(courses.map((c) => c.id));
+    return {
+      overview: instructorOverview(db, instructorId, now, 30),
+      monthly: monthlyCourseActivity(db, ids, 6, now).map((m) => ({ ...m, date: m.date.toISOString() })),
+      courses: courses
+        .filter((c) => c.status === "published")
+        .map((c) => ({
+          ...summarize(db, c),
+          completionRate: courseCompletionRate(db, c.id),
+        })),
+      recentComments: db.comments
+        .filter((cm) => {
+          const lesson = db.lessons.find((l) => l.id === cm.lessonId);
+          return lesson && ids.has(lesson.courseId) && cm.authorId !== instructorId;
+        })
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 5)
+        .map((cm) => {
+          const lesson = db.lessons.find((l) => l.id === cm.lessonId) as Lesson;
+          return {
+            ...cm,
+            author: publicUser(db, cm.authorId),
+            lesson: { id: lesson.id, title: lesson.title, courseId: lesson.courseId },
+          };
+        }),
+    };
+  });
+}
+
+export function getInstructorAnalytics(instructorId: string, months: number) {
+  return query((db) => {
+    const now = new Date();
+    const courses = instructorCourses(db, instructorId);
+    const ids = new Set(courses.map((c) => c.id));
+    const monthly = monthlyCourseActivity(db, ids, months, now);
+    return {
+      monthly: monthly.map((m) => ({ ...m, date: m.date.toISOString() })),
+      totals: monthly.reduce(
+        (acc, m) => ({
+          enrollments: acc.enrollments + m.enrollments,
+          completions: acc.completions + m.completions,
+          revenue: acc.revenue + m.revenue,
+        }),
+        { enrollments: 0, completions: 0, revenue: 0 },
+      ),
+      distribution: progressDistribution(db, ids),
+      perCourse: courses
+        .filter((c) => c.status === "published")
+        .map((c) => ({
+          id: c.id,
+          title: c.title,
+          learners: courseLearnerCount(db, c.id),
+          completionRate: courseCompletionRate(db, c.id),
+          rating: c.rating,
+        })),
+    };
+  });
+}
+
+export type StudentStatus = "active" | "inactive" | "completed";
+
+export interface StudentRow {
+  enrollmentId: string;
+  user: PublicUser & { email: string };
+  course: { id: string; title: string };
+  progress: number;
+  enrolledAt: string;
+  lastActivityAt: string;
+  status: StudentStatus;
+}
+
+export function listInstructorStudents(instructorId: string): Promise<StudentRow[]> {
+  return query((db) => {
+    const now = Date.now();
+    const courses = instructorCourses(db, instructorId);
+    const byId = new Map(courses.map((c) => [c.id, c]));
+    return db.enrollments
+      .filter((e) => byId.has(e.courseId))
+      .map((e) => {
+        const course = byId.get(e.courseId) as Course;
+        const user = requireUser(db, e.userId);
+        const progress = progressPct(
+          e,
+          courseLessons(db, course).map((l) => l.id),
+        );
+        const inactive = now - new Date(e.lastActivityAt).getTime() > 30 * 24 * 3600 * 1000;
+        return {
+          enrollmentId: e.id,
+          user: { ...publicUser(db, user.id), email: user.email },
+          course: { id: course.id, title: course.title },
+          progress,
+          enrolledAt: e.enrolledAt,
+          lastActivityAt: e.lastActivityAt,
+          status: (e.completedAt ? "completed" : inactive ? "inactive" : "active") as StudentStatus,
+        };
+      })
+      .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+  });
+}
+
+export function sendMessageToLearner(fromId: string, toId: string, body: string) {
+  return mutate((db) => {
+    const text = body.trim();
+    if (text.length < 2) throw new ValidationError("Votre message est vide.");
+    const from = publicUser(db, fromId);
+    db.notifications.unshift({
+      id: newId("n"),
+      userId: toId,
+      title: `Message de ${fullName(from)}`,
+      message: text.length > 140 ? `${text.slice(0, 137)}…` : text,
+      kind: "info",
+      read: false,
+      createdAt: new Date().toISOString(),
+    });
+    return true;
+  });
+}
+
+// ---------- Édition de cours ----------
+
+export interface LessonDraft {
+  id?: string;
+  title: string;
+  type: LessonType;
+  durationMin: number;
+}
+
+export interface ModuleDraft {
+  id?: string;
+  title: string;
+  lessons: LessonDraft[];
+}
+
+export interface CourseDraft {
+  id?: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  category: Category;
+  level: CourseLevel;
+  tags: string[];
+  priceEur: number | null;
+  coverUrl: string;
+  objectives: string[];
+  status: Extract<CourseStatus, "draft" | "review">;
+  modules: ModuleDraft[];
+}
+
+export function getCourseDraft(
+  courseId: string,
+  instructorId: string,
+): Promise<CourseDraft & { status: CourseStatus; reviewNote?: string }> {
+  return query((db) => {
+    const course = requireCourse(db, courseId);
+    if (course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    return {
+      id: course.id,
+      title: course.title,
+      subtitle: course.subtitle,
+      description: course.description,
+      category: course.category,
+      level: course.level,
+      tags: course.tags,
+      priceEur: course.priceEur,
+      coverUrl: course.coverUrl,
+      objectives: course.objectives,
+      status: course.status as CourseDraft["status"],
+      reviewNote: course.reviewNote,
+      modules: courseModules(db, course).map((m) => ({
+        id: m.id,
+        title: m.title,
+        lessons: moduleLessons(db, m).map((l) => ({
+          id: l.id,
+          title: l.title,
+          type: l.type,
+          durationMin: l.durationMin,
+        })),
+      })),
+    };
+  });
+}
+
+function defaultContent(title: string, type: LessonType): ContentBlock[] {
+  if (type === "quiz") return [];
+  return [{ type: "paragraph", text: `Contenu de la leçon « ${title} », à compléter par le formateur.` }];
+}
+
+function slugId(title: string, db: Db): string {
+  const base =
+    title
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40) || "cours";
+  let id = base;
+  let i = 2;
+  while (db.courses.some((c) => c.id === id)) id = `${base}-${i++}`;
+  return id;
+}
+
+export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Course> {
+  return mutate((db) => {
+    const now = new Date().toISOString();
+    let course = draft.id ? db.courses.find((c) => c.id === draft.id) : undefined;
+    if (draft.id && !course) throw new NotFoundError("Cours");
+    if (course && course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    if (draft.status === "review" && !draft.modules.some((m) => m.lessons.length > 0)) {
+      throw new ValidationError("Ajoutez au moins une leçon avant de soumettre le cours.");
+    }
+
+    if (!course) {
+      course = {
+        id: slugId(draft.title, db),
+        title: "",
+        subtitle: "",
+        description: "",
+        category: draft.category,
+        level: draft.level,
+        tags: [],
+        priceEur: null,
+        status: "draft",
+        instructorId,
+        moduleIds: [],
+        objectives: [],
+        coverUrl: "",
+        rating: 0,
+        reviewCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.courses.push(course);
+    }
+    const c = course;
+    const wasPublished = c.status === "published";
+    Object.assign(c, {
+      title: draft.title.trim(),
+      subtitle: draft.subtitle.trim(),
+      description: draft.description.trim(),
+      category: draft.category,
+      level: draft.level,
+      tags: draft.tags,
+      priceEur: draft.priceEur && draft.priceEur > 0 ? draft.priceEur : null,
+      coverUrl: draft.coverUrl || "/images/courses/default.svg",
+      objectives: draft.objectives.map((o) => o.trim()).filter(Boolean),
+      updatedAt: now,
+    });
+    // Un cours publié modifié reste publié ; sinon le formateur choisit brouillon ou révision.
+    if (!wasPublished) {
+      c.status = draft.status;
+      if (draft.status === "review") c.reviewNote = undefined;
+    }
+
+    // Modules et leçons : on reconstruit la structure à partir du brouillon.
+    const keptModuleIds = new Set<string>();
+    const keptLessonIds = new Set<string>();
+    c.moduleIds = draft.modules.map((md) => {
+      let mod = md.id ? db.modules.find((m) => m.id === md.id && m.courseId === c.id) : undefined;
+      if (!mod) {
+        mod = { id: newId(`${c.id}-m`), courseId: c.id, title: "", lessonIds: [] };
+        db.modules.push(mod);
+      }
+      const m = mod;
+      m.title = md.title.trim() || "Module sans titre";
+      m.lessonIds = md.lessons.map((ld) => {
+        let lesson = ld.id ? db.lessons.find((l) => l.id === ld.id && l.courseId === c.id) : undefined;
+        if (!lesson) {
+          lesson = {
+            id: newId(`${c.id}-l`),
+            courseId: c.id,
+            moduleId: m.id,
+            title: "",
+            type: ld.type,
+            durationMin: 0,
+            summary: "",
+            content: [],
+            quiz: [],
+            resources: [],
+          };
+          db.lessons.push(lesson);
+        }
+        const typeChanged = lesson.type !== ld.type;
+        lesson.title = ld.title.trim() || "Leçon sans titre";
+        lesson.moduleId = m.id;
+        lesson.type = ld.type;
+        lesson.durationMin = Math.max(1, Math.round(ld.durationMin));
+        if (!lesson.summary || typeChanged) lesson.summary = `Leçon « ${lesson.title} ».`;
+        if (lesson.content.length === 0 || typeChanged)
+          lesson.content = defaultContent(lesson.title, ld.type);
+        keptLessonIds.add(lesson.id);
+        return lesson.id;
+      });
+      keptModuleIds.add(m.id);
+      return m.id;
+    });
+    db.modules = db.modules.filter((m) => m.courseId !== c.id || keptModuleIds.has(m.id));
+    db.lessons = db.lessons.filter((l) => l.courseId !== c.id || keptLessonIds.has(l.id));
+
+    if (c.status === "review" && !wasPublished) {
+      for (const admin of db.users.filter((u) => u.role === "admin")) {
+        db.notifications.unshift({
+          id: newId("n"),
+          userId: admin.id,
+          title: "Nouveau cours à modérer",
+          message: `« ${c.title} » attend votre validation.`,
+          kind: "warning",
+          read: false,
+          createdAt: now,
+          link: "/admin/courses",
+        });
+      }
+    }
+    return c;
+  });
+}
+
+export function duplicateCourse(instructorId: string, courseId: string): Promise<Course> {
+  return mutate((db) => {
+    const source = requireCourse(db, courseId);
+    if (source.instructorId !== instructorId) throw new NotFoundError("Cours");
+    const now = new Date().toISOString();
+    const id = slugId(`${source.title} copie`, db);
+    const moduleIds: string[] = [];
+    for (const m of courseModules(db, source)) {
+      const newModuleId = newId(`${id}-m`);
+      const lessonIds = moduleLessons(db, m).map((l) => {
+        const copy: Lesson = {
+          ...structuredClone(l),
+          id: newId(`${id}-l`),
+          courseId: id,
+          moduleId: newModuleId,
+        };
+        db.lessons.push(copy);
+        return copy.id;
+      });
+      db.modules.push({ id: newModuleId, courseId: id, title: m.title, lessonIds });
+      moduleIds.push(newModuleId);
+    }
+    const copy: Course = {
+      ...structuredClone(source),
+      id,
+      title: `${source.title} (copie)`,
+      status: "draft",
+      moduleIds,
+      rating: 0,
+      reviewCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      publishedAt: undefined,
+      reviewNote: undefined,
+    };
+    db.courses.push(copy);
+    return copy;
+  });
+}
+
+export function setCourseArchived(instructorId: string, courseId: string, archived: boolean) {
+  return mutate((db) => {
+    const course = requireCourse(db, courseId);
+    if (course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    course.status = archived ? "archived" : "draft";
+    course.updatedAt = new Date().toISOString();
+    return course;
+  });
+}
+
+// ---------- Administration ----------
+
+export function getAdminDashboard() {
+  return query((db) => {
+    const now = new Date();
+    const revenue = monthlyCourseActivity(db, null, 6, now);
+    const users = monthlyNewUsers(db, 6, now);
+    return {
+      overview: adminOverview(db, now),
+      monthly: revenue.map((m, i) => ({
+        key: m.key,
+        date: m.date.toISOString(),
+        revenue: m.revenue,
+        newUsers: users[i].users,
+      })),
+      recentUsers: [...db.users]
+        .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+        .slice(0, 5)
+        .map((u) => ({ ...publicUser(db, u.id), email: u.email, joinedAt: u.joinedAt })),
+      latestCourses: [...db.courses]
+        .filter((c) => c.status !== "archived")
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 5)
+        .map((c) => summarize(db, c)),
+    };
+  });
+}
+
+export interface AdminUserRow {
+  user: User;
+  enrollments: number;
+  coursesOwned: number;
+}
+
+export function listUsers(): Promise<AdminUserRow[]> {
+  return query((db) =>
+    [...db.users]
+      .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+      .map((user) => ({
+        user,
+        enrollments: db.enrollments.filter((e) => e.userId === user.id).length,
+        coursesOwned: db.courses.filter((c) => c.instructorId === user.id).length,
+      })),
+  );
+}
+
+export interface NewUserInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: Role;
+}
+
+export function createUser(input: NewUserInput) {
+  return mutate((db) => {
+    const email = input.email.trim().toLowerCase();
+    if (db.users.some((u) => u.email.toLowerCase() === email)) {
+      throw new ValidationError("Un compte existe déjà avec cette adresse e-mail.");
+    }
+    const now = new Date().toISOString();
+    const user: User = {
+      id: newId("u"),
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      email,
+      role: input.role,
+      status: "active",
+      joinedAt: now,
+      lastActiveAt: now,
+      bio: "",
+      location: "",
+      interests: [],
+      preferences: { courseUpdates: true, learningReminders: true, promotions: false, newsletter: false },
+    };
+    db.users.push(user);
+    return user;
+  });
+}
+
+const PROTECTED_USERS = new Set(["u-marie", "u-jean", "u-camille"]);
+
+export function setUserRole(userId: string, role: Role) {
+  return mutate((db) => {
+    if (PROTECTED_USERS.has(userId))
+      throw new ValidationError("Les comptes de démonstration ne peuvent pas changer de rôle.");
+    const u = requireUser(db, userId);
+    u.role = role;
+    return u;
+  });
+}
+
+export function setUserStatus(userId: string, status: UserStatus) {
+  return mutate((db) => {
+    if (PROTECTED_USERS.has(userId))
+      throw new ValidationError("Les comptes de démonstration ne peuvent pas être suspendus.");
+    const u = requireUser(db, userId);
+    u.status = status;
+    return u;
+  });
+}
+
+export function listModerationCourses() {
+  return query((db) =>
+    db.courses
+      .filter((c) => c.status !== "archived")
+      .sort((a, b) => {
+        const rank = (s: CourseStatus) => (s === "review" ? 0 : s === "draft" ? 2 : 1);
+        return rank(a.status) - rank(b.status) || b.updatedAt.localeCompare(a.updatedAt);
+      })
+      .map((c) => summarize(db, c)),
+  );
+}
+
+export function moderateCourse(
+  courseId: string,
+  decision: "publish" | "reject" | "unpublish",
+  note?: string,
+) {
+  return mutate((db) => {
+    const course = requireCourse(db, courseId);
+    const now = new Date().toISOString();
+    if (decision === "reject" && !note?.trim()) throw new ValidationError("Indiquez le motif du refus.");
+    if (decision === "publish") {
+      course.status = "published";
+      course.publishedAt = now;
+      course.reviewNote = undefined;
+    } else {
+      course.status = "draft";
+      if (decision === "reject") course.reviewNote = note?.trim();
+    }
+    course.updatedAt = now;
+    db.notifications.unshift({
+      id: newId("n"),
+      userId: course.instructorId,
+      title:
+        decision === "publish" ? "Cours publié" : decision === "reject" ? "Cours refusé" : "Cours dépublié",
+      message:
+        decision === "publish"
+          ? `« ${course.title} » est maintenant visible dans le catalogue.`
+          : decision === "reject"
+            ? `« ${course.title} » a été refusé : ${course.reviewNote}`
+            : `« ${course.title} » a été retiré du catalogue.`,
+      kind: decision === "publish" ? "success" : "warning",
+      read: false,
+      createdAt: now,
+      link: `/instructor/courses/${course.id}/edit`,
+    });
+    return course;
+  });
+}
+
+export function getAdminReports(months: number) {
+  return query((db) => {
+    const now = new Date();
+    const activity = monthlyCourseActivity(db, null, months, now);
+    const users = monthlyNewUsers(db, months, now);
+    return {
+      monthly: activity.map((m, i) => ({
+        key: m.key,
+        date: m.date.toISOString(),
+        enrollments: m.enrollments,
+        completions: m.completions,
+        revenue: m.revenue,
+        newUsers: users[i].users,
+      })),
+      perCourse: db.courses
+        .filter((c) => c.status === "published")
+        .map((c) => ({
+          id: c.id,
+          title: c.title,
+          instructor: fullName(publicUser(db, c.instructorId)),
+          learners: courseLearnerCount(db, c.id),
+          completionRate: courseCompletionRate(db, c.id),
+          revenue: db.payments.filter((p) => p.courseId === c.id).reduce((s, p) => s + p.amountEur, 0),
+        }))
+        .sort((a, b) => b.learners - a.learners),
+    };
+  });
+}
