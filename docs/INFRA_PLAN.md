@@ -165,7 +165,7 @@ Le critère de sortie du jalon J1 (« restauration de sauvegarde réussie ») es
 
 | Étape | Statut |
 | --- | --- |
-| 1. Mode local natif | Fait (workflow « Local natif » à confirmer sur Ubuntu et macOS au premier passage en CI) |
+| 1. Mode local natif | Fait (workflow « Local natif » vert sur Ubuntu et macOS) |
 | 2. Terraform par fournisseur | Fait (Hetzner ; tests de contrat avec fournisseur simulé) |
 | 3. Module Azure | À faire |
 | 4. AWS, GCP, DigitalOcean | À faire |
