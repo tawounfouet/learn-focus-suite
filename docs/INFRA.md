@@ -1,6 +1,6 @@
 # LearnHub — Infrastructure multi-fournisseur : spécifications v1
 
-> Version du 8 décembre 2026 (environnements `development` natif et `preview` ajoutés), à valider avant mise en œuvre. Complète [`STACK.md`](./STACK.md) (choix techniques) et [`infra/README.md`](../infra/README.md) (mode d'emploi). Les raisons des choix sont consignées dans les [ADR](./adr/README.md) 0002 à 0008. Remplace l'hypothèse « Hetzner uniquement » du commit `bde4013`.
+> Version du 8 décembre 2026 (environnements `development` natif et `preview` ajoutés), à valider avant mise en œuvre. Complète [`STACK.md`](./STACK.md) (choix techniques) et [`infra/README.md`](../infra/README.md) (mode d'emploi). Les raisons des choix sont consignées dans les [ADR](./adr/README.md) 0002 à 0010. Remplace l'hypothèse « Hetzner uniquement » du commit `bde4013`.
 
 ## 1. Objectif
 
@@ -230,6 +230,26 @@ Les sauvegardes et instantanés propres aux fournisseurs (Hetzner Backups, Azure
 - **Mode maintenance** : variable `app_maintenance`. Caddy sert alors une page statique avec un code 503 pour toutes les routes, sauf `/api/v1/health`.
 - **Nouveau playbook `migrate.yml`** (section 8).
 
+### 7.1 Variantes d'exécution
+
+Deux variables Ansible, réglables par environnement dans `group_vars`, choisissent comment l'application tourne sur la VM applicative. Elles ne changent ni Terraform, ni PostgreSQL, ni les sauvegardes, ni la procédure de bascule.
+
+| Variable | Valeurs | Par défaut | ADR |
+| --- | --- | --- | --- |
+| `app_runtime` | `docker` (Docker Compose, image GHCR) ou `systemd` (environnement Python par version, services systemd) | `docker` | [0009](./adr/0009-deploiement-systemd-sans-docker-en-option.md) |
+| `app_proxy` | `caddy` ou `nginx` (paquets nginx.org, module ACME) | `caddy` | [0004](./adr/0004-caddy-sans-repartiteur-de-charge.md), [0010](./adr/0010-nginx-en-option-traefik-ecarte.md) |
+
+| Combinaison | Statut | Tests |
+| --- | --- | --- |
+| Docker + Caddy | **Par défaut** (recette et production) | À chaque pull request et à chaque déploiement |
+| Docker + Nginx | Option | Test de fumée hebdomadaire sur une VM temporaire |
+| systemd + Caddy | Option | Test de fumée hebdomadaire sur une VM temporaire |
+| systemd + Nginx | Option | Test de fumée hebdomadaire sur une VM temporaire |
+
+Organisation dans le rôle `app` : `tasks/docker.yml` et `tasks/systemd.yml`, `templates/Caddyfile.j2` et `templates/nginx.conf.j2`, `templates/systemd/learnhub-api.service.j2` et `learnhub-worker.service.j2`. Pas de dossier `infra/systemd` : les fichiers d'unité n'existent qu'en modèles Ansible.
+
+Traefik est écarté : il ne sert pas de fichiers et n'apporte rien avec deux services à adresse fixe ([ADR 0010](./adr/0010-nginx-en-option-traefik-ecarte.md)).
+
 ## 8. Procédure de bascule
 
 ### Objectifs
@@ -266,6 +286,7 @@ Fournisseur actif par défaut : **Hetzner** pour la recette et la production (mo
 
 ## 10. CI/CD
 
+- **Workflow *Variantes*** (hebdomadaire) : crée une VM temporaire, déploie chacune des trois combinaisons optionnelles de la section 7.1, lance les contrôles de santé, puis détruit la VM.
 - **Workflow *Aperçu*** (`preview.yml`) : cycle de vie des aperçus de pull request sur Vercel et Neon (section 3.2). Secrets : `VERCEL_TOKEN`, `NEON_API_KEY` ; variables : `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_PREVIEW_PROJECT_ID`.
 - **Workflow *Infra*** : contrôles (`fmt`, `validate` de toutes les racines, `ansible-lint`) ; `plan` / `apply` à la demande avec trois choix : environnement, racine (`edge`, `hetzner`, `azure`, `aws`, `gcp`, `digitalocean`, et `vercel` pour l'environnement `preview`), action.
 - **Workflow *Déploiement*** : déploie sur le fournisseur actif, lu dans la variable GitHub `ACTIVE_PROVIDER` de l'environnement (même valeur que `active_provider` de la racine `edge`).
@@ -290,7 +311,8 @@ Les autres secrets (clé SSH, coffre Ansible, état Terraform) sont inchangés. 
 4. AWS, GCP et DigitalOcean passent un test de fumée : environnement temporaire créé, `site.yml`, restauration de la recette, contrôles de santé, puis `destroy`.
 5. Aucun fichier de `infra/ansible/roles` ne mentionne un fournisseur.
 6. Les critères des sections 3.1 (mode natif) et 3.2 (aperçus) sont remplis.
-7. La procédure de la section 8 est décrite pas à pas dans `infra/README.md`.
+7. Les quatre combinaisons de la section 7.1 passent le test de fumée hebdomadaire.
+8. La procédure de la section 8 est décrite pas à pas dans `infra/README.md`.
 
 ## 12. Hors périmètre v1
 
@@ -326,4 +348,5 @@ Les autres secrets (clé SSH, coffre Ansible, état Terraform) sont inchangés. 
 7. `migrate.yml` et sa procédure.
 8. Workflows *Infra* et *Déploiement* adaptés.
 9. Environnement `preview` : adaptations du code, racine `stacks/preview/vercel`, workflow `preview.yml`.
-10. Mise à jour de `STACK.md`, `ROADMAP.md` et `infra/README.md`.
+10. Variantes d'exécution (section 7.1) : mode `systemd`, puis proxy `nginx`, et workflow de test de fumée hebdomadaire.
+11. Mise à jour de `STACK.md`, `ROADMAP.md` et `infra/README.md`.
