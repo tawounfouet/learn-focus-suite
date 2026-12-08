@@ -79,6 +79,39 @@ jobs:
       - name: Tests du backend sur le PostgreSQL du poste
         run: make test-api
 
+      - name: Diagnostic de l'envoi d'e-mails
+        if: failure()
+        run: |
+          echo "--- Mailpit"
+          curl -sS http://127.0.0.1:8025/api/v1/messages | head -c 600; echo
+          echo "--- envoi SMTP direct vers 127.0.0.1:1025"
+          python3 - <<'PY'
+          import smtplib
+          from email.message import EmailMessage
+          m = EmailMessage(); m["From"] = "ci@example.com"; m["To"] = "diag@example.com"; m["Subject"] = "diagnostic"
+          m.set_content("test")
+          with smtplib.SMTP("127.0.0.1", 1025, timeout=10) as s:
+              s.send_message(m)
+          print("envoyé")
+          PY
+          sleep 2
+          curl -sS http://127.0.0.1:8025/api/v1/messages | head -c 300; echo
+          echo "--- backend/.env (sans secrets)"
+          grep -E '^LH_(MAIL|SMTP)' backend/.env || true
+          echo "--- envoi par l'application"
+          cd backend && uv run --frozen python - <<'PY'
+          import asyncio, logging
+          logging.basicConfig(level=logging.DEBUG)
+          from app.core.mail import Mail, get_mailer
+          async def main() -> None:
+              mailer = get_mailer()
+              print(type(mailer).__name__)
+              await mailer.send(Mail(to="diag2@example.com", subject="diag app", text="x"))
+          asyncio.run(main())
+          PY
+          sleep 2
+          curl -sS http://127.0.0.1:8025/api/v1/messages | head -c 300; echo
+
       - name: Journaux
         if: always()
         run: cat "$RUNNER_TEMP/dev.log" || true
