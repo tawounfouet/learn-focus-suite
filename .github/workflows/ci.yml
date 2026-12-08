@@ -57,3 +57,42 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  backend:
+    name: Backend (lint, types, tests, migrations)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: learnhub
+          POSTGRES_PASSWORD: learnhub
+          POSTGRES_DB: learnhub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U learnhub" --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      LH_TEST_DATABASE_URL: postgresql+asyncpg://learnhub:learnhub@localhost:5432/learnhub_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy app tests
+      # Les tests appliquent les migrations (downgrade puis upgrade) et vérifient l'absence de dérive.
+      - run: uv run pytest
+      - name: Contrat OpenAPI
+        run: uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), ensure_ascii=False, indent=2))" > openapi.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: backend/openapi.json
+          retention-days: 30
+      - run: docker build -t learnhub-api .

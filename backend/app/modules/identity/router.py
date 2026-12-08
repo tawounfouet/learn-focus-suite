@@ -1,0 +1,225 @@
+"""Routes d'authentification et de compte (12 endpoints, voir docs/API.md, section 1)."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
+from sqlalchemy import select
+
+from app.core.captcha import verify_captcha
+from app.core.config import get_settings
+from app.core.db import DbSession, get_sessionmaker
+from app.core.errors import ApiError
+from app.core.mail import Mail, Mailer, get_mailer
+from app.core.rate_limit import client_ip, limiter
+from app.core.security import verify_password
+from app.modules.identity import service
+from app.modules.identity.deps import CurrentAuth
+from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
+from app.modules.identity.schemas import (
+    DeleteMeIn,
+    ExportOut,
+    LoginIn,
+    MeOut,
+    PasswordForgotIn,
+    PasswordResetIn,
+    PreferencesIn,
+    ProfilePatch,
+    RegisterIn,
+    SessionOut,
+    TokenIn,
+)
+
+router = APIRouter(tags=["Authentification et compte"])
+
+MailerDep = Annotated[Mailer, Depends(get_mailer)]
+
+
+def _set_session_cookie(response: Response, token: str, *, remember: bool) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        settings.cookie_name,
+        token,
+        max_age=settings.session_max_age if remember else None,  # sinon : cookie de session du navigateur
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        domain=settings.cookie_domain,
+        path="/",
+    )
+
+
+def _clear_session_cookie(response: Response) -> None:
+    settings = get_settings()
+    response.delete_cookie(
+        settings.cookie_name,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        domain=settings.cookie_domain,
+        path="/",
+    )
+
+
+def _send_later(tasks: BackgroundTasks, mailer: Mailer, mail: Mail) -> None:
+    # Les tâches de fond partent après la réponse, donc après la validation de la transaction.
+    tasks.add_task(mailer.send, mail)
+
+
+@router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=MeOut)
+async def register(
+    body: RegisterIn,
+    request: Request,
+    response: Response,
+    db: DbSession,
+    tasks: BackgroundTasks,
+    mailer: MailerDep,
+) -> MeOut:
+    limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
+    await verify_captcha(body.captcha_token)
+    user = await service.register(
+        db,
+        first_name=body.first_name,
+        last_name=body.last_name,
+        email=str(body.email).lower(),
+        password=body.password,
+        timezone=body.timezone,
+    )
+    opened = await service.open_session(
+        db, user, remember=False, ip=client_ip(request), user_agent=request.headers.get("user-agent")
+    )
+    token = await service.issue_email_token(db, user, EmailTokenPurpose.VERIFY)
+    _send_later(tasks, mailer, service.verification_mail(user, token))
+    _set_session_cookie(response, opened.token, remember=False)
+    return service.me_out(user, opened.session)
+
+
+@router.post("/auth/login", response_model=MeOut)
+async def login(body: LoginIn, request: Request, response: Response) -> MeOut:
+    limiter.hit(f"login:{client_ip(request)}", limit=10, window_s=60)
+    # Transaction gérée ici : le compteur d'échecs doit être enregistré même si la connexion échoue.
+    failure: ApiError | None = None
+    opened: service.NewSession | None = None
+    async with get_sessionmaker()() as db, db.begin():
+        try:
+            user = await service.authenticate(db, str(body.email).lower(), body.password)
+        except service.LoginFailure as exc:
+            failure = exc.error
+        else:
+            opened = await service.open_session(
+                db,
+                user,
+                remember=body.remember_me,
+                ip=client_ip(request),
+                user_agent=request.headers.get("user-agent"),
+            )
+            me = service.me_out(user, opened.session)
+    if failure is not None or opened is None:
+        raise failure or ApiError("internal_error", 500)
+    _set_session_cookie(response, opened.token, remember=body.remember_me)
+    return me
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(auth: CurrentAuth, response: Response) -> None:
+    auth.session.revoked_at = service.utcnow()
+    _clear_session_cookie(response)
+
+
+@router.post("/auth/verify-email", status_code=status.HTTP_204_NO_CONTENT)
+async def verify_email(body: TokenIn, db: DbSession) -> None:
+    user = await service.consume_email_token(db, body.token, EmailTokenPurpose.VERIFY)
+    if user.email_verified_at is None:
+        user.email_verified_at = service.utcnow()
+
+
+@router.post("/auth/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
+async def resend_verification(
+    auth: CurrentAuth, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+) -> None:
+    if auth.user.email_verified_at is not None:
+        raise ApiError("conflict", 409, "Votre adresse e-mail est déjà vérifiée.")
+    limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
+    token = await service.issue_email_token(db, auth.user, EmailTokenPurpose.VERIFY)
+    _send_later(tasks, mailer, service.verification_mail(auth.user, token))
+
+
+@router.post("/auth/password/forgot", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    body: PasswordForgotIn, request: Request, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+) -> None:
+    limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
+    user = await service.find_user_by_email(db, str(body.email).lower())
+    # Même réponse que le compte existe ou non : on ne révèle pas les adresses inscrites.
+    if user is not None and user.status is UserStatus.ACTIVE:
+        token = await service.issue_email_token(db, user, EmailTokenPurpose.RESET)
+        _send_later(tasks, mailer, service.reset_mail(user, token))
+
+
+@router.post("/auth/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    body: PasswordResetIn, response: Response, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+) -> None:
+    user = await service.reset_password(db, body.token, body.password)
+    _send_later(tasks, mailer, service.password_changed_mail(user))
+    _clear_session_cookie(response)
+
+
+@router.get("/me", response_model=MeOut)
+async def get_me(auth: CurrentAuth) -> MeOut:
+    return service.me_out(auth.user, auth.session)
+
+
+@router.patch("/me", response_model=MeOut)
+async def update_me(body: ProfilePatch, auth: CurrentAuth) -> MeOut:
+    user = auth.user
+    for field, value in body.model_dump(exclude_unset=True).items():
+        if value is None:
+            raise ApiError(
+                "validation_error",
+                422,
+                "Champ obligatoire.",
+                errors=[{"field": field, "message": "Valeur requise."}],
+            )
+        setattr(user, field, value)
+    return service.me_out(user, auth.session)
+
+
+@router.put("/me/preferences", response_model=MeOut)
+async def update_preferences(body: PreferencesIn, auth: CurrentAuth) -> MeOut:
+    auth.user.preferences = body.model_dump(by_alias=True)
+    return service.me_out(auth.user, auth.session)
+
+
+@router.get("/me/export", response_model=ExportOut)
+async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
+    sessions = (
+        await db.scalars(
+            select(UserSession)
+            .where(UserSession.user_id == auth.user.id)
+            .order_by(UserSession.created_at.desc())
+            .limit(100)
+        )
+    ).all()
+    return ExportOut(
+        exported_at=service.utcnow(),
+        profile=service.profile_out(auth.user),
+        sessions=[
+            SessionOut(
+                created_at=s.created_at,
+                last_seen_at=s.last_seen_at,
+                ip=str(s.ip) if s.ip else None,
+                user_agent=s.user_agent,
+                current=s.id == auth.session.id,
+            )
+            for s in sessions
+        ],
+    )
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(body: DeleteMeIn, auth: CurrentAuth, db: DbSession, response: Response) -> None:
+    if not verify_password(auth.user.password_hash, body.password):
+        raise ApiError("invalid_credentials", 401, "Mot de passe incorrect.")
+    await service.ensure_not_last_admin(db, auth.user)
+    await service.anonymize(db, auth.user)
+    _clear_session_cookie(response)

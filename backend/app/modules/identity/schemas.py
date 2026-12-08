@@ -1,0 +1,126 @@
+"""Schémas d'entrée et de sortie du module Identité (JSON en camelCase, comme la maquette)."""
+
+import uuid
+from datetime import datetime
+from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic.alias_generators import to_camel
+
+from app.modules.identity.models import UserRole, UserStatus
+
+
+class CamelModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+
+def _check_timezone(value: str) -> str:
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("Fuseau horaire inconnu.") from exc
+    return value
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Timezone = Annotated[str, StringConstraints(max_length=64), AfterValidator(_check_timezone)]
+Password = Annotated[str, StringConstraints(max_length=128)]
+Interest = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+# ---------- Entrées ----------
+
+
+class RegisterIn(CamelModel):
+    first_name: Name
+    last_name: Name
+    email: EmailStr
+    password: Password
+    timezone: Timezone = "Europe/Paris"
+    captcha_token: str | None = None
+
+
+class LoginIn(CamelModel):
+    email: EmailStr
+    password: Password
+    remember_me: bool = False
+
+
+class TokenIn(CamelModel):
+    token: Annotated[str, StringConstraints(min_length=10, max_length=100)]
+
+
+class PasswordForgotIn(CamelModel):
+    email: EmailStr
+
+
+class PasswordResetIn(TokenIn):
+    password: Password
+
+
+class ProfilePatch(CamelModel):
+    first_name: Name | None = None
+    last_name: Name | None = None
+    bio: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+    location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
+    interests: Annotated[list[Interest], Field(max_length=10)] | None = None
+    timezone: Timezone | None = None
+
+
+class PreferencesIn(CamelModel):
+    course_updates: bool
+    learning_reminders: bool
+    promotions: bool
+    newsletter: bool
+
+
+class DeleteMeIn(CamelModel):
+    password: Password
+
+
+# ---------- Sorties ----------
+
+
+class PreferencesOut(CamelModel):
+    course_updates: bool
+    learning_reminders: bool
+    promotions: bool
+    newsletter: bool
+
+
+class ProfileOut(CamelModel):
+    id: uuid.UUID
+    email: str
+    email_verified: bool
+    first_name: str
+    last_name: str
+    role: UserRole
+    status: UserStatus
+    bio: str
+    location: str
+    timezone: str
+    interests: list[str]
+    preferences: PreferencesOut
+    avatar_url: str | None = None
+    joined_at: datetime
+
+
+class MeOut(ProfileOut):
+    csrf_token: str
+
+
+class SessionOut(CamelModel):
+    created_at: datetime
+    last_seen_at: datetime
+    ip: str | None
+    user_agent: str | None
+    current: bool
+
+
+class ExportOut(CamelModel):
+    """Droit d'accès RGPD. S'enrichira des inscriptions, avis et paiements aux jalons suivants."""
+
+    exported_at: datetime
+    profile: ProfileOut
+    sessions: list[SessionOut]

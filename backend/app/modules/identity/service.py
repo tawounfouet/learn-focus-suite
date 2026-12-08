@@ -1,0 +1,355 @@
+"""Règles métier du module Identité : comptes, sessions, jetons envoyés par e-mail."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.errors import ApiError, validation_error
+from app.core.mail import Mail
+from app.core.security import (
+    csrf_token_for,
+    hash_password,
+    needs_rehash,
+    new_token,
+    password_problem,
+    token_hash,
+    verify_password,
+)
+from app.modules.identity.models import (
+    DEFAULT_PREFERENCES,
+    EmailToken,
+    EmailTokenPurpose,
+    User,
+    UserRole,
+    UserSession,
+    UserStatus,
+)
+from app.modules.identity.schemas import MeOut, PreferencesOut, ProfileOut
+
+# Mise à jour de `last_seen_at` au plus toutes les 5 minutes, pour éviter une écriture par requête.
+SESSION_TOUCH_INTERVAL = timedelta(minutes=5)
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+# ---------- Sorties ----------
+
+
+def profile_out(user: User) -> ProfileOut:
+    prefs = {**DEFAULT_PREFERENCES, **(user.preferences or {})}
+    return ProfileOut(
+        id=user.id,
+        email=user.email,
+        email_verified=user.email_verified_at is not None,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        role=user.role,
+        status=user.status,
+        bio=user.bio,
+        location=user.location,
+        timezone=user.timezone,
+        interests=list(user.interests),
+        preferences=PreferencesOut.model_validate(prefs),
+        avatar_url=None,  # Dépôts R2 : jalon J4.
+        joined_at=user.joined_at,
+    )
+
+
+def me_out(user: User, session: UserSession) -> MeOut:
+    return MeOut(**profile_out(user).model_dump(), csrf_token=csrf_token_for(session.token_hash))
+
+
+# ---------- Sessions ----------
+
+
+@dataclass
+class NewSession:
+    session: UserSession
+    token: str  # valeur en clair, posée dans le cookie et jamais stockée
+
+
+async def open_session(
+    db: AsyncSession, user: User, *, remember: bool, ip: str | None, user_agent: str | None
+) -> NewSession:
+    token = new_token()
+    now = utcnow()
+    session = UserSession(
+        user_id=user.id,
+        token_hash=token_hash(token),
+        remember=remember,
+        created_at=now,
+        last_seen_at=now,
+        expires_at=now + timedelta(seconds=get_settings().session_max_age),
+        ip=ip,
+        user_agent=(user_agent or "")[:400] or None,
+    )
+    db.add(session)
+    user.last_active_at = now
+    await db.flush()
+    return NewSession(session, token)
+
+
+def _idle_timeout(session: UserSession) -> timedelta:
+    settings = get_settings()
+    seconds = settings.session_remember_idle_timeout if session.remember else settings.session_idle_timeout
+    return timedelta(seconds=seconds)
+
+
+async def resolve_session(db: AsyncSession, token: str) -> tuple[UserSession, User] | None:
+    """Session valide (non révoquée, non expirée, active récemment) et son utilisateur, ou None."""
+    row = (
+        await db.execute(
+            select(UserSession, User)
+            .join(User, User.id == UserSession.user_id)
+            .where(UserSession.token_hash == token_hash(token), UserSession.revoked_at.is_(None))
+        )
+    ).first()
+    if row is None:
+        return None
+    session, user = row
+    now = utcnow()
+    if session.expires_at <= now or session.last_seen_at + _idle_timeout(session) <= now:
+        return None
+    if now - session.last_seen_at >= SESSION_TOUCH_INTERVAL:
+        session.last_seen_at = now
+        user.last_active_at = now
+    return session, user
+
+
+async def revoke_user_sessions(
+    db: AsyncSession, user_id: uuid.UUID, *, except_id: uuid.UUID | None = None
+) -> None:
+    stmt = (
+        update(UserSession)
+        .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    )
+    if except_id is not None:
+        stmt = stmt.where(UserSession.id != except_id)
+    await db.execute(stmt)
+
+
+# ---------- Jetons envoyés par e-mail ----------
+
+
+async def issue_email_token(db: AsyncSession, user: User, purpose: EmailTokenPurpose) -> str:
+    """Crée un jeton à usage unique et invalide les précédents du même type."""
+    now = utcnow()
+    await db.execute(
+        update(EmailToken)
+        .where(EmailToken.user_id == user.id, EmailToken.purpose == purpose, EmailToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+    settings = get_settings()
+    ttl = settings.verify_token_ttl if purpose is EmailTokenPurpose.VERIFY else settings.reset_token_ttl
+    token = new_token()
+    db.add(
+        EmailToken(
+            user_id=user.id,
+            purpose=purpose,
+            token_hash=token_hash(token),
+            created_at=now,
+            expires_at=now + timedelta(seconds=ttl),
+        )
+    )
+    await db.flush()
+    return token
+
+
+async def consume_email_token(db: AsyncSession, token: str, purpose: EmailTokenPurpose) -> User:
+    row = (
+        await db.execute(
+            select(EmailToken, User)
+            .join(User, User.id == EmailToken.user_id)
+            .where(EmailToken.token_hash == token_hash(token), EmailToken.purpose == purpose)
+            .with_for_update(of=EmailToken)
+        )
+    ).first()
+    now = utcnow()
+    if row is None:
+        raise validation_error("Ce lien n'est pas valide.", "token")
+    email_token, user = row
+    if email_token.used_at is not None or email_token.expires_at <= now or user.anonymized_at is not None:
+        raise validation_error("Ce lien a expiré ou a déjà été utilisé. Demandez-en un nouveau.", "token")
+    email_token.used_at = now
+    return user
+
+
+def verification_mail(user: User, token: str) -> Mail:
+    link = f"{get_settings().frontend_url}/verify-email?token={token}"
+    return Mail(
+        to=user.email,
+        subject="Confirmez votre adresse e-mail",
+        text=(
+            f"Bonjour {user.first_name},\n\n"
+            "Bienvenue sur LearnHub ! Pour confirmer votre adresse e-mail, ouvrez ce lien :\n\n"
+            f"{link}\n\n"
+            "Ce lien est valable 48 heures. Si vous n'avez pas créé de compte, ignorez ce message.\n\n"
+            "L'équipe LearnHub"
+        ),
+    )
+
+
+def reset_mail(user: User, token: str) -> Mail:
+    link = f"{get_settings().frontend_url}/reset-password?token={token}"
+    return Mail(
+        to=user.email,
+        subject="Réinitialisation de votre mot de passe",
+        text=(
+            f"Bonjour {user.first_name},\n\n"
+            "Pour choisir un nouveau mot de passe, ouvrez ce lien :\n\n"
+            f"{link}\n\n"
+            "Ce lien est valable 1 heure. Si vous n'êtes pas à l'origine de cette demande, "
+            "ignorez ce message : votre mot de passe actuel reste valable.\n\n"
+            "L'équipe LearnHub"
+        ),
+    )
+
+
+def password_changed_mail(user: User) -> Mail:
+    return Mail(
+        to=user.email,
+        subject="Votre mot de passe a été modifié",
+        text=(
+            f"Bonjour {user.first_name},\n\n"
+            "Le mot de passe de votre compte LearnHub vient d'être modifié, "
+            "et toutes vos sessions ont été fermées.\n"
+            "Si vous n'êtes pas à l'origine de ce changement, "
+            "réinitialisez votre mot de passe sans attendre.\n\n"
+            "L'équipe LearnHub"
+        ),
+    )
+
+
+# ---------- Comptes ----------
+
+
+def _check_password(password: str, *, first_name: str, last_name: str, email: str) -> None:
+    problem = password_problem(password, personal=(first_name, last_name, email.split("@")[0]))
+    if problem:
+        raise validation_error(problem, "password")
+
+
+async def find_user_by_email(db: AsyncSession, email: str) -> User | None:
+    return await db.scalar(select(User).where(User.email == email, User.anonymized_at.is_(None)))
+
+
+async def register(
+    db: AsyncSession, *, first_name: str, last_name: str, email: str, password: str, timezone: str
+) -> User:
+    _check_password(password, first_name=first_name, last_name=last_name, email=email)
+    if await db.scalar(select(User.id).where(User.email == email)) is not None:
+        raise ApiError(
+            "conflict",
+            409,
+            "Un compte existe déjà avec cette adresse e-mail.",
+            errors=[{"field": "email", "message": "Adresse déjà utilisée."}],
+        )
+    user = User(
+        email=email,
+        password_hash=hash_password(password),
+        first_name=first_name,
+        last_name=last_name,
+        role=UserRole.LEARNER,
+        status=UserStatus.ACTIVE,
+        timezone=timezone,
+        preferences=dict(DEFAULT_PREFERENCES),
+        interests=[],
+    )
+    db.add(user)
+    await db.flush()
+    return user
+
+
+class LoginFailure(Exception):
+    def __init__(self, error: ApiError) -> None:
+        super().__init__(error.code)
+        self.error = error
+
+
+async def authenticate(db: AsyncSession, email: str, password: str) -> User:
+    """Vérifie les identifiants. En cas d'échec, lève `LoginFailure` APRÈS avoir mis à jour le
+    compteur d'échecs : l'appelant doit valider la transaction avant de renvoyer l'erreur."""
+    settings = get_settings()
+    now = utcnow()
+    user = await db.scalar(
+        select(User).where(User.email == email, User.anonymized_at.is_(None)).with_for_update()
+    )
+    if user is not None and user.locked_until is not None and user.locked_until > now:
+        retry = int((user.locked_until - now).total_seconds()) + 1
+        raise LoginFailure(
+            ApiError(
+                "rate_limited",
+                429,
+                "Trop de tentatives de connexion. Réessayez dans quelques minutes.",
+                headers={"Retry-After": str(retry)},
+            )
+        )
+
+    if user is None or not verify_password(user.password_hash, password):
+        if user is not None:
+            user.failed_logins += 1
+            if user.failed_logins >= settings.login_max_failures:
+                user.locked_until = now + timedelta(seconds=settings.login_lock_seconds)
+                user.failed_logins = 0
+        raise LoginFailure(ApiError("invalid_credentials", 401, "E-mail ou mot de passe incorrect."))
+
+    # Le statut n'est révélé qu'après un mot de passe correct.
+    if user.status is UserStatus.SUSPENDED:
+        raise LoginFailure(
+            ApiError("account_suspended", 401, "Ce compte est suspendu. Contactez le support LearnHub.")
+        )
+
+    user.failed_logins = 0
+    user.locked_until = None
+    if user.password_hash is not None and needs_rehash(user.password_hash):
+        user.password_hash = hash_password(password)
+    return user
+
+
+async def reset_password(db: AsyncSession, token: str, password: str) -> User:
+    user = await consume_email_token(db, token, EmailTokenPurpose.RESET)
+    _check_password(password, first_name=user.first_name, last_name=user.last_name, email=user.email)
+    user.password_hash = hash_password(password)
+    user.failed_logins = 0
+    user.locked_until = None
+    if user.email_verified_at is None:
+        user.email_verified_at = utcnow()  # Le lien reçu par e-mail prouve que l'adresse est valide.
+    await revoke_user_sessions(db, user.id)
+    return user
+
+
+async def ensure_not_last_admin(db: AsyncSession, user: User) -> None:
+    if user.role is not UserRole.ADMIN:
+        return
+    admins = await db.scalar(
+        select(func.count())
+        .select_from(User)
+        .where(User.role == UserRole.ADMIN, User.status == UserStatus.ACTIVE, User.anonymized_at.is_(None))
+    )
+    if (admins or 0) <= 1:
+        raise ApiError("last_admin", 409, "Impossible : c'est le dernier compte administrateur actif.")
+
+
+async def anonymize(db: AsyncSession, user: User) -> None:
+    """Suppression de compte RGPD : l'utilisateur est anonymisé, jamais supprimé physiquement."""
+    now = utcnow()
+    user.email = f"supprime-{user.id}@anonyme.invalid"
+    user.first_name = "Utilisateur"
+    user.last_name = "supprimé"
+    user.password_hash = None
+    user.bio = ""
+    user.location = ""
+    user.interests = []
+    user.avatar_key = None
+    user.preferences = {key: False for key in DEFAULT_PREFERENCES}
+    user.status = UserStatus.SUSPENDED
+    user.anonymized_at = now
+    await revoke_user_sessions(db, user.id)
+    await db.execute(update(EmailToken).where(EmailToken.user_id == user.id).values(used_at=now))
