@@ -3,10 +3,14 @@
 Reprend les trois comptes de la maquette : Marie Dupont (apprenante), Jean Martin (formateur),
 Camille Laurent (administratrice). Le catalogue de démonstration sera ajouté avec les routes
 du catalogue. Le script est idempotent : relancé, il ne crée pas de doublon.
+
+Le mot de passe vient de `LH_SEED_PASSWORD`. Sans cette variable, un mot de passe aléatoire est
+généré et affiché une seule fois : aucun mot de passe n'est écrit dans le dépôt.
 """
 
 import asyncio
 import os
+import secrets
 
 from sqlalchemy import select
 
@@ -26,7 +30,8 @@ DEMO_ACCOUNTS = (
 async def seed() -> None:
     if get_settings().environment == "production":
         raise SystemExit("Refusé : pas de comptes de démonstration en production.")
-    password = os.environ.get("LH_SEED_PASSWORD", "Demo-LearnHub-2027!")
+    password = os.environ.get("LH_SEED_PASSWORD") or secrets.token_urlsafe(12)
+    created = False
     async with get_sessionmaker()() as db, db.begin():
         for first_name, last_name, email, role in DEMO_ACCOUNTS:
             if await db.scalar(select(User.id).where(User.email == email)):
@@ -45,6 +50,9 @@ async def seed() -> None:
                 )
             )
             print(f"Créé : {email} ({role.value})")
+            created = True
+    if created and not os.environ.get("LH_SEED_PASSWORD"):
+        print(f"Mot de passe des comptes de démonstration : {password}")
     await dispose_engine()
 
 

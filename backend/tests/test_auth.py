@@ -1,5 +1,6 @@
 """Inscription, vérification d'e-mail, connexion, déconnexion, mot de passe oublié."""
 
+import secrets
 from datetime import timedelta
 
 import httpx
@@ -262,7 +263,7 @@ async def test_password_reset_changes_password_and_closes_sessions(
     await client.post("/api/v1/auth/password/forgot", json={"email": "marie.dupont@example.com"})
     token = last_token(mailer)
 
-    new_password = "Nouvelle-phrase-de-passe-2027"
+    new_password = "Pw-" + secrets.token_urlsafe(16)
     response = await client.post(
         "/api/v1/auth/password/reset", json={"token": token, "password": new_password}
     )

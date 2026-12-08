@@ -24,9 +24,10 @@ docker compose up          # depuis la racine du dépôt
 
 - API et documentation interactive : http://localhost:8000/api/v1/docs
 - E-mails envoyés (vérification, mot de passe oublié) : http://localhost:8025
-- Comptes de démonstration, mot de passe `Demo-LearnHub-2027!` :
-  `marie.dupont@example.com` (apprenante), `jean.martin@example.com` (formateur),
-  `camille.laurent@example.com` (administratrice)
+- Comptes de démonstration : `marie.dupont@example.com` (apprenante), `jean.martin@example.com`
+  (formateur), `camille.laurent@example.com` (administratrice). Leur mot de passe est celui de la
+  variable `LH_SEED_PASSWORD` (fichier `.env` à la racine, lu par Docker Compose) ; sans elle, un mot
+  de passe aléatoire est généré et affiché dans les journaux de l'API au premier démarrage.
 
 ## Démarrer sans Docker
 

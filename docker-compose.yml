@@ -43,6 +43,8 @@ services:
       LH_COOKIE_SECURE: "false"
       LH_SMTP_HOST: mailpit
       LH_SMTP_PORT: "1025"
+      # Mot de passe des comptes de démonstration ; vide = aléatoire, affiché dans les journaux.
+      LH_SEED_PASSWORD: ${LH_SEED_PASSWORD:-}
     # Applique les migrations, crée les comptes de démonstration, puis démarre avec rechargement.
     command: >
       sh -c "alembic upgrade head && python -m app.scripts.seed &&

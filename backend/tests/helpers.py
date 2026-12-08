@@ -1,13 +1,15 @@
 """Aides communes aux tests de l'API."""
 
 import re
+import secrets
 from typing import Any
 
 import httpx
 
 from app.core.mail import MemoryMailer
 
-PASSWORD = "Une-phrase-de-passe-solide-42"
+# Généré à chaque session de tests : aucun mot de passe en clair dans le dépôt.
+PASSWORD = "Pw-" + secrets.token_urlsafe(16)
 
 
 def register_body(**overrides: Any) -> dict[str, Any]:
