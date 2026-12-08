@@ -186,6 +186,8 @@ def verification_mail(user: User, token: str) -> Mail:
     return Mail(
         to=user.email,
         subject="Confirmez votre adresse e-mail",
+        tag="verify_email",
+        action_label="Confirmer mon adresse e-mail",
         text=(
             f"Bonjour {user.first_name},\n\n"
             "Bienvenue sur LearnHub ! Pour confirmer votre adresse e-mail, ouvrez ce lien :\n\n"
@@ -201,6 +203,8 @@ def reset_mail(user: User, token: str) -> Mail:
     return Mail(
         to=user.email,
         subject="Réinitialisation de votre mot de passe",
+        tag="password_reset",
+        action_label="Choisir un nouveau mot de passe",
         text=(
             f"Bonjour {user.first_name},\n\n"
             "Pour choisir un nouveau mot de passe, ouvrez ce lien :\n\n"
@@ -216,6 +220,7 @@ def password_changed_mail(user: User) -> Mail:
     return Mail(
         to=user.email,
         subject="Votre mot de passe a été modifié",
+        tag="password_changed",
         text=(
             f"Bonjour {user.first_name},\n\n"
             "Le mot de passe de votre compte LearnHub vient d'être modifié, "

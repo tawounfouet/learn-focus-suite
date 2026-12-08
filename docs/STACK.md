@@ -42,7 +42,7 @@ flowchart LR
 | Mots de passe | Argon2id (`argon2-cffi`) | Proposé | Hachage recommandé par l'OWASP |
 | Anti-robots | Friendly Captcha | Proposé | Protection de l'inscription publique, sans traceur |
 | Génération PDF | WeasyPrint | Proposé | Certificats générés par le worker |
-| E-mails | Fournisseur SMTP européen (à choisir au J0), Mailpit en local | Proposé | Vérification d'e-mail, notifications |
+| E-mails | Resend (API HTTP) en recette et en production, Mailpit (SMTP) en local | Validé | Vérification d'e-mail, mot de passe, notifications ; domaine d'envoi en région `eu-west-1` |
 | Identifiants | UUID v7, `slug` lisible pour les cours | Proposé | Tri chronologique, URL lisibles |
 
 ## Base de données

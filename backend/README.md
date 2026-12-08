@@ -12,8 +12,9 @@ Conception : [`docs/API.md`](../docs/API.md), [`docs/DATA_MODEL.md`](../docs/DAT
 | Migrations : identité (`users`, `sessions`, `email_tokens`) et contenu des cours (7 tables, recherche plein texte) | Fait |
 | Authentification et compte : les 12 endpoints de la section 1 de `docs/API.md` | Fait |
 | Comptes de démonstration (`python -m app.scripts.seed`) | Fait |
-| Catalogue en lecture (`GET /courses`), jeu de cours de démonstration | À faire |
-| Client TypeScript généré et branchement du front | À faire |
+| E-mails : Resend en recette et en production, Mailpit en local (texte et HTML) | Fait |
+| Catalogue en lecture (`GET /courses`, `GET /courses/{idOrSlug}`), cours de démonstration de la maquette | Fait |
+| Client TypeScript généré et branchement du front (`npm run dev:api`) | Fait |
 | VPS Hetzner, pgBackRest, Kamal, Neon | À faire |
 
 ## Démarrer avec Docker
@@ -24,8 +25,10 @@ docker compose up          # depuis la racine du dépôt
 
 - API et documentation interactive : http://localhost:8000/api/v1/docs
 - E-mails envoyés (vérification, mot de passe oublié) : http://localhost:8025
-- Comptes de démonstration : `marie.dupont@example.com` (apprenante), `jean.martin@example.com`
-  (formateur), `camille.laurent@example.com` (administratrice). Leur mot de passe est celui de la
+- Front branché sur cette API : `npm run dev:api` à la racine (http://localhost:8080).
+- Données de démonstration : le catalogue de la maquette (10 cours et leurs 7 formateurs) et les
+  comptes `marie.dupont@example.com` (apprenante), `jean.martin@example.com` (formateur),
+  `camille.laurent@example.com` (administratrice). Leur mot de passe est celui de la
   variable `LH_SEED_PASSWORD` (fichier `.env` à la racine, lu par Docker Compose) ; sans elle, un mot
   de passe aléatoire est généré et affiché dans les journaux de l'API au premier démarrage.
 
@@ -61,8 +64,11 @@ app/
   core/            configuration, base de données, erreurs, sécurité, e-mails, limites de débit
   modules/
     identity/      comptes, sessions, authentification (models, schemas, service, router, deps)
-    catalog/       modèles du contenu des cours (routes au prochain incrément)
-  scripts/seed.py  comptes de démonstration
+    catalog/       contenu des cours, catalogue en lecture
+  scripts/
+    seed.py             données de démonstration (comptes et catalogue)
+    demo_catalog.json   catalogue exporté de la maquette (`npx tsx scripts/export-demo-catalog.ts`)
+    export_openapi.py   contrat OpenAPI pour le front (`npm run api:generate`)
 migrations/        Alembic (révisions écrites à la main, vérifiées par `alembic check`)
 tests/
 ```
@@ -82,5 +88,20 @@ tests/
 - **Limites de débit** : en mémoire du processus (suffisant pour une instance ; à partager avant
   d'en lancer plusieurs).
 
-Les e-mails partent après la validation de la transaction, en tâche de fond. La file procrastinate
-(jalon J2) les rendra persistants et rejouables.
+## E-mails
+
+| Environnement | Transport | Réglages |
+| --- | --- | --- |
+| Développement, tests de bout en bout | SMTP vers Mailpit (http://localhost:8025) | `LH_MAIL_PROVIDER=smtp` (défaut) |
+| Recette, production | API Resend | `LH_MAIL_PROVIDER=resend`, `LH_RESEND_API_KEY`, `LH_MAIL_FROM` (adresse d'un domaine vérifié dans Resend), `LH_MAIL_REPLY_TO` facultatif |
+
+- Chaque e-mail part en texte et en HTML, avec une catégorie (`verify_email`, `password_reset`,
+  `password_changed`) visible dans le tableau de bord Resend.
+- Une clé d'idempotence par e-mail : une nouvelle tentative ne crée jamais de doublon. Trois essais
+  sur erreur réseau, 429 ou 5xx ; un refus définitif (domaine non vérifié, clé invalide) est
+  journalisé sans nouvel essai. Un échec d'envoi ne fait jamais échouer la requête.
+- Mise en place : vérifier le domaine d'envoi dans Resend (enregistrements SPF, DKIM et DMARC), de
+  préférence en région `eu-west-1` (envoi depuis l'Irlande). Resend conserve ses données aux
+  États-Unis : l'inscrire au registre des traitements avec ses clauses contractuelles types.
+- Les e-mails partent après la validation de la transaction, en tâche de fond. La file
+  procrastinate (jalon J2) les rendra persistants et rejouables.

@@ -20,8 +20,10 @@ class Settings(BaseSettings):
     secret_key: SecretStr = SecretStr("dev-secret-change-me-dev-secret-change-me")
 
     # Front et cookies
-    frontend_url: str = "http://localhost:5173"
-    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    frontend_url: str = "http://localhost:8080"
+    allowed_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:8080", "http://localhost:4173"]
+    )
     cookie_name: str = "lh_session"
     cookie_secure: bool = True
     cookie_domain: str | None = None
@@ -35,17 +37,24 @@ class Settings(BaseSettings):
     verify_token_ttl: int = 48 * 3600
     reset_token_ttl: int = 3600
 
+    # Limites de débit par IP. À ne désactiver que pour les tests de bout en bout.
+    rate_limit_enabled: bool = True
+
     # Connexion : verrouillage après trop d'échecs
     login_max_failures: int = 10
     login_lock_seconds: int = 15 * 60
 
-    # E-mails (Mailpit en local)
+    # E-mails : Mailpit (SMTP) en local, Resend en recette et en production.
+    mail_provider: Literal["smtp", "resend"] = "smtp"
+    mail_from: str = "LearnHub <no-reply@learnhub.local>"
+    mail_reply_to: str | None = None
+    resend_api_key: SecretStr | None = None
+    resend_api_url: str = "https://api.resend.com"
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
-    mail_from: str = "LearnHub <no-reply@learnhub.local>"
 
     # CAPTCHA (Friendly Captcha). Désactivé si aucune clé n'est fournie.
     captcha_api_key: SecretStr | None = None
@@ -66,4 +75,6 @@ def get_settings() -> Settings:
     settings = Settings()
     if settings.is_production_like and settings.secret_key.get_secret_value().startswith("dev-secret"):
         raise RuntimeError("LH_SECRET_KEY doit être défini en recette et en production.")
+    if settings.mail_provider == "resend" and settings.resend_api_key is None:
+        raise RuntimeError("LH_RESEND_API_KEY est requise avec LH_MAIL_PROVIDER=resend.")
     return settings
