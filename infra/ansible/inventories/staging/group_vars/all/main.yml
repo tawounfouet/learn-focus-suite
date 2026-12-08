@@ -1,5 +1,5 @@
 ---
-# Recette. Adresses et compartiments viennent de hosts.yml (Terraform) ;
+# Recette. VM : hosts.<fournisseur>.yml ; domaine et compartiments : edge.yml (générés par Terraform) ;
 # les secrets de vault.yml (chiffré avec ansible-vault, voir ../../vault.example.yml).
 deploy_user: deploy
 acme_email: "{{ vault_acme_email }}"

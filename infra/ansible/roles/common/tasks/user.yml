@@ -17,13 +17,29 @@
     mode: "0440"
     validate: visudo -cf %s
 
-- name: Lire les clés posées par Hetzner pour root
+# Le fournisseur a posé la clé de déploiement pour son utilisateur initial (root, ubuntu ou
+# un administrateur, selon le fournisseur : variable bootstrap_user de l'inventaire).
+- name: Lire les clés posées par le fournisseur pour l'utilisateur initial
   ansible.builtin.slurp:
-    src: /root/.ssh/authorized_keys
-  register: common_root_keys
+    src: "{{ '/root' if common_bootstrap_user == 'root' else '/home/' ~ common_bootstrap_user }}/.ssh/authorized_keys"
+  register: common_initial_keys
+  when: common_bootstrap_user != common_deploy_user
 
 - name: Autoriser ces clés pour l'utilisateur de déploiement
   ansible.posix.authorized_key:
     user: "{{ common_deploy_user }}"
-    key: "{{ ([common_root_keys.content | b64decode | trim] + common_extra_authorized_keys) | join('\n') }}"
+    key: "{{ ([common_initial_keys.content | b64decode | trim] + common_extra_authorized_keys) | join('\n') }}"
     exclusive: false
+  when: common_bootstrap_user != common_deploy_user
+
+# L'utilisateur initial ne sert plus : SSH lui est déjà fermé (AllowUsers). On verrouille
+# aussi son compte, mais seulement une fois connecté en tant qu'utilisateur de déploiement
+# (pas pendant le premier passage, qui utilise encore sa session).
+- name: Verrouiller l'utilisateur initial du fournisseur
+  ansible.builtin.user:
+    name: "{{ common_bootstrap_user }}"
+    password_lock: true
+    shell: /usr/sbin/nologin
+  when:
+    - common_bootstrap_user not in ['root', common_deploy_user]
+    - (ansible_user | default(common_deploy_user)) == common_deploy_user

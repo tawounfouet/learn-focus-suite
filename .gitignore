@@ -35,5 +35,6 @@ dist-live
 *.tfstate
 *.tfstate.*
 tfplan
-infra/terraform/envs/*/terraform.tfvars
-infra/terraform/envs/*/backend.hcl
+infra/terraform/modules/**/.terraform.lock.hcl
+infra/terraform/backend.hcl
+infra/terraform/stacks/*/*/terraform.tfvars

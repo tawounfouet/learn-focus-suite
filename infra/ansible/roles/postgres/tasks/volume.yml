@@ -2,10 +2,15 @@
 # Le volume est monté sur /var/lib/postgresql AVANT l'installation du paquet :
 # le cluster est ainsi créé directement sur le volume, qui survit à une
 # reconstruction du serveur.
-- name: Vérifier que l'inventaire fournit le volume
+- name: Vérifier que l'inventaire fournit le disque des données
   ansible.builtin.assert:
-    that: pg_volume_id is defined and pg_volume_id | string | length > 0
-    fail_msg: "pg_volume_id manquant : régénérer l'inventaire (make inventory ENV=…)."
+    that: pg_data_device is defined and pg_data_device is match('^/dev/')
+    fail_msg: "pg_data_device manquant : régénérer l'inventaire (make inventory ENV=… PROVIDER=…)."
+
+- name: Attendre que le disque des données soit visible
+  ansible.builtin.wait_for:
+    path: "{{ postgres_volume_device }}"
+    timeout: 120
 
 - name: Lister les paquets installés
   ansible.builtin.package_facts:

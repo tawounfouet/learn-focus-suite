@@ -227,7 +227,8 @@ Les sauvegardes et instantanés propres aux fournisseurs (Hetzner Backups, Azure
 ## 7. Ansible
 
 - **Inventaires** : `inventories/<env>/hosts.<fournisseur>.yml`, générés par `make inventory ENV=<env> PROVIDER=<fournisseur>`. Les `group_vars` de l'environnement sont communs à tous les fournisseurs.
-- **Variables d'inventaire** (contrat) : `provider`, `private_ip`, `db_private_ip`, `subnet_cidr`, `pg_data_device`, `bootstrap_user`, `app_domain`, compartiments R2. `pg_volume_id` disparaît au profit de `pg_data_device`.
+- **Variables d'inventaire** (contrat, produites par le module Terraform `inventory` commun à tous les modules de calcul) : `lh_environment`, `infra_env`, `infra_provider`, `bootstrap_user`, `subnet_cidr`, `db_private_ip` ; par VM : `ansible_host`, `private_ip`, et `pg_data_device` pour la VM PostgreSQL. `pg_volume_id` disparaît au profit de `pg_data_device`.
+- **Variables de la couche commune** : `app_domain`, `active_provider`, `r2_endpoint` et les compartiments R2, écrites dans `inventories/<env>/group_vars/all/edge.yml` par `make inventory` à partir des sorties de la racine `edge`.
 - **Rôles** inchangés et sans condition sur le fournisseur. Seuls changements : `postgres` monte `pg_data_device` ; `bootstrap.yml` se connecte avec `bootstrap_user` puis devient root par sudo ; `common` désactive l'utilisateur administrateur initial s'il n'est pas `root`.
 - **Dépôt pgBackRest par fournisseur** : `repo1-path=/pgbackrest/<env>/<fournisseur>`. Un serveur restauré lit le chemin de l'ancien fournisseur, puis archive dans le sien : deux serveurs n'écrivent jamais dans le même dépôt.
 - **Mode maintenance** : variable `app_maintenance`. Caddy sert alors une page statique avec un code 503 pour toutes les routes, sauf `/api/v1/health`.

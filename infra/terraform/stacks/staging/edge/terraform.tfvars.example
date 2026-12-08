@@ -1,0 +1,9 @@
+# Copier en terraform.tfvars (ignoré par Git), ou exporter TF_VAR_<nom>.
+domain                = "learnhub.example"
+cloudflare_account_id = "<identifiant du compte Cloudflare>"
+cloudflare_zone_id    = "<identifiant de la zone>"
+
+# Fournisseur vers lequel pointe le domaine (bascule : INFRA.md, section 8).
+active_provider = "hetzner"
+
+# neon_org_id = "org-…"

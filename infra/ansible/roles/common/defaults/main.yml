@@ -2,8 +2,11 @@
 # Utilisateur de déploiement, créé au premier passage (playbook bootstrap).
 common_deploy_user: "{{ deploy_user | default('deploy') }}"
 # Clés supplémentaires autorisées pour cet utilisateur, en plus de celle posée
-# par Hetzner à la création du serveur.
+# par le fournisseur à la création de la VM.
 common_extra_authorized_keys: []
+# Utilisateur initial du fournisseur (inventaire Terraform) : sa clé est reprise pour
+# l'utilisateur de déploiement, puis son compte est verrouillé.
+common_bootstrap_user: "{{ bootstrap_user | default('root') }}"
 
 common_timezone: Etc/UTC
 common_swap_size_mb: 2048

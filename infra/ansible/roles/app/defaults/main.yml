@@ -17,6 +17,10 @@ app_version: ""
 app_front_archive: ""
 app_keep_releases: 5
 
+# Mode maintenance : page 503 pour tout le site, sauf /api/v1/health (bascule de
+# fournisseur, INFRA.md section 8). -e app_maintenance=true puis false.
+app_maintenance: false
+
 # Recette : ne pas laisser les moteurs de recherche indexer le site.
 app_noindex: false
 # Recette : données de démonstration (seed idempotent).

@@ -3,13 +3,14 @@ postgres_version: 16
 postgres_cluster_dir: "/var/lib/postgresql/{{ postgres_version }}/main"
 postgres_conf_dir: "/etc/postgresql/{{ postgres_version }}/main"
 
-# Volume Hetzner des données (identifiant fourni par l'inventaire Terraform).
-postgres_volume_device: "/dev/disk/by-id/scsi-0HC_Volume_{{ pg_volume_id }}"
+# Disque des données : chemin stable fourni par l'inventaire Terraform (pg_data_device),
+# propre à chaque fournisseur (contrat commun, INFRA.md section 6).
+postgres_volume_device: "{{ pg_data_device }}"
 postgres_mount_point: /var/lib/postgresql
 
 # Écoute sur toutes les interfaces : au démarrage, l'interface privée peut
 # arriver après PostgreSQL, qui échouerait à s'y attacher. L'accès reste
-# limité au sous-réseau privé par trois barrières : pare-feu Hetzner (5432
+# limité au sous-réseau privé par trois barrières : pare-feu du fournisseur (5432
 # fermé), ufw (5432 ouvert au seul sous-réseau) et pg_hba.
 postgres_listen_addresses: "*"
 postgres_allowed_cidr: "{{ subnet_cidr }}"
@@ -31,6 +32,9 @@ postgres_pgbackrest_endpoint: "{{ r2_endpoint | regex_replace('^https://', '') }
 postgres_pgbackrest_key: "{{ vault_r2_backups_access_key_id }}"
 postgres_pgbackrest_key_secret: "{{ vault_r2_backups_secret_access_key }}"
 postgres_pgbackrest_cipher_pass: "{{ vault_pgbackrest_cipher_pass }}"
+# Un chemin par environnement et par fournisseur : un serveur restauré chez un autre
+# fournisseur lit l'ancien chemin et archive dans le sien (ADR 0005).
+postgres_pgbackrest_repo_path: "/pgbackrest/{{ infra_env }}/{{ infra_provider }}"
 # Une sauvegarde complète par semaine, différentielle les autres jours ;
 # 5 complètes conservées, soit au moins 30 jours de restauration possible.
 postgres_pgbackrest_retention_full: 5

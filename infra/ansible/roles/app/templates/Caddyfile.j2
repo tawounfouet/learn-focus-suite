@@ -18,6 +18,22 @@
 		-Server
 	}
 
+{% if app_maintenance | bool %}
+	# Mode maintenance : seule la santé de l'API reste joignable.
+	handle /api/v1/health {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv/web/maintenance
+		rewrite * /index.html
+		header Retry-After "600"
+		header Cache-Control "no-store"
+		file_server {
+			status 503
+		}
+	}
+{% else %}
 	# API : même origine que le front, donc ni CORS ni cookie tiers.
 	handle /api/* {
 		reverse_proxy api:8000
@@ -33,6 +49,7 @@
 		try_files {path} /index.html
 		file_server
 	}
+{% endif %}
 
 	log {
 		output stdout
