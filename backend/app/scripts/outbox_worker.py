@@ -4,8 +4,8 @@ import asyncio
 import logging
 
 from app.core.db import dispose_engine
-from app.core.rate_limit import cleanup_expired_buckets
 from app.core.mail import get_mailer
+from app.core.rate_limit import cleanup_expired_buckets
 from app.modules.notifications.outbox import process_outbox_batch
 
 log = logging.getLogger(__name__)
