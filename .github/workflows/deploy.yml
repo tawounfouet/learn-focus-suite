@@ -111,7 +111,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build:api
+      - name: Build release (mode API réelle imposé)
+        env:
+          VITE_API: http
+        run: npm run build:release
       - name: Inscrire le SHA et le mode de build dans l'artefact servi
         env:
           RELEASE_SHA: ${{ needs.target.outputs.sha }}
