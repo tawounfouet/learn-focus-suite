@@ -2,13 +2,18 @@
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
 from dataclasses import dataclass
 
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.errors import ApiError, not_found, validation_error
 from app.modules.catalog.models import Course, CourseLevel, CourseStatus, Lesson, Module
 from app.modules.catalog.schemas import (
@@ -86,24 +91,72 @@ def ensure_owner(course: Course, user: User) -> None:
         raise not_found("Cours")
 
 
-# ---------- Pagination par curseur opaque ----------
+# ---------- Curseur keyset signé et associé aux filtres ----------
 
 
-def encode_cursor(offset: int) -> str:
-    return base64.urlsafe_b64encode(json.dumps({"o": offset}).encode()).decode().rstrip("=")
+def _fingerprint(filters: "CatalogFilters") -> str:
+    fields = {
+        "q": (filters.q or "").strip(),
+        "category": filters.category,
+        "level": filters.level,
+        "free": filters.free,
+        "min_rating": filters.min_rating,
+        "sort": filters.sort,
+    }
+    canonical = json.dumps(fields, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
-def decode_cursor(cursor: str | None) -> int:
-    if not cursor:
-        return 0
+def _cursor_signature(encoded: str) -> str:
+    key = get_settings().secret_key.get_secret_value().encode()
+    digest = hmac.new(key, encoded.encode(), hashlib.sha256).digest()[:16]
+    return base64.urlsafe_b64encode(digest).decode().rstrip("=")
+
+
+def _sort_values(course: Course, sort: CourseSort) -> list[str]:
+    rating = str(course.rating_avg) if course.rating_avg is not None else "-1"
+    if sort == "popular":
+        return [str(course.review_count), rating]
+    if sort == "rating":
+        return [rating, str(course.review_count)]
+    if sort == "recent":
+        return [course.published_at.isoformat() if course.published_at else "1970-01-01T00:00:00+00:00"]
+    return [str(course.price_cents or 0)]
+
+
+def encode_cursor(course: Course, filters: "CatalogFilters") -> str:
+    payload = {
+        "v": 1,
+        "f": _fingerprint(filters),
+        "k": _sort_values(course, filters.sort),
+        "i": str(course.id),
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    encoded = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    return f"{encoded}.{_cursor_signature(encoded)}"
+
+
+def decode_cursor(cursor: str | None, filters: "CatalogFilters") -> tuple[list[str], uuid.UUID] | None:
+    if cursor is None:
+        return None
     try:
-        padded = cursor + "=" * (-len(cursor) % 4)
-        offset = json.loads(base64.urlsafe_b64decode(padded))["o"]
-    except (binascii.Error, ValueError, KeyError, TypeError) as exc:
-        raise validation_error("Curseur de pagination invalide.", "cursor") from exc
-    if not isinstance(offset, int) or offset < 0:
-        raise validation_error("Curseur de pagination invalide.", "cursor")
-    return offset
+        encoded, signature = cursor.split(".", 1)
+        if not hmac.compare_digest(signature, _cursor_signature(encoded)):
+            raise ValueError("signature")
+        padded = encoded + "=" * (-len(encoded) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(padded))
+        if not isinstance(payload, dict) or payload.get("v") != 1 or payload.get("f") != _fingerprint(filters):
+            raise ValueError("filtres")
+        values = payload["k"]
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            raise ValueError("cles")
+        expected = 2 if filters.sort in ("popular", "rating") else 1
+        if len(values) != expected:
+            raise ValueError("taille")
+        last_id = uuid.UUID(payload["i"])
+        return values, last_id
+    except (binascii.Error, ValueError, TypeError, KeyError, UnicodeDecodeError, IndexError) as exc:
+        raise validation_error("Curseur invalide ou incompatible avec les filtres.", "cursor") from exc
 
 
 # ---------- Requêtes ----------
@@ -157,17 +210,50 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters) -> CoursePage:
         )
 
     price = func.coalesce(Course.price_cents, 0)
+    rating = func.coalesce(Course.rating_avg, Decimal("-1"))
+    published = func.coalesce(Course.published_at, datetime(1970, 1, 1, tzinfo=UTC))
     order = {
-        # Popularité : nombre d'avis tant que les inscriptions n'existent pas (jalon J2).
-        "popular": (Course.review_count.desc(), Course.rating_avg.desc().nulls_last()),
-        "recent": (Course.published_at.desc().nulls_last(),),
-        "rating": (Course.rating_avg.desc().nulls_last(), Course.review_count.desc()),
+        "popular": (Course.review_count.desc(), rating.desc()),
+        "recent": (published.desc(),),
+        "rating": (rating.desc(), Course.review_count.desc()),
         "price_asc": (price.asc(),),
         "price_desc": (price.desc(),),
     }[filters.sort]
-    offset = decode_cursor(filters.cursor)
-    stmt = stmt.order_by(*order, Course.id).offset(offset).limit(filters.limit + 1)
 
+    last = decode_cursor(filters.cursor, filters)
+    if last is not None:
+        keys, last_id = last
+        if filters.sort == "popular":
+            reviews, rate = int(keys[0]), Decimal(keys[1])
+            stmt = stmt.where(
+                or_(
+                    Course.review_count < reviews,
+                    and_(Course.review_count == reviews, rating < rate),
+                    and_(Course.review_count == reviews, rating == rate, Course.id > last_id),
+                )
+            )
+        elif filters.sort == "rating":
+            rate, reviews = Decimal(keys[0]), int(keys[1])
+            stmt = stmt.where(
+                or_(
+                    rating < rate,
+                    and_(rating == rate, Course.review_count < reviews),
+                    and_(rating == rate, Course.review_count == reviews, Course.id > last_id),
+                )
+            )
+        elif filters.sort == "recent":
+            timestamp = datetime.fromisoformat(keys[0])
+            stmt = stmt.where(
+                or_(published < timestamp, and_(published == timestamp, Course.id > last_id))
+            )
+        elif filters.sort == "price_asc":
+            amount = int(keys[0])
+            stmt = stmt.where(or_(price > amount, and_(price == amount, Course.id > last_id)))
+        else:
+            amount = int(keys[0])
+            stmt = stmt.where(or_(price < amount, and_(price == amount, Course.id > last_id)))
+
+    stmt = stmt.order_by(*order, Course.id.asc()).limit(filters.limit + 1)
     rows = (await db.execute(stmt)).all()
     has_more = len(rows) > filters.limit
     items = [
@@ -180,7 +266,10 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters) -> CoursePage:
         )
         for course, instructor, count, minutes in rows[: filters.limit]
     ]
-    return CoursePage(items=items, next_cursor=encode_cursor(offset + filters.limit) if has_more else None)
+    return CoursePage(
+        items=items,
+        next_cursor=encode_cursor(rows[filters.limit - 1][0], filters) if has_more else None,
+    )
 
 
 async def find_course(db: AsyncSession, id_or_slug: str) -> Course | None:
