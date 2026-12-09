@@ -21,6 +21,11 @@ from app.core.rate_limit_models import RateLimitBucket
 
 
 class RateLimiter:
+    async def reset(self) -> None:
+        """Réinitialisation explicite des quotas (à réserver aux tests)."""
+        async with get_sessionmaker()() as db, db.begin():
+            await db.execute(delete(RateLimitBucket))
+
     async def hit(self, key: str, limit: int, window_s: int) -> None:
         if not get_settings().rate_limit_enabled:
             return
@@ -30,9 +35,11 @@ class RateLimiter:
         now = datetime.now(UTC)
         expires_at = now + timedelta(seconds=window_s)
         digest = hashlib.sha256(key.encode()).hexdigest()
-        stmt = insert(RateLimitBucket).values(key_hash=digest, hits=1, expires_at=expires_at, updated_at=now)
+        insert_stmt = insert(RateLimitBucket).values(
+            key_hash=digest, hits=1, expires_at=expires_at, updated_at=now
+        )
         expired = RateLimitBucket.expires_at <= now
-        stmt = stmt.on_conflict_do_update(
+        stmt = insert_stmt.on_conflict_do_update(
             index_elements=[RateLimitBucket.key_hash],
             set_={
                 "hits": case((expired, 1), else_=RateLimitBucket.hits + 1),
@@ -60,8 +67,12 @@ async def cleanup_expired_buckets(*, retention: timedelta = timedelta(hours=1)) 
     """Nettoyage périodique hors de la requête ; les enregistrements sont déjà périmés."""
     cutoff = datetime.now(UTC) - retention
     async with get_sessionmaker()() as db, db.begin():
-        result = await db.execute(delete(RateLimitBucket).where(RateLimitBucket.expires_at < cutoff))
-        return result.rowcount or 0
+        stmt = (
+            delete(RateLimitBucket)
+            .where(RateLimitBucket.expires_at < cutoff)
+            .returning(RateLimitBucket.key_hash)
+        )
+        return len((await db.scalars(stmt)).all())
 
 
 limiter = RateLimiter()
