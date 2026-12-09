@@ -10,6 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_sessionmaker
+from app.core.errors import ApiError
 from app.core.ids import new_id
 from app.modules.identity import service
 from app.modules.identity.models import User, UserRole, UserSession
@@ -217,7 +218,7 @@ async def test_simultaneous_admin_deletions_keep_one_admin(db: AsyncSession) -> 
             assert user is not None
             try:
                 await service.ensure_not_last_admin(session, user)
-            except service.ApiError as exc:
+            except ApiError as exc:
                 return exc.status
             await service.anonymize(session, user)
         return 204
