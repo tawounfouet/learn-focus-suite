@@ -232,7 +232,7 @@ async def test_insert_before_first_page_does_not_duplicate_following_pages(
             level=CourseLevel.BEGINNER,
             instructor_id=instructor.id,
             status=CourseStatus.PUBLISHED,
-            review_count=999,
+            review_count=999_999,
         )
     )
     await db.commit()
