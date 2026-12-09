@@ -33,7 +33,8 @@ async def test_concurrent_attempts_cannot_exceed_limit() -> None:
             await RateLimiter().hit("register:198.51.100.1", limit=5, window_s=120)
             return True
         except ApiError as exc:
-            assert exc.status == 429
+            if exc.status != 429:
+                raise
             return False
 
     accepted = await asyncio.gather(*(attempt(i) for i in range(12)))
