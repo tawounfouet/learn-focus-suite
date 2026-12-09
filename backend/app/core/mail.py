@@ -4,9 +4,8 @@ Deux transports, choisis par `LH_MAIL_PROVIDER` :
 - `smtp` (par défaut) : Mailpit en développement et dans les tests de bout en bout ;
 - `resend` : API HTTP de Resend en recette et en production (`LH_RESEND_API_KEY`).
 
-Chaque e-mail part en texte et en HTML. Un échec d'envoi est journalisé mais ne fait jamais
-échouer la requête : l'utilisateur peut redemander l'e-mail. En J1, l'envoi se fait en tâche de
-fond après la validation de la transaction ; la file procrastinate (jalon J2) le rendra persistant.
+Chaque e-mail part en texte et en HTML. Un échec d'envoi est journalisé et
+provoque une nouvelle tentative via l'outbox durable PostgreSQL (LFS-RM-002).
 """
 
 import asyncio
@@ -102,7 +101,8 @@ class SmtpMailer:
             )
             return True
         except (aiosmtplib.SMTPException, OSError):
-            log.exception("Échec d'envoi SMTP de l'e-mail « %s »", mail.subject)
+            log.error("Échec d'envoi SMTP de l'e-mail « %s »", mail.subject)
+            return False
 
 
 # ---------- Resend (recette et production) ----------
@@ -165,6 +165,7 @@ class ResendMailer:
                     log.error("Échec d'envoi Resend de l'e-mail « %s » : %s", mail.subject, reason)
                     return False
                 await asyncio.sleep(retry_after or self._base_delay * 2 ** (attempt - 1))
+        return False
 
 
 def _retry_after(response: httpx.Response) -> float | None:
