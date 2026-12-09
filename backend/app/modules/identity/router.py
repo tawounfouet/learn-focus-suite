@@ -94,7 +94,10 @@ async def register(
     )
     token = await service.issue_email_token(db, user, EmailTokenPurpose.VERIFY)
     await _send_later(
-        db, tasks, mailer, service.verification_mail(user, token),
+        db,
+        tasks,
+        mailer,
+        service.verification_mail(user, token),
         ttl_seconds=get_settings().verify_token_ttl,
     )
     _set_session_cookie(response, opened.token, remember=False)
@@ -149,7 +152,10 @@ async def resend_verification(
     limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
     token = await service.issue_email_token(db, auth.user, EmailTokenPurpose.VERIFY)
     await _send_later(
-        db, tasks, mailer, service.verification_mail(auth.user, token),
+        db,
+        tasks,
+        mailer,
+        service.verification_mail(auth.user, token),
         ttl_seconds=get_settings().verify_token_ttl,
     )
 
@@ -164,7 +170,10 @@ async def forgot_password(
     if user is not None and user.status is UserStatus.ACTIVE:
         token = await service.issue_email_token(db, user, EmailTokenPurpose.RESET)
         await _send_later(
-            db, tasks, mailer, service.reset_mail(user, token),
+            db,
+            tasks,
+            mailer,
+            service.reset_mail(user, token),
             ttl_seconds=get_settings().reset_token_ttl,
         )
 
@@ -175,7 +184,11 @@ async def reset_password(
 ) -> None:
     user = await service.reset_password(db, body.token, body.password)
     await _send_later(
-        db, tasks, mailer, service.password_changed_mail(user), ttl_seconds=48 * 3600,
+        db,
+        tasks,
+        mailer,
+        service.password_changed_mail(user),
+        ttl_seconds=48 * 3600,
     )
     _clear_session_cookie(response)
 
