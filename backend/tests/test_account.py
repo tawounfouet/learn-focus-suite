@@ -2,16 +2,18 @@
 
 import asyncio
 import hashlib
+import uuid
+from datetime import timedelta
 
 import httpx
 from sqlalchemy import select, update
-from app.core.db import get_sessionmaker
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import get_sessionmaker
+from app.core.ids import new_id
+from app.modules.identity import service
 from app.modules.identity.models import User, UserRole, UserSession
 from tests.helpers import PASSWORD, csrf, login, register, register_body
-from app.modules.identity import service
-from app.core.ids import new_id
 
 
 async def test_unauthenticated_requests_get_a_problem_document(client: httpx.AsyncClient) -> None:
@@ -175,7 +177,7 @@ async def test_export_contains_all_101_plus_sessions(client: httpx.AsyncClient, 
                 remember=False,
                 created_at=now,
                 last_seen_at=now,
-                expires_at=now + service.timedelta(hours=1),
+                expires_at=now + timedelta(hours=1),
             )
             for i in range(120)
         ]
@@ -191,15 +193,25 @@ async def test_simultaneous_admin_deletions_keep_one_admin(db: AsyncSession) -> 
     first, second = new_id(), new_id()
     db.add_all(
         [
-            User(id=first, email="first-admin@example.com", first_name="A", last_name="Admin",
-                 role=UserRole.ADMIN),
-            User(id=second, email="second-admin@example.com", first_name="B", last_name="Admin",
-                 role=UserRole.ADMIN),
+            User(
+                id=first,
+                email="first-admin@example.com",
+                first_name="A",
+                last_name="Admin",
+                role=UserRole.ADMIN,
+            ),
+            User(
+                id=second,
+                email="second-admin@example.com",
+                first_name="B",
+                last_name="Admin",
+                role=UserRole.ADMIN,
+            ),
         ]
     )
     await db.commit()
 
-    async def delete_admin(user_id: object) -> int:
+    async def delete_admin(user_id: uuid.UUID) -> int:
         async with get_sessionmaker()() as session, session.begin():
             user = await session.get(User, user_id)
             assert user is not None
@@ -212,6 +224,7 @@ async def test_simultaneous_admin_deletions_keep_one_admin(db: AsyncSession) -> 
 
     results = await asyncio.gather(delete_admin(first), delete_admin(second))
     assert sorted(results) == [204, 409]
-    remaining = (await db.scalars(select(User).where(User.role == UserRole.ADMIN,
-                                                     User.anonymized_at.is_(None)))).all()
+    remaining = (
+        await db.scalars(select(User).where(User.role == UserRole.ADMIN, User.anonymized_at.is_(None)))
+    ).all()
     assert len(remaining) == 1
