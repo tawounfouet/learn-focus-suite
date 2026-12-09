@@ -36,11 +36,13 @@ if [[ "${SMOKE_SKIP_MAIL:-0}" == "1" ]]; then
   echo "Inscription et e-mail non vérifiés (SMOKE_SKIP_MAIL=1)."
 else
   email="smoke-$(date +%s)-$RANDOM@example.com"
+  # Mot de passe jetable, généré à chaque passage (aucun mot de passe écrit dans le dépôt).
+  password="$(python3 -c 'import secrets; print("Lh-" + secrets.token_urlsafe(18))')"
   before="$(curl -fsS "$MAILPIT/api/v1/messages" | python3 -c 'import json,sys; print(json.load(sys.stdin)["total"])')"
 
   status="$(curl -sS -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" \
     -H "Origin: $FRONT" -H 'Content-Type: application/json' \
-    -d "{\"firstName\":\"Test\",\"lastName\":\"Natif\",\"email\":\"$email\",\"password\":\"Bleu-Horizon-2026!\"}" \
+    -d "{\"firstName\":\"Test\",\"lastName\":\"Natif\",\"email\":\"$email\",\"password\":\"$password\"}" \
     "$FRONT/api/v1/auth/register")"
   [[ "$status" == "201" ]] || fail "inscription : code $status au lieu de 201"
   ok "Inscription"
