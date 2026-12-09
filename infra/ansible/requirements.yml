@@ -7,4 +7,5 @@ collections:
   - name: community.docker
     version: ">=4.6.0"
   - name: community.postgresql
-    version: ">=3.10.0"
+    # postgresql_alter_system (bascule, migrate.yml) ; postgresql_set a été retiré en 5.0.
+    version: ">=5.0.0"

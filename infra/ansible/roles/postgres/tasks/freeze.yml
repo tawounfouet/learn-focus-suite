@@ -1,0 +1,28 @@
+---
+# Bascule, source : la base passe en lecture seule et le dernier journal (WAL) est archivé.
+# Appelé par migrate.yml (include_role tasks_from: freeze), API et worker déjà arrêtés.
+
+- name: Passer la base en lecture seule
+  community.postgresql.postgresql_alter_system:
+    param: default_transaction_read_only
+    value: "on"
+  become: true
+  become_user: postgres
+  notify: Recharger PostgreSQL
+
+- name: Appliquer la lecture seule
+  ansible.builtin.meta: flush_handlers
+
+- name: Clore le journal en cours
+  community.postgresql.postgresql_query:
+    query: SELECT pg_switch_wal()
+  become: true
+  become_user: postgres
+  changed_when: true
+
+- name: Vérifier que le dernier journal est archivé dans le dépôt
+  ansible.builtin.command:
+    cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} check"
+  become: true
+  become_user: postgres
+  changed_when: false

@@ -16,6 +16,9 @@ app_registry_token: ""
 app_version: ""
 app_front_archive: ""
 app_keep_releases: 5
+# Contrôles par le nom de domaine après déploiement. Désactivés pendant une bascule
+# (migrate.yml) : le domaine pointe encore vers l'ancien fournisseur.
+app_external_check: true
 
 # Mode maintenance : page 503 pour tout le site, sauf /api/v1/health (bascule de
 # fournisseur, INFRA.md section 8). -e app_maintenance=true puis false.

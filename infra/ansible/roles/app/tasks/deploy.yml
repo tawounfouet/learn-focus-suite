@@ -105,7 +105,18 @@
         owner: "{{ app_user }}"
         group: "{{ app_user }}"
 
+    - name: Contrôler l'API depuis l'intérieur du conteneur
+      ansible.builtin.command:
+        cmd: >-
+          docker compose exec -T api python -c
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"
+        chdir: "{{ app_root }}"
+      become: true
+      become_user: "{{ app_user }}"
+      changed_when: false
+
     - name: Contrôler l'API depuis l'extérieur
+      when: app_external_check | bool
       ansible.builtin.uri:
         url: "https://{{ app_domain_name }}/api/v1/health"
         status_code: 200
@@ -115,6 +126,7 @@
       delay: 5
 
     - name: Contrôler le front
+      when: app_external_check | bool
       ansible.builtin.uri:
         url: "https://{{ app_domain_name }}/"
         return_content: true

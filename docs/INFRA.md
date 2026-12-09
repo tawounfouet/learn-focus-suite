@@ -282,7 +282,7 @@ Traefik est écarté : il ne sert pas de fichiers et n'apporte rien avec deux se
 7. **Bascule DNS** : `active_provider = "B"`, `apply` de la racine `edge`.
 8. **Après** : A reste en lecture seule 7 jours, puis `destroy` de sa racine (production : retrait préalable de la protection).
 
-`migrate.yml` automatise les étapes 3 à 6 (`-e from=hetzner -e to=azure`). Les étapes 1, 2, 7 et 8 restent des actions explicites, dans le workflow GitHub *Infra*.
+`migrate.yml` automatise les étapes 3 à 6 en phases (`-e migrate_from=hetzner -e migrate_to=azure -e migrate_phase=…`) : `rehearse` (étape 3), `cutover` (4 à 6, arrêt si une table diffère), `finalize` (après l'étape 7), `abort` (annule un `cutover` avant la bascule DNS) et `recover` (perte de la source). Mode d'emploi : `infra/README.md`. Les étapes 1, 2, 7 et 8 restent des actions explicites, dans le workflow GitHub *Infra*.
 
 En cas de perte de A, on part directement de l'étape 2, puis on restaure sur B la dernière sauvegarde disponible dans R2 (étape 5), sans maintenance ni synchronisation finale.
 

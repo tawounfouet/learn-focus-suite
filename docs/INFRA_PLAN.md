@@ -171,7 +171,7 @@ Le critère de sortie du jalon J1 (« restauration de sauvegarde réussie ») es
 | 4. AWS, GCP, DigitalOcean | À faire |
 | 5. Racines `edge` | Fait pour Hetzner ; bascule entre fournisseurs vérifiée à l'étape 7 |
 | 6. Ansible indépendant du fournisseur | Fait (vérifié par lint et CI ; premier passage réel à la création des environnements) |
-| 7. `migrate.yml` et première bascule | À faire |
+| 7. `migrate.yml` et première bascule | Playbook écrit (phases rehearse, cutover, finalize, abort ; procédure dans `infra/README.md`) ; première répétition réelle sur `rehearsal` à faire |
 | 8. Workflows *Infra* et *Déploiement* | Fait : racines `hetzner`, `azure`, `edge`, OIDC Azure, `destroy` de `rehearsal`, `ACTIVE_PROVIDER` |
 | 9. Environnement `preview` | À faire |
 | 10. Variantes d'exécution | À faire |
