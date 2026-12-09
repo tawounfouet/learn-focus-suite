@@ -85,6 +85,11 @@ def get_settings() -> Settings:
     settings = Settings()
     if settings.is_production_like and settings.secret_key.get_secret_value().startswith("dev-secret"):
         raise RuntimeError("LH_SECRET_KEY doit être défini en recette et en production.")
+    # Un environnement exposé ne peut jamais accepter des inscriptions sans CAPTCHA configuré.
+    if settings.is_production_like and not settings.captcha_enabled:
+        raise RuntimeError(
+            "LH_CAPTCHA_API_KEY et LH_CAPTCHA_SITEKEY sont obligatoires en recette et en production."
+        )
     if settings.mail_provider == "resend" and settings.resend_api_key is None:
         raise RuntimeError("LH_RESEND_API_KEY est requise avec LH_MAIL_PROVIDER=resend.")
     return settings
