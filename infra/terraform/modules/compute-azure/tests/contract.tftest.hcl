@@ -58,7 +58,7 @@ run "avec_vm_postgresql" {
   }
 
   assert {
-    condition     = join(",", sort(keys(output.inventory.all.children))) == "app,db,azure"
+    condition     = join(",", sort(keys(output.inventory.all.children))) == "app,azure,db"
     error_message = "Groupes attendus : app, db et le groupe du fournisseur."
   }
 
