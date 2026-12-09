@@ -34,6 +34,7 @@ def _key() -> str:
     return (
         settings.outbox_encryption_key.get_secret_value()
         if settings.outbox_encryption_key is not None
+        and settings.outbox_encryption_key.get_secret_value()
         else settings.secret_key.get_secret_value()
     )
 
