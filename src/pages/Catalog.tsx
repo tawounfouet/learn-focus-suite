@@ -148,7 +148,10 @@ export default function Catalog() {
         </form>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Select value={sort} onValueChange={(v) => update({ sort: v === "popular" ? null : v })}>
+          <Select
+            value={isLiveApi && sort === "short" ? "popular" : sort}
+            onValueChange={(v) => update({ sort: v === "popular" ? null : v })}
+          >
             <SelectTrigger className="h-11 w-48" aria-label="Trier les cours">
               <SelectValue />
             </SelectTrigger>
@@ -156,10 +159,10 @@ export default function Catalog() {
               {Object.entries(SORTS)
                 .filter(([k]) => !isLiveApi || k !== "short")
                 .map(([k, label]) => (
-                <SelectItem key={k} value={k}>
-                  {label}
-                </SelectItem>
-              ))}
+                  <SelectItem key={k} value={k}>
+                    {label}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
 
