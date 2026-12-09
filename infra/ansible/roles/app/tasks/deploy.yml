@@ -121,6 +121,17 @@
       register: app_index
       failed_when: app_index.status != 200 or '<div id="root">' not in app_index.content
 
+    - name: Vérifier l'identité de la release exposée
+      ansible.builtin.uri:
+        url: "https://{{ app_domain_name }}/version.json"
+        return_content: true
+        status_code: 200
+      register: app_release_metadata
+      failed_when: >-
+        app_release_metadata.status != 200 or
+        app_release_metadata.json.commit_sha | default('') != app_version or
+        app_release_metadata.json.build_mode | default('') != 'http'
+
   rescue:
     - name: Remettre la version précédente en service
       when: app_previous_version | length > 0
