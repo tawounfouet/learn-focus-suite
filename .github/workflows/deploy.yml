@@ -117,7 +117,7 @@ jobs:
           RELEASE_SHA: ${{ needs.target.outputs.sha }}
           RELEASE_RUN_ID: ${{ github.run_id }}
         run: |
-          printf '{"commit_sha":"%s","build_mode":"http","release_id":"%s"}\\n' \
+          printf '{"commit_sha":"%s","build_mode":"http","release_id":"%s"}\n' \
             "$RELEASE_SHA" "$RELEASE_RUN_ID" > dist/version.json
       - run: tar -C dist -czf front.tar.gz .
       - uses: actions/upload-artifact@v4
