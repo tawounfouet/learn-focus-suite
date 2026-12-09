@@ -35,8 +35,9 @@ mock_provider "azurerm" {
 }
 
 variables {
-  environment    = "rehearsal"
-  ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKeyOnlyForContractTests contract@test"
+  environment = "rehearsal"
+  # Clé publique ed25519 aléatoire, sans clé privée : seul son format compte (vérifié par Azure).
+  ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIJV2+aBiGs8PLsM+yhU47Gd96mFOEjT2jmCT6/k2xVl contract@test"
 }
 
 run "avec_vm_postgresql" {
