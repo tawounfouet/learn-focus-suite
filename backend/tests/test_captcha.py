@@ -1,6 +1,7 @@
 """LFS-RM-001 : CAPTCHA fail-closed et configuration obligatoire en environnement exposé."""
 
 from collections.abc import Iterator
+from typing import Any
 
 import httpx
 import pytest
@@ -22,17 +23,18 @@ def captcha_configured(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     get_settings.cache_clear()
 
 
-def _mock_provider(monkeypatch: pytest.MonkeyPatch, result: httpx.Response | Exception) -> None:
-    real_client = httpx.AsyncClient
+REAL_ASYNC_CLIENT = httpx.AsyncClient
 
-    def fake_client(*args: object, **kwargs: object) -> httpx.AsyncClient:
+
+def _mock_provider(monkeypatch: pytest.MonkeyPatch, result: httpx.Response | Exception) -> None:
+    def fake_client(**kwargs: Any) -> httpx.AsyncClient:
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.headers["X-API-Key"] == "cle-de-test"
             if isinstance(result, Exception):
                 raise result
             return result
 
-        return real_client(transport=httpx.MockTransport(handler), **kwargs)
+        return REAL_ASYNC_CLIENT(transport=httpx.MockTransport(handler), **kwargs)
 
     monkeypatch.setattr("app.core.captcha.httpx.AsyncClient", fake_client)
 
