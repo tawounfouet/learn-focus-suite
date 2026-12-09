@@ -192,7 +192,9 @@ async def test_keyset_cursor_is_bound_to_filters_and_signed(client: httpx.AsyncC
     assert token
     mismatch = await client.get("/api/v1/courses", params={"limit": 2, "cursor": token, "category": "Design"})
     assert mismatch.status_code == 422
-    tampered = await client.get("/api/v1/courses", params={"limit": 2, "cursor": token[:-1] + "A"})
+    # Modifier réellement un caractère, même si le curseur finit déjà par "A".
+    altered_token = token[:-1] + ("B" if token[-1] == "A" else "A")
+    tampered = await client.get("/api/v1/courses", params={"limit": 2, "cursor": altered_token})
     assert tampered.status_code == 422
 
 
