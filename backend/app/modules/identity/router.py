@@ -28,6 +28,7 @@ from app.modules.identity.schemas import (
     SessionOut,
     TokenIn,
 )
+from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
 
@@ -60,9 +61,13 @@ def _clear_session_cookie(response: Response) -> None:
     )
 
 
-def _send_later(tasks: BackgroundTasks, mailer: Mailer, mail: Mail) -> None:
-    # Les tâches de fond partent après la réponse, donc après la validation de la transaction.
-    tasks.add_task(mailer.send, mail)
+async def _send_later(
+    db: DbSession, tasks: BackgroundTasks, mailer: Mailer, mail: Mail, *, ttl_seconds: int
+) -> None:
+    # L'événement est créé dans la transaction métier. La tâche de fond accélère
+    # l'envoi, mais un worker durable pourra reprendre après crash.
+    event_id = await enqueue_mail(db, mail, ttl_seconds=ttl_seconds)
+    tasks.add_task(process_outbox_batch, mailer, only_id=event_id)
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=MeOut)
@@ -88,7 +93,13 @@ async def register(
         db, user, remember=False, ip=client_ip(request), user_agent=request.headers.get("user-agent")
     )
     token = await service.issue_email_token(db, user, EmailTokenPurpose.VERIFY)
-    _send_later(tasks, mailer, service.verification_mail(user, token))
+    await _send_later(
+        db,
+        tasks,
+        mailer,
+        service.verification_mail(user, token),
+        ttl_seconds=get_settings().verify_token_ttl,
+    )
     _set_session_cookie(response, opened.token, remember=False)
     return service.me_out(user, opened.session)
 
@@ -140,7 +151,13 @@ async def resend_verification(
         raise ApiError("conflict", 409, "Votre adresse e-mail est déjà vérifiée.")
     limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
     token = await service.issue_email_token(db, auth.user, EmailTokenPurpose.VERIFY)
-    _send_later(tasks, mailer, service.verification_mail(auth.user, token))
+    await _send_later(
+        db,
+        tasks,
+        mailer,
+        service.verification_mail(auth.user, token),
+        ttl_seconds=get_settings().verify_token_ttl,
+    )
 
 
 @router.post("/auth/password/forgot", status_code=status.HTTP_202_ACCEPTED)
@@ -152,7 +169,13 @@ async def forgot_password(
     # Même réponse que le compte existe ou non : on ne révèle pas les adresses inscrites.
     if user is not None and user.status is UserStatus.ACTIVE:
         token = await service.issue_email_token(db, user, EmailTokenPurpose.RESET)
-        _send_later(tasks, mailer, service.reset_mail(user, token))
+        await _send_later(
+            db,
+            tasks,
+            mailer,
+            service.reset_mail(user, token),
+            ttl_seconds=get_settings().reset_token_ttl,
+        )
 
 
 @router.post("/auth/password/reset", status_code=status.HTTP_204_NO_CONTENT)
@@ -160,7 +183,13 @@ async def reset_password(
     body: PasswordResetIn, response: Response, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
 ) -> None:
     user = await service.reset_password(db, body.token, body.password)
-    _send_later(tasks, mailer, service.password_changed_mail(user))
+    await _send_later(
+        db,
+        tasks,
+        mailer,
+        service.password_changed_mail(user),
+        ttl_seconds=48 * 3600,
+    )
     _clear_session_cookie(response)
 
 

@@ -18,6 +18,11 @@ from app.modules.identity.models import User
 def captcha_configured(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("LH_CAPTCHA_API_KEY", "cle-de-test")
     monkeypatch.setenv("LH_CAPTCHA_SITEKEY", "site-de-test")
+    # Les environnements exposés exigent aussi la clé distincte de l'outbox.
+    monkeypatch.setenv(
+        "LH_OUTBOX_ENCRYPTION_KEY",
+        "outbox-test-encryption-key-at-least-32-characters",
+    )
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

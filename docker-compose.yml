@@ -55,5 +55,19 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
+  worker:
+    build: ./backend
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      LH_ENVIRONMENT: development
+      LH_DATABASE_URL: postgresql+asyncpg://learnhub:learnhub@db:5432/learnhub
+      LH_SMTP_HOST: mailpit
+      LH_SMTP_PORT: "1025"
+    command: python -m app.scripts.outbox_worker
+    volumes:
+      - ./backend/app:/app/app
+
 volumes:
   pgdata:

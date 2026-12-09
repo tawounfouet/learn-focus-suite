@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     login_max_failures: int = 10
     login_lock_seconds: int = 15 * 60
 
+    # Clé séparée pour chiffrer les emails en outbox (pgcrypto) : obligatoire hors développement.
+    outbox_encryption_key: SecretStr | None = None
+
     # E-mails : Mailpit (SMTP) en local, Resend en recette et en production.
     mail_provider: Literal["smtp", "resend"] = "smtp"
     mail_from: str = "LearnHub <no-reply@learnhub.local>"
@@ -90,6 +93,10 @@ def get_settings() -> Settings:
         raise RuntimeError(
             "LH_CAPTCHA_API_KEY et LH_CAPTCHA_SITEKEY sont obligatoires en recette et en production."
         )
+    if settings.is_production_like and (
+        settings.outbox_encryption_key is None or len(settings.outbox_encryption_key.get_secret_value()) < 32
+    ):
+        raise RuntimeError("LH_OUTBOX_ENCRYPTION_KEY doit contenir au moins 32 caractères.")
     if settings.mail_provider == "resend" and settings.resend_api_key is None:
         raise RuntimeError("LH_RESEND_API_KEY est requise avec LH_MAIL_PROVIDER=resend.")
     return settings

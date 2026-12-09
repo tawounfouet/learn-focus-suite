@@ -4,6 +4,7 @@
     that:
       - app_database_url | length > 0
       - app_secret_key | length >= 32
+      - app_outbox_encryption_key | length >= 32
       - app_mail_provider != 'resend' or app_resend_api_key | length > 0
     fail_msg: >-
       Variables manquantes : app_database_url, app_secret_key (32 caractères au
