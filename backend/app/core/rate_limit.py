@@ -1,46 +1,75 @@
-"""Limites de débit en mémoire, par processus.
+"""Limites de débit atomiques dans PostgreSQL, partagées entre tous les processus.
 
-Suffisant tant que l'API tourne en un seul processus (v1 sur un VPS). À remplacer par un
-compteur partagé (table PostgreSQL ou Redis) avant de lancer plusieurs instances.
+Pas de clé IP ou utilisateur brute en base : hachage SHA-256 du point d'entrée.
+Chaque clé possède une fenêtre fixe à partir de la première tentative ; l'UPSERT
+atomique empêche les dépassements concurrents. Le compteur est validé même si
+l'action métier échoue.
 """
 
-import time
-from collections import defaultdict, deque
+import hashlib
+import math
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Request
+from sqlalchemy import case, delete
+from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import get_settings
+from app.core.db import get_sessionmaker
 from app.core.errors import ApiError
+from app.core.rate_limit_models import RateLimitBucket
 
 
 class RateLimiter:
-    def __init__(self) -> None:
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def hit(self, key: str, limit: int, window_s: int) -> None:
+    async def hit(self, key: str, limit: int, window_s: int) -> None:
         if not get_settings().rate_limit_enabled:
             return
-        now = time.monotonic()
-        hits = self._hits[key]
-        while hits and hits[0] <= now - window_s:
-            hits.popleft()
-        if len(hits) >= limit:
-            retry_after = max(1, int(hits[0] + window_s - now) + 1)
+        if limit < 1 or window_s < 1:
+            raise ValueError("La limite et la fenêtre doivent être positives.")
+
+        now = datetime.now(UTC)
+        expires_at = now + timedelta(seconds=window_s)
+        digest = hashlib.sha256(key.encode()).hexdigest()
+        stmt = insert(RateLimitBucket).values(
+            key_hash=digest, hits=1, expires_at=expires_at, updated_at=now
+        )
+        expired = RateLimitBucket.expires_at <= now
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[RateLimitBucket.key_hash],
+            set_={
+                "hits": case((expired, 1), else_=RateLimitBucket.hits + 1),
+                "expires_at": case((expired, expires_at), else_=RateLimitBucket.expires_at),
+                "updated_at": now,
+            },
+        ).returning(RateLimitBucket.hits, RateLimitBucket.expires_at)
+
+        async with get_sessionmaker()() as db, db.begin():
+            result = (await db.execute(stmt)).one()
+            count, window_end = result
+
+        # Lever l'erreur APRES le commit : les tentatives bloquées comptent aussi.
+        if count > limit:
+            seconds = max(1, math.ceil((window_end - now).total_seconds()))
             raise ApiError(
                 "rate_limited",
                 429,
                 "Trop de tentatives. Réessayez dans quelques instants.",
-                headers={"Retry-After": str(retry_after)},
+                headers={"Retry-After": str(seconds)},
             )
-        hits.append(now)
 
-    def reset(self) -> None:
-        self._hits.clear()
+
+async def cleanup_expired_buckets(*, retention: timedelta = timedelta(hours=1)) -> int:
+    """Nettoyage périodique hors de la requête ; les enregistrements sont déjà périmés."""
+    cutoff = datetime.now(UTC) - retention
+    async with get_sessionmaker()() as db, db.begin():
+        result = await db.execute(delete(RateLimitBucket).where(RateLimitBucket.expires_at < cutoff))
+        return result.rowcount or 0
 
 
 limiter = RateLimiter()
 
 
 def client_ip(request: Request) -> str:
-    # Derrière Caddy, uvicorn est lancé avec --proxy-headers : request.client est fiable.
+    # Le proxy inverse doit être le seul point d'entrée public de l'API.
+    # En cas d'absence d'IP, toutes les requêtes partagent le même quota prudent.
     return request.client.host if request.client else "inconnu"
