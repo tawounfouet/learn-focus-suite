@@ -13,8 +13,8 @@ Les résultats suivants sont historiques, non des preuves de déploiement : 64 t
 - [ ] LFS-RM-002 : outbox, PR #11
 - [ ] LFS-RM-003 : ports, PR #7
 - [ ] LFS-RM-004 : releases, PR #9
-- [ ] LFS-RM-005 : rate limiting, issue #17
-- [ ] LFS-RM-006 : pagination, issue #18
+- [ ] LFS-RM-005 : rate limiting PostgreSQL, PR #23 (empilée sur PR #11), issue #17
+- [ ] LFS-RM-006 : pagination keyset, PR #24, issue #18
 - [ ] LFS-RM-007 : RGPD et admin, PR #10
 - [ ] LFS-RM-008 : supply chain/build, PR #12 (empilée sur PR #9)
 - [ ] LFS-RM-009 : recette infra, issue #21
@@ -46,3 +46,20 @@ Run : ...
 Écart/Risques : ...
 Validateur : ...
 Décision : ...
+
+## Dépendances d'intégration
+
+```text
+feat/backend-socle (PR #2)
+  |- RM-001 : PR #8
+  |- RM-002 : PR #11
+  |    '- RM-005 : PR #23 (migration Alembic 0004)
+  |- RM-003 : PR #7
+  |- RM-004 : PR #9
+  |    '- RM-008 : PR #12 (workflow CI/déploiement)
+  |- RM-006 : PR #24
+  |- RM-007 : PR #10
+  '- RM-009 : PR #22 (runbooks, sans infrastructure)
+```
+
+**Important :** ne pas fusionner les branches empilées hors ordre, et réévaluer les migrations et workflows à chaque rebase. Les tests CI de PR isolées ne qualifient pas encore l'assemblage global. Les PR sont ouvertes en brouillon et les accès de recette ne sont pas provisionnés.
