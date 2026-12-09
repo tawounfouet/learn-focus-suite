@@ -139,6 +139,10 @@ tests/
   et pour « mot de passe oublié ».
 - **Limites de débit** : en mémoire du processus (suffisant pour une instance ; à partager avant
   d'en lancer plusieurs).
+- **CAPTCHA (LFS-RM-001)** : facultatif uniquement en local et dans les tests. Les environnements
+  `staging` et `production` exigent `LH_CAPTCHA_API_KEY` et `LH_CAPTCHA_SITEKEY` au démarrage.
+  Un jeton négatif renvoie 422 ; une indisponibilité, un timeout ou une réponse malformée du fournisseur
+  renvoie 503 avec `Retry-After: 30`, sans créer de compte. Ne jamais journaliser les jetons.
 
 ## E-mails
 
