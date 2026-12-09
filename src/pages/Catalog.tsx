@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -21,6 +22,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useCatalog } from "@/hooks/queries";
+import { fetchCatalogPage } from "@/data/http";
+import { isLiveApi } from "@/lib/runtime";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { CATEGORIES, type CourseLevel } from "@/domain/types";
 import { LEVEL_LABELS, LEVEL_ORDER } from "@/domain/labels";
@@ -40,7 +43,6 @@ const PRICES = { all: "Tous", free: "Gratuits", paid: "Payants" } as const;
 type PriceKey = keyof typeof PRICES;
 
 export default function Catalog() {
-  const catalog = useCatalog();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useLocalStorage<"grid" | "list">("learnhub-demo:catalog-view", "grid");
 
@@ -50,6 +52,23 @@ export default function Catalog() {
   const levels = useMemo(() => levelParam.split(",").filter(Boolean) as CourseLevel[], [levelParam]);
   const price = (params.get("price") as PriceKey) || "all";
   const sort = (params.get("sort") as SortKey) || "popular";
+  const catalog = useCatalog(!isLiveApi);
+  const liveCatalog = useInfiniteQuery({
+    queryKey: ["catalog-live", q, category, levelParam, price, sort],
+    enabled: isLiveApi,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      fetchCatalogPage({
+        q: q || undefined,
+        category: category || undefined,
+        level: levels[0],
+        free: price === "all" ? undefined : price === "free",
+        sort: sort === "short" ? "popular" : sort,
+        cursor: pageParam,
+      }),
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+  const activeCatalog = isLiveApi ? liveCatalog : catalog;
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -64,6 +83,7 @@ export default function Catalog() {
   const hasAnyFilter = Boolean(q || category || activeFilters);
 
   const results = useMemo(() => {
+    if (isLiveApi) return liveCatalog.data?.pages.flatMap((page) => page.items) ?? [];
     const items = catalog.data ?? [];
     const needle = normalizeText(q);
     const filtered = items.filter(({ course, instructor }) => {
@@ -92,9 +112,14 @@ export default function Catalog() {
       short: (a, b) => a.durationMin - b.durationMin,
     };
     return [...filtered].sort(sorters[sort] ?? sorters.popular);
-  }, [catalog.data, q, category, levels, price, sort]);
+  }, [catalog.data, liveCatalog.data, q, category, levels, price, sort]);
 
   const toggleLevel = (level: CourseLevel, checked: boolean) => {
+    if (isLiveApi) {
+      // L'API J1 filtre un niveau à la fois, contrairement à la maquette.
+      update({ level: checked ? level : null });
+      return;
+    }
     const next = checked ? [...levels, level] : levels.filter((l) => l !== level);
     update({ level: LEVEL_ORDER.filter((l) => next.includes(l)).join(",") });
   };
@@ -128,7 +153,9 @@ export default function Catalog() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.entries(SORTS).map(([k, label]) => (
+              {Object.entries(SORTS)
+                .filter(([k]) => !isLiveApi || k !== "short")
+                .map(([k, label]) => (
                 <SelectItem key={k} value={k}>
                   {label}
                 </SelectItem>
@@ -245,17 +272,19 @@ export default function Catalog() {
       </div>
 
       <div className="mt-6">
-        {catalog.isPending ? (
+        {activeCatalog.isPending ? (
           <CardGridSkeleton />
-        ) : catalog.isError ? (
-          <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
+        ) : activeCatalog.isError ? (
+          <ErrorState error={activeCatalog.error} onRetry={() => activeCatalog.refetch()} />
         ) : (
           <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground" aria-live="polite">
                 {results.length === 0
                   ? "Aucun cours trouvé"
-                  : `${plural(results.length, "cours trouvé", "cours trouvés")}`}
+                  : isLiveApi
+                    ? `${results.length} cours affichés`
+                    : `${plural(results.length, "cours trouvé", "cours trouvés")}`}
               </p>
               {hasAnyFilter && (
                 <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
@@ -295,6 +324,17 @@ export default function Catalog() {
                     </li>
                   ))}
                 </ul>
+                {isLiveApi && liveCatalog.hasNextPage && (
+                  <div className="mt-6 flex justify-center">
+                    <Button
+                      variant="outline"
+                      disabled={liveCatalog.isFetchingNextPage}
+                      onClick={() => void liveCatalog.fetchNextPage()}
+                    >
+                      {liveCatalog.isFetchingNextPage ? "Chargement…" : "Charger plus de cours"}
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </>
