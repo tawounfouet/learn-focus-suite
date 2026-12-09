@@ -89,7 +89,8 @@ async def process_outbox_batch(mailer: Mailer, *, only_id: uuid.UUID | None = No
                 row.encrypted_payload = None
                 row.updated_at = now
                 continue
-            assert row.encrypted_payload is not None
+            if row.encrypted_payload is None:
+                raise RuntimeError("Événement sans contenu chiffré.")
             plaintext = await db.scalar(select(func.pgp_sym_decrypt(row.encrypted_payload, _key())))
             if not isinstance(plaintext, str):
                 raise RuntimeError("Échec de déchiffrement de l'outbox.")
