@@ -35,9 +35,7 @@ class RateLimiter:
         now = datetime.now(UTC)
         expires_at = now + timedelta(seconds=window_s)
         digest = hashlib.sha256(key.encode()).hexdigest()
-        insert_stmt = insert(RateLimitBucket).values(
-            key_hash=digest, hits=1, expires_at=expires_at, updated_at=now
-        )
+        insert_stmt = insert(RateLimitBucket).values(key_hash=digest, hits=1, expires_at=expires_at, updated_at=now)
         expired = RateLimitBucket.expires_at <= now
         stmt = insert_stmt.on_conflict_do_update(
             index_elements=[RateLimitBucket.key_hash],
