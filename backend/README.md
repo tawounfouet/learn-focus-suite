@@ -45,6 +45,15 @@ npm run dev:api            # le front, dans un autre terminal
 
 `LH_SEED_PASSWORD` se met dans le fichier `.env` à la racine, lu par Docker Compose.
 
+**Isolation réseau (LFS-RM-003) :** les ports Docker `5432`, `1025`, `8025` et `8000`
+sont publiés uniquement sur `127.0.0.1` et ne doivent pas être joignables depuis le LAN.
+Le script natif lance également Mailpit, Uvicorn et Vite sur `127.0.0.1`.
+Utiliser `docker compose config` pour vérifier les bindings, puis un poste distinct du réseau
+pour le test négatif `NET-03`. Les mots de passe locaux sont exclusivement de développement.
+Le service PostgreSQL installé directement sur le poste doit aussi être configuré avec
+`listen_addresses = localhost` et une politique `pg_hba.conf` restreinte ; ce réglage est
+administré hors dépôt.
+
 ### Local natif (sans Docker)
 
 **Prérequis**
@@ -140,6 +149,10 @@ tests/
   et pour « mot de passe oublié ».
 - **Limites de débit** : en mémoire du processus (suffisant pour une instance ; à partager avant
   d'en lancer plusieurs).
+- **CAPTCHA (LFS-RM-001)** : facultatif uniquement en local et dans les tests. Les environnements
+  `staging` et `production` exigent `LH_CAPTCHA_API_KEY` et `LH_CAPTCHA_SITEKEY` au démarrage.
+  Un jeton négatif renvoie 422 ; une indisponibilité, un timeout ou une réponse malformée du fournisseur
+  renvoie 503 avec `Retry-After: 30`, sans créer de compte. Ne jamais journaliser les jetons.
 
 ## E-mails
 

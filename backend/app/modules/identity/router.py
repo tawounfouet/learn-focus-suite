@@ -225,8 +225,7 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
         await db.scalars(
             select(UserSession)
             .where(UserSession.user_id == auth.user.id)
-            .order_by(UserSession.created_at.desc())
-            .limit(100)
+            .order_by(UserSession.created_at.desc(), UserSession.id.desc())
         )
     ).all()
     return ExportOut(
