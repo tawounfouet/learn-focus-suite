@@ -286,7 +286,7 @@ export default function Catalog() {
                 {results.length === 0
                   ? "Aucun cours trouvé"
                   : isLiveApi
-                    ? `${results.length} cours affichés`
+                    ? `${plural(results.length, "cours affiché", "cours affichés")}`
                     : `${plural(results.length, "cours trouvé", "cours trouvés")}`}
               </p>
               {hasAnyFilter && (
