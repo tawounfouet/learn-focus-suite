@@ -89,8 +89,7 @@ def get_settings() -> Settings:
     if settings.is_production_like and settings.secret_key.get_secret_value().startswith("dev-secret"):
         raise RuntimeError("LH_SECRET_KEY doit être défini en recette et en production.")
     if settings.is_production_like and (
-        settings.outbox_encryption_key is None
-        or len(settings.outbox_encryption_key.get_secret_value()) < 32
+        settings.outbox_encryption_key is None or len(settings.outbox_encryption_key.get_secret_value()) < 32
     ):
         raise RuntimeError("LH_OUTBOX_ENCRYPTION_KEY doit contenir au moins 32 caractères.")
     if settings.mail_provider == "resend" and settings.resend_api_key is None:
