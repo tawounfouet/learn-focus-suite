@@ -20,7 +20,7 @@ mock_provider "aws" {
     defaults = { id = "igw-0123456789abcdef0" }
   }
   mock_resource "aws_subnet" {
-    defaults = { id = "subnet-0123456789abcdef0", availability_zone = "eu-west-3a" }
+    defaults = { id = "subnet-0123456789abcdef0" }
   }
   mock_resource "aws_route_table" {
     defaults = { id = "rtb-0123456789abcdef0" }
