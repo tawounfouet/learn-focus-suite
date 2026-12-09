@@ -32,7 +32,7 @@ from app.main import app  # noqa: E402
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 TABLES = (
-    "resources, quiz_questions, lessons, modules, videos, media_uploads, courses, "
+    "notification_outbox, resources, quiz_questions, lessons, modules, videos, media_uploads, courses, "
     "email_tokens, sessions, users"
 )
 
