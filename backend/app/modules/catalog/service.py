@@ -145,7 +145,11 @@ def decode_cursor(cursor: str | None, filters: "CatalogFilters") -> tuple[list[s
             raise ValueError("signature")
         padded = encoded + "=" * (-len(encoded) % 4)
         payload = json.loads(base64.urlsafe_b64decode(padded))
-        if not isinstance(payload, dict) or payload.get("v") != 1 or payload.get("f") != _fingerprint(filters):
+        if (
+            not isinstance(payload, dict)
+            or payload.get("v") != 1
+            or payload.get("f") != _fingerprint(filters)
+        ):
             raise ValueError("filtres")
         values = payload["k"]
         if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
@@ -243,9 +247,7 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters) -> CoursePage:
             )
         elif filters.sort == "recent":
             timestamp = datetime.fromisoformat(keys[0])
-            stmt = stmt.where(
-                or_(published < timestamp, and_(published == timestamp, Course.id > last_id))
-            )
+            stmt = stmt.where(or_(published < timestamp, and_(published == timestamp, Course.id > last_id)))
         elif filters.sort == "price_asc":
             amount = int(keys[0])
             stmt = stmt.where(or_(price > amount, and_(price == amount, Course.id > last_id)))
