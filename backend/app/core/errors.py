@@ -22,6 +22,7 @@ TITLES: dict[str, str] = {
     "last_admin": "Dernier administrateur",
     "validation_error": "Données invalides",
     "rate_limited": "Trop de requêtes",
+    "captcha_unavailable": "Contrôle anti-robot indisponible",
     "internal_error": "Erreur interne",
 }
 
