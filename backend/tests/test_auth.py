@@ -195,7 +195,7 @@ async def test_failed_logins_lock_the_account(client: httpx.AsyncClient, db: Asy
     assert await db.scalar(select(User.failed_logins)) == 9  # enregistré malgré l'échec
 
     assert (await login(client, password="Mauvais-mot-de-passe-99")).status_code == 401
-    limiter.reset()  # isole le verrouillage du compte de la limite par IP
+    await limiter.reset()  # isole le verrouillage du compte de la limite par IP
 
     locked = await login(client)  # même avec le bon mot de passe
     assert locked.status_code == 429
