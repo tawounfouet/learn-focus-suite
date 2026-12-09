@@ -26,6 +26,7 @@ app_seed_password: ""
 # Variables d'environnement de l'API (préfixe LH_).
 app_database_url: ""
 app_secret_key: ""
+app_outbox_encryption_key: ""
 app_mail_provider: resend
 app_mail_from: "LearnHub <no-reply@{{ app_domain }}>"
 app_mail_reply_to: ""
