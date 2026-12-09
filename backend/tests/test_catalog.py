@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
-from app.modules.catalog.models import Course, Lesson
+from app.modules.catalog.models import Course, CourseLevel, CourseStatus, Lesson
 from app.modules.catalog.service import ensure_owner
 from app.modules.identity.models import User
 from app.scripts.seed import seed_database
@@ -183,3 +183,71 @@ async def test_ensure_owner(db: AsyncSession) -> None:
     with pytest.raises(ApiError) as exc:
         ensure_owner(course, sophie)
     assert exc.value.status == 404
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_keyset_cursor_is_bound_to_filters_and_signed(client: httpx.AsyncClient) -> None:
+    first = (await client.get("/api/v1/courses", params={"limit": 2})).json()
+    token = first["nextCursor"]
+    assert token
+    mismatch = await client.get(
+        "/api/v1/courses", params={"limit": 2, "cursor": token, "category": "Design"}
+    )
+    assert mismatch.status_code == 422
+    tampered = await client.get(
+        "/api/v1/courses", params={"limit": 2, "cursor": token[:-1] + "A"}
+    )
+    assert tampered.status_code == 422
+
+
+@pytest.mark.usefixtures("seeded")
+@pytest.mark.parametrize("sort", ["popular", "recent", "rating", "price_asc", "price_desc"])
+async def test_keyset_paginates_all_sorts_without_duplicates(
+    client: httpx.AsyncClient, sort: str
+) -> None:
+    seen: list[str] = []
+    cursor: str | None = None
+    for _ in range(10):
+        params = {"limit": 2, "sort": sort}
+        if cursor:
+            params["cursor"] = cursor
+        response = await client.get("/api/v1/courses", params=params)
+        assert response.status_code == 200, response.text
+        page = response.json()
+        seen.extend(_slugs(page["items"]))
+        cursor = page["nextCursor"]
+        if not cursor:
+            break
+    assert len(seen) == PUBLISHED
+    assert len(set(seen)) == PUBLISHED
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_insert_before_first_page_does_not_duplicate_following_pages(
+    client: httpx.AsyncClient, db: AsyncSession
+) -> None:
+    original = _slugs(await _all(client))
+    first = (await client.get("/api/v1/courses", params={"limit": 2})).json()
+    instructor = await db.scalar(select(User).where(User.email == "jean.martin@example.com"))
+    assert instructor is not None
+    db.add(
+        Course(
+            slug="new-high-popularity",
+            title="Nouveau cours",
+            category="Design",
+            level=CourseLevel.BEGINNER,
+            instructor_id=instructor.id,
+            status=CourseStatus.PUBLISHED,
+            review_count=999,
+        )
+    )
+    await db.commit()
+    slugs = _slugs(first["items"])
+    cursor = first["nextCursor"]
+    while cursor:
+        response = await client.get("/api/v1/courses", params={"limit": 2, "cursor": cursor})
+        assert response.status_code == 200, response.text
+        slugs.extend(_slugs(response.json()["items"]))
+        cursor = response.json()["nextCursor"]
+    assert sorted(slugs) == sorted(original)
+    assert "new-high-popularity" not in slugs
