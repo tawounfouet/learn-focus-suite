@@ -12,7 +12,6 @@ from app.core.errors import ApiError
 from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
 from app.core.security import verify_password
-from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 from app.modules.identity import service
 from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
@@ -29,6 +28,7 @@ from app.modules.identity.schemas import (
     SessionOut,
     TokenIn,
 )
+from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
 
