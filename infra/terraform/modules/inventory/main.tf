@@ -52,34 +52,54 @@ variable "db" {
 }
 
 locals {
+  p = var.provider_name
+
+  # Noms d'hôte Ansible : <environnement>-<fournisseur>-<rôle>. Ils restent distincts quand
+  # deux inventaires du même environnement sont chargés ensemble (bascule, migrate.yml).
+  app_host = "${var.environment}-${local.p}-app"
+  db_host  = "${var.environment}-${local.p}-db"
+
+  # Les variables propres au fournisseur sont portées par le groupe du fournisseur (et non
+  # par « all ») : chargés ensemble, deux inventaires ne s'écrasent pas.
   inventory = {
     all = {
       vars = {
         lh_environment = var.environment == "rehearsal" ? "staging" : var.environment
         infra_env      = var.environment
-        infra_provider = var.provider_name
-        bootstrap_user = var.bootstrap_user
-        subnet_cidr    = var.private_cidr
-        db_private_ip  = var.db == null ? null : var.db.private_ip
       }
       children = {
-        app = {
-          hosts = {
-            (var.app.name) = {
-              ansible_host = var.app.public_ipv4
-              private_ip   = var.app.private_ip
+        (local.p) = {
+          vars = {
+            infra_provider = local.p
+            bootstrap_user = var.bootstrap_user
+            subnet_cidr    = var.private_cidr
+            db_private_ip  = var.db == null ? null : var.db.private_ip
+          }
+          children = {
+            "${local.p}_app" = {
+              hosts = {
+                (local.app_host) = {
+                  ansible_host = var.app.public_ipv4
+                  private_ip   = var.app.private_ip
+                  vm_name      = var.app.name
+                }
+              }
+            }
+            "${local.p}_db" = {
+              hosts = var.db == null ? {} : {
+                (local.db_host) = {
+                  ansible_host   = var.db.public_ipv4
+                  private_ip     = var.db.private_ip
+                  vm_name        = var.db.name
+                  pg_data_device = var.db.data_device
+                }
+              }
             }
           }
         }
-        db = {
-          hosts = var.db == null ? {} : {
-            (var.db.name) = {
-              ansible_host   = var.db.public_ipv4
-              private_ip     = var.db.private_ip
-              pg_data_device = var.db.data_device
-            }
-          }
-        }
+        # Groupes par rôle, communs à tous les fournisseurs : ceux qu'utilisent les playbooks.
+        app = { children = { "${local.p}_app" = {} } }
+        db  = { children = { "${local.p}_db" = {} } }
       }
     }
   }

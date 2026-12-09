@@ -2,9 +2,35 @@
 # le fournisseur est simulé. Les mêmes assertions existent pour chaque module de calcul.
 #   tofu -chdir=infra/terraform/modules/compute-azure test
 
+# Le fournisseur valide le format des identifiants Azure qu'une ressource reçoit d'une autre :
+# les valeurs simulées doivent donc être des identifiants bien formés.
 mock_provider "azurerm" {
+  mock_resource "azurerm_resource_group" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test" }
+  }
+  mock_resource "azurerm_virtual_network" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Network/virtualNetworks/vnet-test" }
+  }
+  mock_resource "azurerm_subnet" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Network/virtualNetworks/vnet-test/subnets/snet-test" }
+  }
+  mock_resource "azurerm_network_security_group" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Network/networkSecurityGroups/nsg-test" }
+  }
   mock_resource "azurerm_public_ip" {
-    defaults = { ip_address = "203.0.113.20" }
+    defaults = {
+      id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Network/publicIPAddresses/pip-test"
+      ip_address = "203.0.113.20"
+    }
+  }
+  mock_resource "azurerm_network_interface" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Network/networkInterfaces/nic-test" }
+  }
+  mock_resource "azurerm_linux_virtual_machine" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Compute/virtualMachines/vm-test" }
+  }
+  mock_resource "azurerm_managed_disk" {
+    defaults = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-test/providers/Microsoft.Compute/disks/disk-test" }
   }
 }
 
@@ -26,29 +52,45 @@ run "avec_vm_postgresql" {
   }
 
   assert {
+    condition     = join(",", sort(keys(output.inventory.all.vars))) == "infra_env,lh_environment"
+    error_message = "Seules les variables communes à l'environnement vont dans all.vars."
+  }
+
+  assert {
+    condition     = join(",", sort(keys(output.inventory.all.children))) == "app,db,azure"
+    error_message = "Groupes attendus : app, db et le groupe du fournisseur."
+  }
+
+  assert {
     condition = (
-      join(",", sort(keys(output.inventory.all.vars))) ==
-      "bootstrap_user,db_private_ip,infra_env,infra_provider,lh_environment,subnet_cidr"
+      join(",", sort(keys(output.inventory.all.children["azure"].vars))) ==
+      "bootstrap_user,db_private_ip,infra_provider,subnet_cidr"
     )
-    error_message = "Variables d'inventaire différentes du contrat."
+    error_message = "Variables du groupe du fournisseur différentes du contrat."
   }
 
   assert {
-    condition     = join(",", sort(keys(output.inventory.all.children))) == "app,db"
-    error_message = "Groupes d'inventaire différents du contrat (app, db)."
+    condition = (
+      join(",", keys(output.inventory.all.children.app.children)) == "azure_app" &&
+      join(",", keys(output.inventory.all.children.db.children)) == "azure_db"
+    )
+    error_message = "Les groupes app et db doivent contenir les groupes du fournisseur."
   }
 
   assert {
-    condition     = length(output.inventory.all.children.app.hosts) == 1 && length(output.inventory.all.children.db.hosts) == 1
-    error_message = "Une VM applicative et une VM PostgreSQL attendues."
+    condition = (
+      join(",", keys(output.inventory.all.children["azure"].children["azure_app"].hosts)) == "rehearsal-azure-app" &&
+      join(",", keys(output.inventory.all.children["azure"].children["azure_db"].hosts)) == "rehearsal-azure-db"
+    )
+    error_message = "Noms d'hôte attendus : <environnement>-<fournisseur>-<rôle>."
   }
 
   assert {
     condition = alltrue([
-      for host in values(output.inventory.all.children.db.hosts) :
-      join(",", sort(keys(host))) == "ansible_host,pg_data_device,private_ip" && startswith(host.pg_data_device, "/dev/disk/")
+      for host in values(output.inventory.all.children["azure"].children["azure_db"].hosts) :
+      join(",", sort(keys(host))) == "ansible_host,pg_data_device,private_ip,vm_name" && startswith(host.pg_data_device, "/dev/disk/")
     ])
-    error_message = "La VM PostgreSQL doit exposer ansible_host, private_ip et un pg_data_device stable (/dev/disk/…)."
+    error_message = "La VM PostgreSQL doit exposer ansible_host, private_ip, vm_name et un pg_data_device stable (/dev/disk/…)."
   }
 
   assert {
@@ -89,7 +131,10 @@ run "sans_vm_postgresql" {
   }
 
   assert {
-    condition     = length(output.inventory.all.children.db.hosts) == 0 && output.db_private_ip == null && output.db_data_device == null
+    condition = (
+      length(output.inventory.all.children["azure"].children["azure_db"].hosts) == 0 &&
+      output.db_private_ip == null && output.db_data_device == null
+    )
     error_message = "Sans VM PostgreSQL, le groupe db est vide et les sorties PostgreSQL sont nulles."
   }
 

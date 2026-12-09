@@ -4,9 +4,18 @@ all:
   vars:
     lh_environment: production
     infra_env: production
-    infra_provider: hetzner
   children:
+    hetzner:
+      vars:
+        infra_provider: hetzner
+      children:
+        hetzner_app:
+          hosts: {}
+        hetzner_db:
+          hosts: {}
     app:
-      hosts: {}
+      children:
+        hetzner_app: {}
     db:
-      hosts: {}
+      children:
+        hetzner_db: {}

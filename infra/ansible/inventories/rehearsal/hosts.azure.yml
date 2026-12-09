@@ -4,9 +4,18 @@ all:
   vars:
     lh_environment: staging
     infra_env: rehearsal
-    infra_provider: azure
   children:
+    azure:
+      vars:
+        infra_provider: azure
+      children:
+        azure_app:
+          hosts: {}
+        azure_db:
+          hosts: {}
     app:
-      hosts: {}
+      children:
+        azure_app: {}
     db:
-      hosts: {}
+      children:
+        azure_db: {}
