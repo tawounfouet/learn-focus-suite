@@ -106,7 +106,7 @@ jobs:
           git diff --exit-code ../src/api/openapi.json
       - run: docker build -t learnhub-api .
       - name: Scanner l'image backend (vulnérabilités HIGH / CRITICAL)
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: learnhub-api
           format: table
