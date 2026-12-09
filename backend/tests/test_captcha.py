@@ -54,9 +54,7 @@ def test_production_requires_captcha_keys(monkeypatch: pytest.MonkeyPatch) -> No
 
 @pytest.mark.usefixtures("captcha_configured")
 @pytest.mark.parametrize("env", ["staging", "production"])
-def test_exposed_environment_can_boot_with_keys(
-    monkeypatch: pytest.MonkeyPatch, env: str
-) -> None:
+def test_exposed_environment_can_boot_with_keys(monkeypatch: pytest.MonkeyPatch, env: str) -> None:
     monkeypatch.setenv("LH_ENVIRONMENT", env)
     monkeypatch.setenv("LH_SECRET_KEY", "a-production-secret-with-at-least-32-chars")
     get_settings.cache_clear()
