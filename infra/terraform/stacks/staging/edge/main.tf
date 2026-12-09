@@ -15,6 +15,8 @@ data "terraform_remote_state" "compute" {
     key                         = "${local.environment}/${var.active_provider}/terraform.tfstate"
     region                      = "auto"
     endpoints                   = { s3 = "https://${var.cloudflare_account_id}.eu.r2.cloudflarestorage.com" }
+    access_key                  = var.state_access_key
+    secret_key                  = var.state_secret_key
     use_path_style              = true
     skip_credentials_validation = true
     skip_region_validation      = true

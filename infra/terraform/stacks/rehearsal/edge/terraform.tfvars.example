@@ -3,5 +3,9 @@ domain                = "learnhub.example"
 cloudflare_account_id = "<identifiant du compte Cloudflare>"
 cloudflare_zone_id    = "<identifiant de la zone>"
 
+# Jeton R2 du compartiment d'état (mêmes valeurs que dans backend.hcl).
+state_access_key = "<identifiant de la clé S3 R2>"
+state_secret_key = "<secret de la clé S3 R2>"
+
 # Fournisseur vers lequel pointe le domaine (bascule : INFRA.md, section 8).
 active_provider = "hetzner"

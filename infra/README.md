@@ -8,7 +8,7 @@ Toute l'infrastructure est décrite dans ce dossier. Spécifications : [`docs/IN
 | **Ansible** (`ansible/`) | Configure les VM (durcissement, Docker, PostgreSQL, pgBackRest) et déploie chaque version (API, front, migrations, retour arrière automatique). Aucun rôle ne mentionne un fournisseur. |
 | **GitHub Actions** (`.github/workflows/infra.yml`, `deploy.yml`) | Contrôles et tests de contrat ; `plan` / `apply` / `destroy` à la demande ; déploiement de la recette à chaque fusion sur `main` et de la production sur étiquette `v*`. |
 
-Fournisseurs de calcul : **Hetzner** et **Azure** (`francecentral`). AWS, GCP et DigitalOcean suivront le même contrat (étape 4 du plan).
+Fournisseurs de calcul : **Hetzner** (`fsn1`), **Azure** (`francecentral`), **AWS** (`eu-west-3`), **GCP** (`europe-west9`) et **DigitalOcean** (`fra1`), tous au même contrat. Hetzner est le fournisseur actif (D1), Azure le secours ; AWS, GCP et DigitalOcean sont prêts à l'emploi.
 
 ## Environnements
 
@@ -20,7 +20,7 @@ Fournisseurs de calcul : **Hetzner** et **Azure** (`francecentral`). AWS, GCP et
 | Sauvegardes | Historique Neon (6 h) | pgBackRest chiffré vers R2 | pgBackRest chiffré vers R2 |
 | Durée de vie | Permanent | Permanent | Le temps d'une répétition de bascule, puis `destroy` |
 
-Tailles abstraites (traduites par chaque module) : `small` = 2 vCPU, 4 Go ; `medium` = 4 vCPU, 8 Go. Chez Hetzner : CX23 et CX33 ; chez Azure : Standard_B2als_v2 et Standard_B4als_v2.
+Tailles abstraites (traduites par chaque module) : `small` = 2 vCPU, 4 Go ; `medium` = 4 vCPU, 8 Go. Hetzner : CX23 et CX33 ; Azure : Standard_B2als_v2 et Standard_B4als_v2 ; AWS : t3a.medium et c6a.xlarge ; GCP : e2-medium et e2-custom-4-8192 ; DigitalOcean : s-2vcpu-4gb et s-4vcpu-8gb.
 
 ## Arborescence
 
@@ -32,9 +32,12 @@ infra/
 │   ├── modules/
 │   │   ├── compute-hetzner/          contrat commun ; tests/contract.tftest.hcl
 │   │   ├── compute-azure/            idem
+│   │   ├── compute-aws/              idem
+│   │   ├── compute-gcp/              idem
+│   │   ├── compute-digitalocean/     idem
 │   │   ├── inventory/                inventaire Ansible du contrat (utilisé par chaque module de calcul)
 │   │   └── edge/                     DNS Cloudflare, compartiments R2 ; tests/
-│   ├── stacks/<env>/<racine>/        racines : staging, production, rehearsal × hetzner, azure, edge
+│   ├── stacks/<env>/<racine>/        racines : staging, production, rehearsal × hetzner, azure, aws, gcp, digitalocean, edge
 │   └── tests/check_contract.py       entrées et sorties identiques pour tous les modules de calcul
 └── ansible/
     ├── playbooks/
@@ -63,6 +66,9 @@ Chaque racine a son propre état (`<env>/<racine>/terraform.tfstate` dans R2). L
 | Cloudflare R2 | Le compartiment d'état `learnhub-tfstate`, créé à la main en juridiction UE, et un jeton R2 *Object Read & Write* limité à ce compartiment (identifiant et secret S3). |
 | Neon | Une clé API (recette uniquement). |
 | Azure | Un abonnement, et une identité pour Terraform (voir ci-dessous). |
+| AWS (facultatif) | Un compte, et un rôle IAM assumable par GitHub (OIDC : fournisseur d'identité `token.actions.githubusercontent.com`, condition sur `repo:tawounfouet/learn-focus-suite:environment:<env>`). En local : un profil (`AWS_PROFILE`). |
+| GCP (facultatif) | Un projet par environnement, un compte de service et un fournisseur Workload Identity Federation pour GitHub (OIDC). En local : `gcloud auth application-default login`. |
+| DigitalOcean (facultatif) | Un jeton API personnel en lecture-écriture. |
 | SSH | Une paire de clés dédiée au déploiement : `ssh-keygen -t ed25519 -f learnhub-deploy -C deploy@learnhub`. |
 
 #### Identité Azure pour Terraform
@@ -88,11 +94,12 @@ az role assignment create --assignee <appId> --role Contributor --scope /subscri
 
 ```bash
 cd infra
-cp terraform/backend.hcl.example terraform/backend.hcl              # puis renseigner
+cp terraform/backend.hcl.example terraform/backend.hcl              # puis renseigner (dont les clés R2 de l'état)
 cp terraform/stacks/staging/hetzner/terraform.tfvars.example terraform/stacks/staging/hetzner/terraform.tfvars
 cp terraform/stacks/staging/edge/terraform.tfvars.example terraform/stacks/staging/edge/terraform.tfvars
 export HCLOUD_TOKEN=… CLOUDFLARE_API_TOKEN=… NEON_API_KEY=…
-export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…                  # jeton R2 du compartiment d'état
+# Clés R2 de l'état : dans backend.hcl et dans terraform.tfvars de la racine edge
+# (state_access_key, state_secret_key), jamais dans AWS_* (réservé à la racine aws).
 
 make init ENV=staging ROOT=hetzner && make plan ENV=staging ROOT=hetzner && make apply ENV=staging ROOT=hetzner
 make init ENV=staging ROOT=edge && make plan ENV=staging ROOT=edge && make apply ENV=staging ROOT=edge
@@ -120,7 +127,7 @@ make bootstrap ENV=staging PROVIDER=hetzner   # une fois : utilisateur deploy, S
 make site ENV=staging PROVIDER=hetzner        # système, Docker, PostgreSQL, application
 ```
 
-`bootstrap` se connecte avec l'utilisateur initial du fournisseur (`bootstrap_user` dans l'inventaire : `root` chez Hetzner, `lhadmin` chez Azure), reprend sa clé pour l'utilisateur `deploy` et ferme SSH aux autres comptes. Le passage suivant de `site` verrouille l'utilisateur initial s'il n'est pas `root`.
+`bootstrap` se connecte avec l'utilisateur initial du fournisseur (`bootstrap_user` dans l'inventaire : `root` chez Hetzner et DigitalOcean, `ubuntu` chez AWS, `lhadmin` chez Azure et GCP), reprend sa clé pour l'utilisateur `deploy` et ferme SSH aux autres comptes. Le passage suivant de `site` verrouille l'utilisateur initial s'il n'est pas `root`.
 
 ### 5. Activer le déploiement continu
 
@@ -132,6 +139,9 @@ Dans GitHub, *Settings › Environments*, créer `staging`, `production` (relect
 | Secret | `ANSIBLE_VAULT_PASSWORD` | Mot de passe du coffre de l'environnement |
 | Secret | `HCLOUD_TOKEN`, `CLOUDFLARE_API_TOKEN`, `NEON_API_KEY` (recette) | Jetons des fournisseurs (workflow *Infra*) |
 | Variable | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Identité Azure (OIDC, pas de secret) |
+| Variable | `AWS_ROLE_ARN` | Rôle IAM assumé par OIDC (racine `aws`) |
+| Variable | `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID` | Identité GCP (OIDC) et projet (racine `gcp`) |
+| Secret | `DIGITALOCEAN_TOKEN` | Jeton DigitalOcean (racine `digitalocean`) |
 | Secret | `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` | Jeton R2 du compartiment d'état |
 | Variable | `DOMAIN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `DEPLOY_SSH_PUBLIC_KEY` | Valeurs des `terraform.tfvars` |
 | Variable | `ACTIVE_PROVIDER` | Fournisseur actif (`hetzner` par défaut) ; même valeur que `active_provider` de la racine `edge` |
@@ -149,7 +159,7 @@ Une version est l'image `ghcr.io/tawounfouet/learn-focus-suite-api:<sha>` et l'a
 
 ## Modifier l'infrastructure
 
-Workflow *Infra* (bouton *Run workflow*) : environnement, racine (`hetzner`, `azure` ou `edge`), action (`plan`, `apply`, ou `destroy` pour `rehearsal` uniquement). Après un `apply`, si un fichier généré change (nouvelle adresse), lancer `make inventory` et le committer.
+Workflow *Infra* (bouton *Run workflow*) : environnement, racine (`hetzner`, `azure`, `aws`, `gcp`, `digitalocean` ou `edge`), action (`plan`, `apply`, ou `destroy` pour `rehearsal` uniquement). Après un `apply`, si un fichier généré change (nouvelle adresse), lancer `make inventory` et le committer.
 
 Tests locaux, sans identifiants (fournisseurs simulés) : `make test` ; lint et syntaxe : `make check`.
 
