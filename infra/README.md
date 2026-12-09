@@ -8,7 +8,7 @@ Toute l'infrastructure est décrite dans ce dossier. Spécifications : [`docs/IN
 | **Ansible** (`ansible/`) | Configure les VM (durcissement, Docker, PostgreSQL, pgBackRest) et déploie chaque version (API, front, migrations, retour arrière automatique). Aucun rôle ne mentionne un fournisseur. |
 | **GitHub Actions** (`.github/workflows/infra.yml`, `deploy.yml`) | Contrôles et tests de contrat ; `plan` / `apply` / `destroy` à la demande ; déploiement de la recette à chaque fusion sur `main` et de la production sur étiquette `v*`. |
 
-Fournisseurs de calcul : **Hetzner** (fait). Azure, AWS, GCP et DigitalOcean suivent le même contrat (étapes 3 et 4 du plan).
+Fournisseurs de calcul : **Hetzner** et **Azure** (`francecentral`). AWS, GCP et DigitalOcean suivront le même contrat (étape 4 du plan).
 
 ## Environnements
 
@@ -20,7 +20,7 @@ Fournisseurs de calcul : **Hetzner** (fait). Azure, AWS, GCP et DigitalOcean sui
 | Sauvegardes | Historique Neon (6 h) | pgBackRest chiffré vers R2 | pgBackRest chiffré vers R2 |
 | Durée de vie | Permanent | Permanent | Le temps d'une répétition de bascule, puis `destroy` |
 
-Tailles abstraites (traduites par chaque module) : `small` = 2 vCPU, 4 Go ; `medium` = 4 vCPU, 8 Go. Chez Hetzner : CX23 et CX33.
+Tailles abstraites (traduites par chaque module) : `small` = 2 vCPU, 4 Go ; `medium` = 4 vCPU, 8 Go. Chez Hetzner : CX23 et CX33 ; chez Azure : Standard_B2als_v2 et Standard_B4als_v2.
 
 ## Arborescence
 
@@ -31,9 +31,10 @@ infra/
 │   ├── backend.hcl.example           état Terraform dans R2, partagé par toutes les racines
 │   ├── modules/
 │   │   ├── compute-hetzner/          contrat commun ; tests/contract.tftest.hcl
+│   │   ├── compute-azure/            idem
 │   │   ├── inventory/                inventaire Ansible du contrat (utilisé par chaque module de calcul)
 │   │   └── edge/                     DNS Cloudflare, compartiments R2 ; tests/
-│   ├── stacks/<env>/<racine>/        racines : staging, production, rehearsal × hetzner, edge
+│   ├── stacks/<env>/<racine>/        racines : staging, production, rehearsal × hetzner, azure, edge
 │   └── tests/check_contract.py       entrées et sorties identiques pour tous les modules de calcul
 └── ansible/
     ├── playbooks/
@@ -61,7 +62,27 @@ Chaque racine a son propre état (`<env>/<racine>/terraform.tfstate` dans R2). L
 | Cloudflare | Le domaine dans une zone Cloudflare. Un jeton API avec les droits *Zone › DNS › Edit* (sur la zone) et *Account › Workers R2 Storage › Edit*. |
 | Cloudflare R2 | Le compartiment d'état `learnhub-tfstate`, créé à la main en juridiction UE, et un jeton R2 *Object Read & Write* limité à ce compartiment (identifiant et secret S3). |
 | Neon | Une clé API (recette uniquement). |
+| Azure | Un abonnement, et une identité pour Terraform (voir ci-dessous). |
 | SSH | Une paire de clés dédiée au déploiement : `ssh-keygen -t ed25519 -f learnhub-deploy -C deploy@learnhub`. |
+
+#### Identité Azure pour Terraform
+
+En CI, Terraform se connecte à Azure par **OIDC** (identité fédérée GitHub) : aucun secret n'est stocké. Une seule fois, avec `az` :
+
+```bash
+az ad app create --display-name learnhub-terraform            # noter appId
+az ad sp create --id <appId>
+# Une identité fédérée par environnement GitHub (staging, production, rehearsal) :
+az ad app federated-credential create --id <appId> --parameters '{
+  "name": "github-staging",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:tawounfouet/learn-focus-suite:environment:staging",
+  "audiences": ["api://AzureADTokenExchange"]
+}'
+az role assignment create --assignee <appId> --role Contributor --scope /subscriptions/<abonnement>
+```
+
+`protect = true` (production) pose un verrou *CanNotDelete* sur le groupe de ressources : il faut en plus le droit `Microsoft.Authorization/locks/*` (rôle personnalisé, ou *Owner* sur un abonnement dédié). En local : `az login`, puis `export ARM_SUBSCRIPTION_ID=<abonnement>`.
 
 ### 2. Créer les ressources (Terraform)
 
@@ -99,7 +120,7 @@ make bootstrap ENV=staging PROVIDER=hetzner   # une fois : utilisateur deploy, S
 make site ENV=staging PROVIDER=hetzner        # système, Docker, PostgreSQL, application
 ```
 
-`bootstrap` se connecte avec l'utilisateur initial du fournisseur (`bootstrap_user` dans l'inventaire : `root` chez Hetzner), reprend sa clé pour l'utilisateur `deploy` et ferme SSH aux autres comptes. Le passage suivant de `site` verrouille l'utilisateur initial s'il n'est pas `root`.
+`bootstrap` se connecte avec l'utilisateur initial du fournisseur (`bootstrap_user` dans l'inventaire : `root` chez Hetzner, `lhadmin` chez Azure), reprend sa clé pour l'utilisateur `deploy` et ferme SSH aux autres comptes. Le passage suivant de `site` verrouille l'utilisateur initial s'il n'est pas `root`.
 
 ### 5. Activer le déploiement continu
 
@@ -110,6 +131,7 @@ Dans GitHub, *Settings › Environments*, créer `staging`, `production` (relect
 | Secret | `DEPLOY_SSH_KEY` | Clé privée de déploiement |
 | Secret | `ANSIBLE_VAULT_PASSWORD` | Mot de passe du coffre de l'environnement |
 | Secret | `HCLOUD_TOKEN`, `CLOUDFLARE_API_TOKEN`, `NEON_API_KEY` (recette) | Jetons des fournisseurs (workflow *Infra*) |
+| Variable | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Identité Azure (OIDC, pas de secret) |
 | Secret | `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` | Jeton R2 du compartiment d'état |
 | Variable | `DOMAIN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `DEPLOY_SSH_PUBLIC_KEY` | Valeurs des `terraform.tfvars` |
 | Variable | `ACTIVE_PROVIDER` | Fournisseur actif (`hetzner` par défaut) ; même valeur que `active_provider` de la racine `edge` |
@@ -127,7 +149,7 @@ Une version est l'image `ghcr.io/tawounfouet/learn-focus-suite-api:<sha>` et l'a
 
 ## Modifier l'infrastructure
 
-Workflow *Infra* (bouton *Run workflow*) : environnement, racine (`hetzner` ou `edge`), action (`plan`, `apply`, ou `destroy` pour `rehearsal` uniquement). Après un `apply`, si un fichier généré change (nouvelle adresse), lancer `make inventory` et le committer.
+Workflow *Infra* (bouton *Run workflow*) : environnement, racine (`hetzner`, `azure` ou `edge`), action (`plan`, `apply`, ou `destroy` pour `rehearsal` uniquement). Après un `apply`, si un fichier généré change (nouvelle adresse), lancer `make inventory` et le committer.
 
 Tests locaux, sans identifiants (fournisseurs simulés) : `make test` ; lint et syntaxe : `make check`.
 
