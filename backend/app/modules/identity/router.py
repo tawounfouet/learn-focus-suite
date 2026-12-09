@@ -79,7 +79,7 @@ async def register(
     tasks: BackgroundTasks,
     mailer: MailerDep,
 ) -> MeOut:
-    limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
+    await limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
     await verify_captcha(body.captcha_token)
     user = await service.register(
         db,
@@ -106,7 +106,7 @@ async def register(
 
 @router.post("/auth/login", response_model=MeOut)
 async def login(body: LoginIn, request: Request, response: Response) -> MeOut:
-    limiter.hit(f"login:{client_ip(request)}", limit=10, window_s=60)
+    await limiter.hit(f"login:{client_ip(request)}", limit=10, window_s=60)
     # Transaction gérée ici : le compteur d'échecs doit être enregistré même si la connexion échoue.
     failure: ApiError | None = None
     opened: service.NewSession | None = None
@@ -149,7 +149,7 @@ async def resend_verification(
 ) -> None:
     if auth.user.email_verified_at is not None:
         raise ApiError("conflict", 409, "Votre adresse e-mail est déjà vérifiée.")
-    limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
+    await limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
     token = await service.issue_email_token(db, auth.user, EmailTokenPurpose.VERIFY)
     await _send_later(
         db,
@@ -164,7 +164,7 @@ async def resend_verification(
 async def forgot_password(
     body: PasswordForgotIn, request: Request, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
 ) -> None:
-    limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
+    await limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
     user = await service.find_user_by_email(db, str(body.email).lower())
     # Même réponse que le compte existe ou non : on ne révèle pas les adresses inscrites.
     if user is not None and user.status is UserStatus.ACTIVE:

@@ -26,13 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
 from app.core.db import get_sessionmaker  # noqa: E402
 from app.core.mail import MemoryMailer, get_mailer  # noqa: E402
-from app.core.rate_limit import limiter  # noqa: E402
 from app.main import app  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 TABLES = (
-    "notification_outbox, resources, quiz_questions, lessons, modules, videos, media_uploads, courses, "
+    "rate_limit_buckets, notification_outbox, resources, quiz_questions, lessons, modules, "
+    "videos, media_uploads, courses, "
     "email_tokens, sessions, users"
 )
 
@@ -59,7 +59,6 @@ def migrated_database() -> None:
 async def clean_state() -> None:
     async with get_sessionmaker()() as db, db.begin():
         await db.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
-    limiter.reset()
 
 
 @pytest.fixture
