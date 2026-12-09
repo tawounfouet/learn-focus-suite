@@ -202,7 +202,7 @@ async def test_keyset_paginates_all_sorts_without_duplicates(client: httpx.Async
     seen: list[str] = []
     cursor: str | None = None
     for _ in range(10):
-        params = {"limit": 2, "sort": sort}
+        params: dict[str, str | int] = {"limit": 2, "sort": sort}
         if cursor:
             params["cursor"] = cursor
         response = await client.get("/api/v1/courses", params=params)
