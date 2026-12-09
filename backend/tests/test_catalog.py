@@ -190,21 +190,15 @@ async def test_keyset_cursor_is_bound_to_filters_and_signed(client: httpx.AsyncC
     first = (await client.get("/api/v1/courses", params={"limit": 2})).json()
     token = first["nextCursor"]
     assert token
-    mismatch = await client.get(
-        "/api/v1/courses", params={"limit": 2, "cursor": token, "category": "Design"}
-    )
+    mismatch = await client.get("/api/v1/courses", params={"limit": 2, "cursor": token, "category": "Design"})
     assert mismatch.status_code == 422
-    tampered = await client.get(
-        "/api/v1/courses", params={"limit": 2, "cursor": token[:-1] + "A"}
-    )
+    tampered = await client.get("/api/v1/courses", params={"limit": 2, "cursor": token[:-1] + "A"})
     assert tampered.status_code == 422
 
 
 @pytest.mark.usefixtures("seeded")
 @pytest.mark.parametrize("sort", ["popular", "recent", "rating", "price_asc", "price_desc"])
-async def test_keyset_paginates_all_sorts_without_duplicates(
-    client: httpx.AsyncClient, sort: str
-) -> None:
+async def test_keyset_paginates_all_sorts_without_duplicates(client: httpx.AsyncClient, sort: str) -> None:
     seen: list[str] = []
     cursor: str | None = None
     for _ in range(10):
