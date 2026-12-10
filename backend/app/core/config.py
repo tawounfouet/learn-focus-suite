@@ -4,7 +4,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, PostgresDsn, SecretStr
+from pydantic import Field, PostgresDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,10 +14,14 @@ class Settings(BaseSettings):
         env_prefix="LH_", env_file=os.environ.get("LH_ENV_FILE", ".env") or None, extra="ignore"
     )
 
-    environment: Literal["development", "test", "staging", "production"] = "development"
+    # preview : aperçu de pull request sur Vercel (docs/INFRA.md, section 3.2), traité comme la recette.
+    environment: Literal["development", "test", "preview", "staging", "production"] = "development"
 
     # Base de données. En recette (Neon), utiliser la connexion directe pour les migrations.
     database_url: PostgresDsn = PostgresDsn("postgresql+asyncpg://learnhub:learnhub@localhost:5432/learnhub")
+    # queue : pool de connexions dans l'API (serveur). null : une connexion par requête, sans cache
+    # de requêtes préparées, pour les fonctions sans état derrière le pooler de Neon (aperçus).
+    database_pool: Literal["queue", "null"] = "queue"
     database_pool_size: int = 10
 
     # Secret utilisé pour dériver les jetons CSRF. Obligatoire hors développement.
@@ -60,6 +64,13 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
     smtp_local_hostname: str = "localhost"
+    # Si défini, tous les e-mails partent vers cette adresse (aperçus) : jamais vers de vraies adresses.
+    mail_redirect_to: str | None = None
+
+    # Tâches différées (app.core.tasks) : background après la réponse, inline avant la réponse
+    # mais après la validation de la transaction (fonctions sans état). Vide : inline en preview,
+    # background ailleurs.
+    tasks_mode: Literal["background", "inline"] | None = None
 
     # Mot de passe des comptes de démonstration (script seed, hors production). Lu dans
     # l'environnement ou dans .env ; sans valeur, un mot de passe aléatoire est généré.
@@ -77,7 +88,27 @@ class Settings(BaseSettings):
 
     @property
     def is_production_like(self) -> bool:
-        return self.environment in ("staging", "production")
+        return self.environment in ("preview", "staging", "production")
+
+    @property
+    def effective_tasks_mode(self) -> Literal["background", "inline"]:
+        if self.tasks_mode is not None:
+            return self.tasks_mode
+        return "inline" if self.environment == "preview" else "background"
+
+    @model_validator(mode="after")
+    def _vercel_origins(self) -> "Settings":
+        """En preview, l'adresse du déploiement Vercel n'est connue qu'à l'exécution
+        (VERCEL_URL, VERCEL_BRANCH_URL) : elle devient une origine acceptée et, à défaut de
+        LH_FRONTEND_URL, l'adresse des liens envoyés par e-mail."""
+        if self.environment != "preview":
+            return self
+        hosts = [os.environ.get(name, "") for name in ("VERCEL_BRANCH_URL", "VERCEL_URL")]
+        urls = [f"https://{host}" for host in hosts if host]
+        self.allowed_origins = list(dict.fromkeys([*self.allowed_origins, *urls]))
+        if urls and "frontend_url" not in self.model_fields_set:
+            self.frontend_url = urls[0]
+        return self
 
 
 @lru_cache

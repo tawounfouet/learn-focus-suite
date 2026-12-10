@@ -40,3 +40,7 @@ infra/terraform/backend.hcl
 infra/terraform/stacks/*/*/terraform.tfvars
 infra/ansible/.migrate/
 infra/ansible/tests/.render/
+
+# Aperçus Vercel (workflow Aperçu) : configuration locale et dépendances générées.
+.vercel/
+/requirements.txt

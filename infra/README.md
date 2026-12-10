@@ -39,6 +39,7 @@ infra/
 │   │   └── edge/                     DNS Cloudflare, compartiments R2 ; tests/
 │   ├── stacks/<env>/<racine>/        racines : staging, production, rehearsal × hetzner, azure, aws, gcp, digitalocean, edge
 │   ├── stacks/smoke/hetzner/         VM temporaires du workflow Variantes
+│   ├── stacks/preview/vercel/        projets Vercel et Neon des aperçus de pull request
 │   └── tests/check_contract.py       entrées et sorties identiques pour tous les modules de calcul
 └── ansible/
     ├── playbooks/
@@ -192,6 +193,19 @@ Par défaut, l'API tourne dans Docker Compose derrière Caddy. Deux réglages, d
 - **Fichier `VERSION`** : `/srv/learnhub/VERSION` contient la version en service, quelle que soit la variante (lu par `deploy.yml` pour le retour arrière et par `migrate.yml`).
 
 Contrôles : la CI rend les gabarits de chaque variante (`tests/render.yml`) et valide les Caddyfile et fichiers Compose obtenus. Chaque lundi, le workflow *Variantes* crée chez Hetzner une paire de VM par variante facultative, enchaîne `bootstrap`, `site`, mode maintenance et second déploiement, contrôle HTTPS, en-têtes et redirection, puis détruit tout. Il utilise l'environnement GitHub `rehearsal` (`HCLOUD_TOKEN`, jeton R2 de l'état, `CLOUDFLARE_ACCOUNT_ID`) et une variable `ACME_EMAIL` ; le domaine est `<ip>.sslip.io` et les secrets de l'application sont tirés au hasard. Une VM restée après un échec de runner se détruit avec `tofu destroy` dans `stacks/smoke/hetzner`, initialisée avec `-backend-config=key=smoke/<variante>/hetzner/terraform.tfstate`.
+
+## Aperçus de pull request (Vercel)
+
+Chaque PR du dépôt (hors forks) reçoit un aperçu : front et API dans un même déploiement Vercel, base sur une branche Neon `preview/pr-<n>` ([INFRA.md, 3.2](../docs/INFRA.md)). Le workflow *Aperçu* applique les migrations et les données de démonstration, déploie, commente la PR avec l'adresse, puis supprime branche et déploiements à la fermeture.
+
+Mise en place, une fois :
+
+1. Équipe Vercel (offre Pro) et jeton ; clé API Neon ; clé Resend d'envoi.
+2. Environnement GitHub `preview` : secrets `VERCEL_TOKEN`, `NEON_API_KEY`, `PREVIEW_RESEND_API_KEY`, `PREVIEW_SEED_PASSWORD` ; variables `VERCEL_ORG_ID` (identifiant de l'équipe), `PREVIEW_MAIL_FROM`, `PREVIEW_MAIL_REDIRECT_TO` (boîte de test), plus les clés R2 de l'état comme les autres environnements.
+3. Workflow *Infra* : environnement `preview`, racine `vercel`, action `apply`. Reporter ensuite `tofu output` dans l'environnement `preview` : `VERCEL_PROJECT_ID`, `NEON_PREVIEW_PROJECT_ID` (variables) et `VERCEL_AUTOMATION_BYPASS_SECRET` (secret, `tofu output -raw automation_bypass_secret`).
+4. Variable de **dépôt** `PREVIEW_ENABLED=true` : sans elle, le workflow ne fait rien.
+
+Dans un aperçu : `LH_ENVIRONMENT=preview` (traité comme la recette), aucune connexion gardée entre deux requêtes (`LH_DATABASE_POOL=null`, pooler de Neon), e-mails redirigés vers la boîte de test (`LH_MAIL_REDIRECT_TO`), tâches exécutées avant la réponse (`LH_TASKS_MODE=inline`), origines et liens déduits de l'adresse Vercel. Accès réservé à l'équipe Vercel.
 
 ## Sauvegardes (production, répétition)
 

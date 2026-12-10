@@ -173,6 +173,6 @@ Le critère de sortie du jalon J1 (« restauration de sauvegarde réussie ») es
 | 6. Ansible indépendant du fournisseur | Fait (vérifié par lint et CI ; premier passage réel à la création des environnements) |
 | 7. `migrate.yml` et première bascule | Playbook écrit (phases rehearse, cutover, finalize, abort ; procédure dans `infra/README.md`) ; première répétition réelle sur `rehearsal` à faire |
 | 8. Workflows *Infra* et *Déploiement* | Fait : racines `hetzner`, `azure`, `edge`, OIDC Azure, `destroy` de `rehearsal`, `ACTIVE_PROVIDER` |
-| 9. Environnement `preview` | À faire |
+| 9. Environnement `preview` | Code écrit : `LH_ENVIRONMENT=preview`, origines Vercel, `LH_DATABASE_POOL=null`, `LH_MAIL_REDIRECT_TO`, interface `tasks` (modes `background` et `inline`), point d'entrée `api/index.py`, racine `stacks/preview/vercel`, workflow *Aperçu* ; tests de l'API verts ; premier aperçu réel à faire (projet Vercel Pro, `PREVIEW_ENABLED`) |
 | 10. Variantes d'exécution | Code écrit : rôle `app` (moteurs `docker`/`systemd`, proxys `caddy`/`nginx`, fichier `VERSION`), `migrate.yml` adapté, rendu des gabarits vérifié en CI, workflow *Variantes* hebdomadaire ; premier passage réel du workflow à faire |
 | 11. Documentation | Au fil de l'eau |

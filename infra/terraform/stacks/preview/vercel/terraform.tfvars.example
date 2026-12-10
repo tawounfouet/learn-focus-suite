@@ -1,0 +1,6 @@
+# Copier en terraform.tfvars (ignoré par Git). Jetons : VERCEL_API_TOKEN et NEON_API_KEY dans
+# l'environnement ; clés de l'état R2 : backend.hcl.
+vercel_team_id   = "team_xxxxxxxxxxxxxxxxxxxxxxxx"
+mail_from        = "LearnHub (aperçu) <no-reply@example.com>"
+mail_redirect_to = "apercus@example.com"
+# resend_api_key : TF_VAR_resend_api_key dans l'environnement, jamais dans ce fichier.

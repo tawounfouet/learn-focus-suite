@@ -298,8 +298,8 @@ Fournisseur actif par défaut : **Hetzner** pour la recette et la production (mo
 
 ## 10. CI/CD
 
-- **Workflow *Variantes*** (hebdomadaire) : crée une VM temporaire, déploie chacune des trois combinaisons optionnelles de la section 7.1, lance les contrôles de santé, puis détruit la VM.
-- **Workflow *Aperçu*** (`preview.yml`) : cycle de vie des aperçus de pull request sur Vercel et Neon (section 3.2). Secrets : `VERCEL_TOKEN`, `NEON_API_KEY` ; variables : `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_PREVIEW_PROJECT_ID`.
+- **Workflow *Variantes*** (hebdomadaire) : crée une paire de VM temporaires par combinaison optionnelle de la section 7.1 (racine `stacks/smoke/hetzner`), la déploie, lance les contrôles de santé, puis détruit tout.
+- **Workflow *Aperçu*** (`preview.yml`) : cycle de vie des aperçus de pull request sur Vercel et Neon (section 3.2). Interrupteur : variable de dépôt `PREVIEW_ENABLED=true`. Secrets : `VERCEL_TOKEN`, `NEON_API_KEY`, `PREVIEW_SEED_PASSWORD`, `VERCEL_AUTOMATION_BYPASS_SECRET` ; variables : `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `NEON_PREVIEW_PROJECT_ID`.
 - **Workflow *Infra*** : contrôles (`fmt`, `validate` de toutes les racines, `ansible-lint`) ; `plan` / `apply` à la demande avec trois choix : environnement, racine (`edge`, `hetzner`, `azure`, `aws`, `gcp`, `digitalocean`, et `vercel` pour l'environnement `preview`), action.
 - **Workflow *Déploiement*** : déploie sur le fournisseur actif, lu dans la variable GitHub `ACTIVE_PROVIDER` de l'environnement (même valeur que `active_provider` de la racine `edge`).
 - **Identifiants par environnement GitHub** :

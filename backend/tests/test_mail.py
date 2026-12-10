@@ -8,7 +8,15 @@ import httpx
 import pytest
 
 from app.core.config import get_settings
-from app.core.mail import Mail, ResendMailer, SmtpMailer, get_mailer, render_html
+from app.core.mail import (
+    Mail,
+    MemoryMailer,
+    RedirectMailer,
+    ResendMailer,
+    SmtpMailer,
+    get_mailer,
+    render_html,
+)
 
 # Clé factice générée à l'exécution : aucune clé, même fausse, n'est écrite dans le dépôt.
 FAKE_KEY = "re_" + secrets.token_hex(12)
@@ -137,3 +145,21 @@ async def test_resend_gives_up_after_three_network_errors(caplog: pytest.LogCapt
 def test_each_mail_has_its_own_idempotency_key() -> None:
     other = Mail(to=MAIL.to, subject=MAIL.subject, text=MAIL.text)
     assert other.key != MAIL.key
+
+
+async def test_redirect_sends_everything_to_one_inbox() -> None:
+    memory = MemoryMailer()
+    mailer = RedirectMailer(memory, "apercus@learnhub.test")
+    await mailer.send(Mail(to="marie@exemple.fr", subject="Confirmez votre adresse", text="Bonjour"))
+    assert [(m.to, m.subject) for m in memory.outbox] == [
+        ("apercus@learnhub.test", "[pour marie@exemple.fr] Confirmez votre adresse")
+    ]
+
+
+def test_redirect_wraps_the_configured_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LH_MAIL_REDIRECT_TO", "apercus@learnhub.test")
+    get_settings.cache_clear()
+    try:
+        assert isinstance(get_mailer(), RedirectMailer)
+    finally:
+        get_settings.cache_clear()

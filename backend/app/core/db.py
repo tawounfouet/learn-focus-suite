@@ -1,5 +1,6 @@
 """Moteur SQLAlchemy asynchrone et session par requête."""
 
+import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated, Any, ClassVar
@@ -9,8 +10,10 @@ from sqlalchemy import MetaData
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
+from app.core.tasks import Tasks
 
 # Noms de contraintes stables, pour que les migrations restent lisibles et reproductibles.
 NAMING_CONVENTION = {
@@ -31,15 +34,31 @@ _engine: AsyncEngine | None = None
 _sessionmaker: async_sessionmaker[AsyncSession] | None = None
 
 
+def make_engine(settings: Settings) -> AsyncEngine:
+    if settings.database_pool == "null":
+        # Fonctions sans état (aperçus Vercel) derrière le pooler de Neon (PgBouncer, mode
+        # transaction) : pas de pool local, pas de cache de requêtes préparées, et des noms
+        # de requêtes préparées uniques pour qu'aucune ne soit reprise d'une autre connexion.
+        return create_async_engine(
+            str(settings.database_url),
+            poolclass=NullPool,
+            connect_args={
+                "statement_cache_size": 0,
+                "prepared_statement_cache_size": 0,
+                "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
+            },
+        )
+    return create_async_engine(
+        str(settings.database_url),
+        pool_size=settings.database_pool_size,
+        pool_pre_ping=True,
+    )
+
+
 def get_engine() -> AsyncEngine:
     global _engine, _sessionmaker
     if _engine is None:
-        settings = get_settings()
-        _engine = create_async_engine(
-            str(settings.database_url),
-            pool_size=settings.database_pool_size,
-            pool_pre_ping=True,
-        )
+        _engine = make_engine(get_settings())
         _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
 
@@ -59,8 +78,10 @@ async def dispose_engine() -> None:
     _sessionmaker = None
 
 
-async def get_db() -> AsyncIterator[AsyncSession]:
-    """Une session et une transaction par requête : validée si la route réussit, annulée sinon."""
+async def get_db(_tasks: Tasks) -> AsyncIterator[AsyncSession]:
+    """Une session et une transaction par requête : validée si la route réussit, annulée sinon.
+    La file des tâches (`_tasks`) est créée avant la session, donc fermée après la validation :
+    ses tâches ne partent que si la transaction a réussi (app.core.tasks)."""
     async with get_sessionmaker()() as session, session.begin():
         yield session
 

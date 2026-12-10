@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import select
 
 from app.core.captcha import verify_captcha
@@ -12,6 +12,7 @@ from app.core.errors import ApiError
 from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
 from app.core.security import verify_password
+from app.core.tasks import TaskQueue, Tasks
 from app.modules.identity import service
 from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
@@ -60,9 +61,9 @@ def _clear_session_cookie(response: Response) -> None:
     )
 
 
-def _send_later(tasks: BackgroundTasks, mailer: Mailer, mail: Mail) -> None:
-    # Les tâches de fond partent après la réponse, donc après la validation de la transaction.
-    tasks.add_task(mailer.send, mail)
+def _send_later(tasks: TaskQueue, mailer: Mailer, mail: Mail) -> None:
+    # La file ne part qu'après la validation de la transaction (app.core.tasks).
+    tasks.enqueue(mailer.send, mail)
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=MeOut)
@@ -71,7 +72,7 @@ async def register(
     request: Request,
     response: Response,
     db: DbSession,
-    tasks: BackgroundTasks,
+    tasks: Tasks,
     mailer: MailerDep,
 ) -> MeOut:
     limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
@@ -133,9 +134,7 @@ async def verify_email(body: TokenIn, db: DbSession) -> None:
 
 
 @router.post("/auth/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
-async def resend_verification(
-    auth: CurrentAuth, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
-) -> None:
+async def resend_verification(auth: CurrentAuth, db: DbSession, tasks: Tasks, mailer: MailerDep) -> None:
     if auth.user.email_verified_at is not None:
         raise ApiError("conflict", 409, "Votre adresse e-mail est déjà vérifiée.")
     limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
@@ -145,7 +144,7 @@ async def resend_verification(
 
 @router.post("/auth/password/forgot", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
-    body: PasswordForgotIn, request: Request, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+    body: PasswordForgotIn, request: Request, db: DbSession, tasks: Tasks, mailer: MailerDep
 ) -> None:
     limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
     user = await service.find_user_by_email(db, str(body.email).lower())
@@ -157,7 +156,7 @@ async def forgot_password(
 
 @router.post("/auth/password/reset", status_code=status.HTTP_204_NO_CONTENT)
 async def reset_password(
-    body: PasswordResetIn, response: Response, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+    body: PasswordResetIn, response: Response, db: DbSession, tasks: Tasks, mailer: MailerDep
 ) -> None:
     user = await service.reset_password(db, body.token, body.password)
     _send_later(tasks, mailer, service.password_changed_mail(user))
