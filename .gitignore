@@ -44,3 +44,4 @@ infra/ansible/tests/.render/
 # Aperçus Vercel (workflow Aperçu) : configuration locale et dépendances générées.
 .vercel/
 /requirements.txt
+__pycache__/
