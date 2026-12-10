@@ -14,6 +14,7 @@ Conception : [`docs/API.md`](../docs/API.md), [`docs/DATA_MODEL.md`](../docs/DAT
 | Comptes de démonstration (`python -m app.scripts.seed`) | Fait |
 | Développement local natif, sans Docker (`make db-native`, `make dev`) | Fait |
 | E-mails : Resend en recette et en production, Mailpit en local (texte et HTML) | Fait |
+| Outbox transactionnelle pgcrypto et worker de reprise (LFS-RM-002) | Implémentation proposée, à recetter |
 | Catalogue en lecture (`GET /courses`, `GET /courses/{idOrSlug}`), cours de démonstration de la maquette | Fait |
 | Client TypeScript généré et branchement du front (`npm run dev:api`) | Fait |
 | Infrastructure et déploiement : Terraform et Ansible dans [`infra/`](../infra/README.md) | Écrit, environnements à créer |
@@ -43,6 +44,15 @@ npm run dev:api            # le front, dans un autre terminal
 ```
 
 `LH_SEED_PASSWORD` se met dans le fichier `.env` à la racine, lu par Docker Compose.
+
+**Isolation réseau (LFS-RM-003) :** les ports Docker `5432`, `1025`, `8025` et `8000`
+sont publiés uniquement sur `127.0.0.1` et ne doivent pas être joignables depuis le LAN.
+Le script natif lance également Mailpit, Uvicorn et Vite sur `127.0.0.1`.
+Utiliser `docker compose config` pour vérifier les bindings, puis un poste distinct du réseau
+pour le test négatif `NET-03`. Les mots de passe locaux sont exclusivement de développement.
+Le service PostgreSQL installé directement sur le poste doit aussi être configuré avec
+`listen_addresses = localhost` et une politique `pg_hba.conf` restreinte ; ce réglage est
+administré hors dépôt.
 
 ### Local natif (sans Docker)
 
@@ -139,6 +149,10 @@ tests/
   et pour « mot de passe oublié ».
 - **Limites de débit** : en mémoire du processus (suffisant pour une instance ; à partager avant
   d'en lancer plusieurs).
+- **CAPTCHA (LFS-RM-001)** : facultatif uniquement en local et dans les tests. Les environnements
+  `staging` et `production` exigent `LH_CAPTCHA_API_KEY` et `LH_CAPTCHA_SITEKEY` au démarrage.
+  Un jeton négatif renvoie 422 ; une indisponibilité, un timeout ou une réponse malformée du fournisseur
+  renvoie 503 avec `Retry-After: 30`, sans créer de compte. Ne jamais journaliser les jetons.
 
 ## E-mails
 
@@ -155,5 +169,17 @@ tests/
 - Mise en place : vérifier le domaine d'envoi dans Resend (enregistrements SPF, DKIM et DMARC), de
   préférence en région `eu-west-1` (envoi depuis l'Irlande). Resend conserve ses données aux
   États-Unis : l'inscrire au registre des traitements avec ses clauses contractuelles types.
-- Les e-mails partent après la validation de la transaction, en tâche de fond. La file
-  procrastinate (jalon J2) les rendra persistants et rejouables.
+- Les e-mails sont enregistrés **dans la même transaction** que l'action d'identité, avec leur
+  contenu chiffré par `pgcrypto` ; seuls un hachage du destinataire et des métadonnées
+  techniques sont visibles en clair. L'envoi immédiat par tâche de fond est une optimisation :
+  le worker `python -m app.scripts.outbox_worker` reprend les entrées après crash.
+- Une confirmation d'envoi purge le contenu chiffré. Une expiration empêche l'envoi d'un lien
+  désormais invalide. Après 8 tentatives infructueuses, le message passe en `failed`.
+- En staging et production, définir `LH_OUTBOX_ENCRYPTION_KEY` (au moins 32 caractères)
+  dans le coffre Ansible, distincte de `LH_SECRET_KEY`. **Ne jamais perdre cette clé** tant que
+  des événements chiffrés restent en attente ; sa rotation nécessite une migration.
+- Outbox `at-least-once` : un crash après acceptation distante peut produire une deuxième
+  tentative avec la même clé d'idempotence. Surveiller les lignes `pending` anciennes ou
+  `failed`, le nombre de tentatives et l'état du processus worker.
+- Le stockage de liens de reset chiffrés impose de sécuriser la base, les sauvegardes et les
+  secrets. Un envoi réel via Resend reste à valider en recette.
