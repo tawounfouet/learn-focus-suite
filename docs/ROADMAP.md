@@ -77,12 +77,17 @@ gantt
 - [x] CI GitHub Actions : lint, types, tests, génération de `openapi.json` (`oasdiff` dès qu'une première version est publiée)
 
 **Infrastructure** (tout est décrit dans [`infra/`](../infra/README.md) : Terraform et Ansible ; spécifications dans [`INFRA.md`](./INFRA.md), plan dans [`INFRA_PLAN.md`](./INFRA_PLAN.md))
-- [x] Code d'infrastructure : Terraform pour Hetzner, Cloudflare (DNS, R2) et Neon ; Ansible pour la configuration des serveurs et le déploiement
-- [x] Workflows GitHub Actions : contrôles de l'infrastructure, `plan` / `apply` à la demande, déploiement (recette à chaque fusion, production sur étiquette avec approbation)
+- [x] Code d'infrastructure : Terraform pour Hetzner, Azure, AWS, GCP, DigitalOcean (contrat commun), Cloudflare (DNS, R2), Neon et Vercel ; Ansible pour la configuration des serveurs et le déploiement
+- [x] Mode local natif (sans Docker), à côté du mode Docker
+- [x] Bascule entre fournisseurs (`migrate.yml` : répétition, bascule, finalisation, annulation, reprise)
+- [x] Variantes d'exécution : systemd sans Docker, Nginx à la place de Caddy (code et tests de rendu ; essai réel hebdomadaire)
+- [x] Aperçus de pull request sur Vercel, une branche Neon par PR (code ; premier aperçu réel à faire)
+- [x] Workflows GitHub Actions : contrôles de l'infrastructure, `plan` / `apply` à la demande, déploiement (recette à chaque fusion, production sur étiquette avec approbation), aperçus, variantes
 - [ ] Comptes, jetons et coffres Ansible, puis création des deux environnements (`make apply`, `make bootstrap`, `make site`)
-- [ ] VPS Hetzner de production : PostgreSQL 16 sur réseau privé, pare-feu, accès SSH par clé, `unattended-upgrades` (décrit, à créer)
+- [ ] VM de production chez le fournisseur actif (Hetzner) : PostgreSQL 16 sur réseau privé, pare-feu, accès SSH par clé, `unattended-upgrades` (décrit, à créer)
 - [ ] Sauvegardes pgBackRest chiffrées vers R2 (juridiction UE), et **un test de restauration**
-- [ ] Projet Neon de recette (décrit, à créer) ; une branche de base par pull request reste à ajouter
+- [ ] Projets Neon de recette et des aperçus, projet Vercel (décrits, à créer)
+- [ ] Première répétition de bascule réelle (`rehearsal`, Hetzner → Azure)
 
 **Fonctionnel**
 - [x] Schéma initial et migrations : `users`, `sessions`, `email_tokens`, `courses`, `modules`, `lessons`, `videos`, `quiz_questions`, `resources`, `media_uploads` (`audit_log` au J3)

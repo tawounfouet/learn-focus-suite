@@ -13,7 +13,7 @@ flowchart LR
     SPA["SPA React<br/>(Vite, TypeScript)"] -->|HTTPS, cookie de session| CADDY
     SPA -->|lecteur intégré| YT["YouTube<br/>chaîne LearnHub"]
     SPA -->|URL pré-signées| R2["Cloudflare R2<br/>vidéos, images, PDF"]
-    subgraph Hetzner["Hetzner Cloud (Allemagne)"]
+    subgraph VM["VM auto-gérées (Hetzner par défaut, ou Azure, AWS, GCP, DigitalOcean)"]
         CADDY["Caddy<br/>TLS, front statique"] --> API
         API["API FastAPI<br/>monolithe modulaire"]
         W["Worker<br/>procrastinate"]
@@ -50,9 +50,10 @@ flowchart LR
 
 | Environnement | Hébergement | Statut | Détails |
 | --- | --- | --- | --- |
-| Développement | Conteneur Docker `postgres:16` | Validé | Lancé par Docker Compose, données de démonstration |
-| Recette | Neon, PostgreSQL 16 | Validé | Une branche de base par pull request ; worker et migrations en connexion directe (pas de `LISTEN`/`NOTIFY` sur le pool) |
-| Production | PostgreSQL 16 auto-géré sur un VPS Hetzner | Validé | Réseau privé, volume de données dédié, sauvegardes continues pgBackRest chiffrées vers un compartiment R2 de juridiction UE, restauration testée chaque mois |
+| Développement | `postgres:16` dans Docker, ou PostgreSQL 16 installé sur le poste (mode natif) | Validé | Données de démonstration ; mode natif sans Docker ([ADR 0007](./adr/0007-developpement-local-natif-et-docker.md)) |
+| Aperçus de PR | Neon, projet `learnhub-preview` | Validé | Une branche `preview/pr-<n>` par pull request, supprimée à la fermeture ; API sans pool (`LH_DATABASE_POOL=null`) derrière le pooler de Neon |
+| Recette | Neon, PostgreSQL 16 | Validé | Worker et migrations en connexion directe (pas de `LISTEN`/`NOTIFY` sur le pool) |
+| Production | PostgreSQL 16 auto-géré sur une VM du fournisseur actif | Validé | Réseau privé, volume de données dédié, sauvegardes continues pgBackRest chiffrées vers un compartiment R2 de juridiction UE, restauration testée chaque mois |
 
 Même version majeure (16) dans tous les environnements.
 
@@ -78,15 +79,17 @@ Même version majeure (16) dans tous les environnements.
 
 | Composant | Choix | Statut | Détails |
 | --- | --- | --- | --- |
-| Hébergeur | Hetzner Cloud, Allemagne | Validé | VPS pour l'API, le worker et PostgreSQL |
-| Conteneurs | Docker | Proposé | Une image par version, étiquetée par SHA |
-| Infrastructure as Code | Terraform (compatible OpenTofu), dossier `infra/terraform` | Validé | VPS, réseau privé, pare-feux et volume Hetzner ; DNS et compartiments R2 Cloudflare ; projet Neon de recette. État dans un compartiment R2 |
-| Configuration et déploiement | Ansible, dossier `infra/ansible` | Validé | Durcissement des serveurs, Docker, PostgreSQL et pgBackRest ; déploiement de l'API et du front, migrations, retour arrière automatique |
-| Proxy HTTPS | Caddy, sur le VPS applicatif | Proposé | Certificats Let's Encrypt automatiques ; front et API sur la même origine. Pas de répartiteur de charge Hetzner tant qu'il n'y a qu'un VPS applicatif |
+| Hébergeur | VM auto-gérées, portables entre fournisseurs | Validé | Hetzner Cloud (Allemagne) par défaut ; Azure, AWS, GCP et DigitalOcean prêts par le même contrat de module ; bascule par `migrate.yml` ([INFRA.md](./INFRA.md), ADR 0002 à 0005) |
+| Bord du réseau | Cloudflare (DNS, R2) | Validé | Indépendant du fournisseur de calcul : le domaine suit le fournisseur actif |
+| Moteur d'exécution | Docker Compose (défaut), ou systemd | Validé | Une image par version, étiquetée par SHA ; systemd sans Docker en option ([ADR 0009](./adr/0009-deploiement-systemd-sans-docker-en-option.md)) |
+| Infrastructure as Code | Terraform (compatible OpenTofu), dossier `infra/terraform` | Validé | Un module de calcul par fournisseur (contrat commun), DNS et compartiments R2 Cloudflare, projets Neon, projet Vercel des aperçus. État dans un compartiment R2 |
+| Configuration et déploiement | Ansible, dossier `infra/ansible` | Validé | Rôles sans aucune référence à un fournisseur : durcissement, Docker, PostgreSQL et pgBackRest ; déploiement, migrations, retour arrière automatique, bascule |
+| Proxy HTTPS | Caddy (défaut), ou Nginx | Validé | Certificats Let's Encrypt automatiques ; front et API sur la même origine. Nginx (nginx.org, module ACME) en option ; Traefik écarté ([ADR 0010](./adr/0010-nginx-en-option-traefik-ecarte.md)) |
+| Aperçus de pull request | Vercel (offre Pro) | Validé | Front et API dans un même déploiement par PR ; hors du chemin de la production ([ADR 0006](./adr/0006-apercus-de-pr-sur-vercel.md)) |
 | Images | GitHub Container Registry | Proposé | Image de l'API étiquetée par SHA du commit |
-| CI/CD | GitHub Actions | Proposé | Lint, types, tests, contrat d'API ; recette à chaque fusion, production sur étiquette avec approbation |
+| CI/CD | GitHub Actions | Validé | Lint, types, tests, contrat d'API ; aperçu par PR ; recette à chaque fusion, production sur étiquette avec approbation ; essai hebdomadaire des variantes d'exécution |
 | Sauvegardes | pgBackRest vers Cloudflare R2 (juridiction UE) | Proposé | Chiffrées avant l'envoi, archivage continu des WAL, complète hebdomadaire, rétention d'au moins 30 jours |
-| Réseau | Pare-feu Hetzner, ufw, réseau privé | Proposé | Seuls les ports 80 et 443 sont publics ; SSH par clé, limitable à des adresses |
+| Réseau | Pare-feu du fournisseur, ufw, réseau privé | Proposé | Seuls les ports 80 et 443 sont publics ; SSH par clé, limitable à des adresses |
 
 ## Supervision
 
@@ -130,7 +133,7 @@ Ces choix « Proposé » peuvent changer sans remettre en cause l'architecture :
 | Choix actuel | Alternative |
 | --- | --- |
 | procrastinate | Celery, arq ou Taskiq avec Valkey (voir ADR 0008 pour les signaux de révision) |
-| Caddy | Répartiteur de charge Hetzner et Traefik, au-delà d'un VPS applicatif |
+| Caddy | Nginx (déjà en option) ; répartiteur de charge du fournisseur au-delà d'une VM applicative |
 | OpenTofu | Terraform (mêmes fichiers) |
 | Friendly Captcha | Cloudflare Turnstile |
 | WeasyPrint | ReportLab |
