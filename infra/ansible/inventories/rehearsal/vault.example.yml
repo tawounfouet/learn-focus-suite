@@ -7,6 +7,10 @@ vault_acme_email: ops@example.com
 
 # python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 vault_secret_key: <au moins 32 caractères aléatoires>
+
+# Clé de chiffrement de la file des e-mails (outbox, pgcrypto), distincte de la précédente :
+# python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+vault_outbox_encryption_key: <au moins 32 caractères aléatoires>
 vault_postgres_app_password: <mot de passe du rôle learnhub>
 
 vault_resend_api_key: <clé API Resend>
@@ -22,9 +26,9 @@ vault_r2_backups_secret_access_key: <secret de la clé S3>
 # sans elle, aucune restauration n'est possible.
 vault_pgbackrest_cipher_pass: <phrase longue et aléatoire>
 
-# Facultatif : Friendly Captcha.
-# vault_captcha_api_key: <clé>
-# vault_captcha_sitekey: <clé du site>
+# Friendly Captcha, obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
+vault_captcha_api_key: <clé>
+vault_captcha_sitekey: <clé du site>
 
 # Facultatif : si le paquet GHCR de l'image est privé (jeton read:packages).
 # vault_registry_username: <compte GitHub>

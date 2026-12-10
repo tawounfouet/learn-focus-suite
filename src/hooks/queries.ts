@@ -49,9 +49,9 @@ export function useCurrentUser() {
 
 // ---------- Apprenant ----------
 
-export function useCatalog() {
+export function useCatalog(enabled = true) {
   const { userId } = useDemoSession();
-  return useQuery({ queryKey: keys.catalog(userId), queryFn: () => api.listCatalog(userId) });
+  return useQuery({ queryKey: keys.catalog(userId), queryFn: () => api.listCatalog(userId), enabled });
 }
 
 export function useCourse(courseId: string) {

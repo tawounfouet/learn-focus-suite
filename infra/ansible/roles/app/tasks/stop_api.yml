@@ -2,7 +2,7 @@
 # Arrête l'API (et le worker), quel que soit le moteur : utilisé par migrate.yml.
 - name: Arrêter l'API (docker)
   ansible.builtin.command:
-    cmd: docker compose stop api
+    cmd: docker compose stop api outbox-worker
     chdir: "{{ app_root }}"
   become: true
   become_user: "{{ app_user }}"

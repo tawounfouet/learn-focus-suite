@@ -333,6 +333,10 @@ async def reset_password(db: AsyncSession, token: str, password: str) -> User:
 async def ensure_not_last_admin(db: AsyncSession, user: User) -> None:
     if user.role is not UserRole.ADMIN:
         return
+    # Verrou transactionnel global : deux suppressions simultanées d'admins
+    # ne peuvent pas chacune constater l'autre administrateur actif.
+    # Réutiliser ce verrou pour les futures opérations de rôle/suspension.
+    await db.execute(select(func.pg_advisory_xact_lock(2026120907)))
     admins = await db.scalar(
         select(func.count())
         .select_from(User)

@@ -119,7 +119,7 @@ if ((start_mailpit)); then
   run mail "$ROOT" mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025
 fi
 run api "$BACKEND" uv run --frozen uvicorn app.main:app --reload --host 127.0.0.1 --port "$API_PORT"
-run web "$ROOT" npm run dev:api -- --port "$FRONT_PORT" --strictPort
+run web "$ROOT" npm run dev:api -- --host 127.0.0.1 --port "$FRONT_PORT" --strictPort
 
 # Attente de l'API, puis récapitulatif.
 for _ in $(seq 1 60); do
