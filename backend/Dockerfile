@@ -9,6 +9,11 @@ COPY . .
 RUN uv sync --frozen --no-dev
 
 FROM python:3.12-slim
+# Appliquer les correctifs de sécurité Debian avant de figer l'image runtime.
+# Trivy garde la release bloquée si des vulnérabilités HIGH/CRITICAL corrigibles restent.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 learnhub
 WORKDIR /app
 COPY --from=build --chown=learnhub /app /app
