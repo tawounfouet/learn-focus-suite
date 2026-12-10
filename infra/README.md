@@ -178,6 +178,8 @@ Restauration (serveur arrêté) : `sudo systemctl stop postgresql`, vider `/var/
 
 ## Bascule entre fournisseurs
 
+Les deux fournisseurs partagent le coffre de l'environnement : la clé `vault_outbox_encryption_key` doit rester la même, sinon les e-mails encore en file dans la sauvegarde ne pourraient pas être déchiffrés par la cible.
+
 Procédure de `docs/INFRA.md` (section 8), ici de Hetzner (`hetzner`) vers Azure (`azure`). Objectifs : 30 minutes d'interruption au plus, aucune donnée perdue. **À répéter d'abord sur `rehearsal`** (décision D4) ; les commandes sont les mêmes avec `ENV=production`.
 
 | Étape | Commande | Effet |
