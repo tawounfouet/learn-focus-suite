@@ -5,8 +5,8 @@
 
 # Pas de dépôt Git relié : c'est GitHub Actions qui déploie, après les migrations.
 resource "vercel_project" "preview" {
-  name                       = "learnhub-preview"
-  serverless_function_region = "fra1"
+  name = "learnhub-preview"
+  # Région des fonctions (fra1) : fixée par vercel.preview.json, avec le reste du déploiement.
 
   # Aperçus réservés aux membres de l'équipe Vercel ; le workflow passe par le jeton de
   # contournement pour l'automatisation (en-tête x-vercel-protection-bypass).
@@ -58,6 +58,7 @@ resource "vercel_project_environment_variable" "settings" {
   key        = each.key
   value      = each.value
   target     = ["preview"]
+  sensitive  = false
 }
 
 resource "vercel_project_environment_variable" "secret_key" {
