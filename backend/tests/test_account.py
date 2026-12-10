@@ -1,10 +1,19 @@
 """Compte : /me, préférences, export, suppression, protections CSRF."""
 
+import asyncio
+import hashlib
+import uuid
+from datetime import timedelta
+
 import httpx
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.models import User, UserRole
+from app.core.db import get_sessionmaker
+from app.core.errors import ApiError
+from app.core.ids import new_id
+from app.modules.identity import service
+from app.modules.identity.models import User, UserRole, UserSession
 from tests.helpers import PASSWORD, csrf, login, register, register_body
 
 
@@ -154,3 +163,69 @@ async def test_last_admin_cannot_delete_their_account(client: httpx.AsyncClient,
 async def test_health(client: httpx.AsyncClient) -> None:
     response = await client.get("/api/v1/health")
     assert response.json() == {"status": "ok"}
+
+
+async def test_export_contains_all_101_plus_sessions(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    await register(client)
+    user = await db.scalar(select(User).where(User.email == "marie.dupont@example.com"))
+    assert user is not None
+    now = service.utcnow()
+    db.add_all(
+        [
+            UserSession(
+                user_id=user.id,
+                token_hash=hashlib.sha256(str(i).encode()).digest(),
+                remember=False,
+                created_at=now,
+                last_seen_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+            for i in range(120)
+        ]
+    )
+    await db.commit()
+    response = await client.get("/api/v1/me/export")
+    assert response.status_code == 200
+    assert len(response.json()["sessions"]) == 121
+
+
+async def test_simultaneous_admin_deletions_keep_one_admin(db: AsyncSession) -> None:
+    # Deux transactions indépendantes permettent de reproduire la course.
+    first, second = new_id(), new_id()
+    db.add_all(
+        [
+            User(
+                id=first,
+                email="first-admin@example.com",
+                first_name="A",
+                last_name="Admin",
+                role=UserRole.ADMIN,
+            ),
+            User(
+                id=second,
+                email="second-admin@example.com",
+                first_name="B",
+                last_name="Admin",
+                role=UserRole.ADMIN,
+            ),
+        ]
+    )
+    await db.commit()
+
+    async def delete_admin(user_id: uuid.UUID) -> int:
+        async with get_sessionmaker()() as session, session.begin():
+            user = await session.get(User, user_id)
+            assert user is not None
+            try:
+                await service.ensure_not_last_admin(session, user)
+            except ApiError as exc:
+                return exc.status
+            await service.anonymize(session, user)
+        return 204
+
+    results = await asyncio.gather(delete_admin(first), delete_admin(second))
+    assert sorted(results) == [204, 409]
+    remaining = (
+        await db.scalars(select(User).where(User.role == UserRole.ADMIN, User.anonymized_at.is_(None)))
+    ).all()
+    assert len(remaining) == 1

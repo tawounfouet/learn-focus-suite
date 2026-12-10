@@ -117,6 +117,8 @@ cd ansible && ansible-vault create inventories/staging/group_vars/all/vault.yml 
 
 Le coffre est committé **chiffré** ; la CI refuse un coffre en clair. Pour la recette, la chaîne de connexion vient de `tofu -chdir=terraform/stacks/staging/edge output -raw database_url`.
 
+En recette, en répétition et en production, l'API refuse de démarrer sans clés Friendly Captcha (`vault_captcha_api_key`, `vault_captcha_sitekey`) et sans clé de chiffrement de la file des e-mails (`vault_outbox_encryption_key`, au moins 32 caractères, distincte de `vault_secret_key`).
+
 En production et en répétition, il faut aussi un jeton R2 *Object Read & Write* limité au compartiment `learnhub-<env>-backups` (pour pgBackRest) et une phrase de chiffrement des sauvegardes, **à conserver hors des serveurs** : sans elle, aucune restauration n'est possible.
 
 ### 4. Configurer les VM (Ansible)
@@ -155,7 +157,7 @@ Si le paquet GHCR de l'image est privé, ajouter au coffre `vault_registry_usern
 - **Production** : `git tag v1.0.0 && git push origin v1.0.0`, puis approbation dans GitHub.
 - **À la main** : workflow *Déploiement* (bouton *Run workflow*), ou `make deploy ENV=staging PROVIDER=hetzner VERSION=<sha> FRONT=front.tar.gz`.
 
-Une version est l'image `ghcr.io/tawounfouet/learn-focus-suite-api:<sha>` et l'archive du front construite avec `npm run build:api`. Le playbook télécharge l'image, applique les migrations (`alembic upgrade head`), redémarre l'API, publie le front, puis contrôle `https://<domaine>/api/v1/health` et la page d'accueil. En cas d'échec, l'image et le front précédents sont remis en service. Les migrations ne sont pas annulées : chaque migration doit rester compatible avec la version précédente du code.
+Une version est l'image `ghcr.io/tawounfouet/learn-focus-suite-api:<sha>` et l'archive du front construite avec `npm run build:release` (mode API réelle imposé), qui contient `version.json`. Le workflow refuse un commit absent de `main` ou sans CI verte, et échoue si l'environnement n'est pas provisionné. Le playbook télécharge l'image, applique les migrations (`alembic upgrade head`), redémarre l'API et le worker de la file des e-mails, publie le front, puis contrôle `https://<domaine>/api/v1/health`, la page d'accueil et le SHA servi par `version.json`. En cas d'échec, l'image et le front précédents sont remis en service. Les migrations ne sont pas annulées : chaque migration doit rester compatible avec la version précédente du code.
 
 ## Modifier l'infrastructure
 
@@ -185,6 +187,8 @@ systemctl list-timers 'pgbackrest-*'                          # prochaines exéc
 Restauration (serveur arrêté) : `sudo systemctl stop postgresql`, vider `/var/lib/postgresql/16/main`, puis `sudo -u postgres pgbackrest --stanza=learnhub --delta restore` (ajouter `--type=time --target="AAAA-MM-JJ HH:MM:SS+00"` pour un point précis), et `sudo systemctl start postgresql`.
 
 ## Bascule entre fournisseurs
+
+Les deux fournisseurs partagent le coffre de l'environnement : la clé `vault_outbox_encryption_key` doit rester la même, sinon les e-mails encore en file dans la sauvegarde ne pourraient pas être déchiffrés par la cible.
 
 Procédure de `docs/INFRA.md` (section 8), ici de Hetzner (`hetzner`) vers Azure (`azure`). Objectifs : 30 minutes d'interruption au plus, aucune donnée perdue. **À répéter d'abord sur `rehearsal`** (décision D4) ; les commandes sont les mêmes avec `ENV=production`.
 
