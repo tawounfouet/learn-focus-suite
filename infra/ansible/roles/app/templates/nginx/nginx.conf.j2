@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+# Configuration principale de Nginx (paquets nginx.org) ; le site est dans conf.d/learnhub.conf.
+load_module modules/ngx_http_acme_module.so;
+
+user nginx;
+worker_processes auto;
+error_log /var/log/nginx/error.log notice;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    server_tokens off;
+
+    log_format json escape=json '{"time":"$time_iso8601","remote":"$remote_addr","method":"$request_method",'
+                                '"uri":"$request_uri","status":$status,"bytes":$body_bytes_sent,'
+                                '"duration":$request_time,"agent":"$http_user_agent"}';
+    access_log /var/log/nginx/access.log json;
+
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    client_max_body_size 25m;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
+
+    # Module ACME : un résolveur DNS est obligatoire.
+    resolver {{ app_nginx_resolver | default('1.1.1.1 9.9.9.9') }} valid=300s;
+    resolver_timeout 5s;
+
+    include /etc/nginx/conf.d/*.conf;
+}

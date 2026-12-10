@@ -38,13 +38,16 @@ infra/
 │   │   ├── inventory/                inventaire Ansible du contrat (utilisé par chaque module de calcul)
 │   │   └── edge/                     DNS Cloudflare, compartiments R2 ; tests/
 │   ├── stacks/<env>/<racine>/        racines : staging, production, rehearsal × hetzner, azure, aws, gcp, digitalocean, edge
+│   ├── stacks/smoke/hetzner/         VM temporaires du workflow Variantes
 │   └── tests/check_contract.py       entrées et sorties identiques pour tous les modules de calcul
 └── ansible/
     ├── playbooks/
     │   ├── bootstrap.yml             premier passage, avec l'utilisateur initial du fournisseur
     │   ├── site.yml                  configuration complète (idempotente)
-    │   └── deploy.yml                déploiement d'une version
+    │   ├── deploy.yml                déploiement d'une version
+    │   └── migrate.yml               bascule entre fournisseurs
     ├── roles/{common,docker,postgres,app}/
+    ├── tests/render.yml              rendu des gabarits du rôle app, pour chaque variante
     └── inventories/<env>/
         ├── hosts.<fournisseur>.yml   VM (généré par Terraform)
         ├── group_vars/all/edge.yml   domaine, compartiments, fournisseur actif (généré par Terraform)
@@ -146,6 +149,7 @@ Dans GitHub, *Settings › Environments*, créer `staging`, `production` (relect
 | Variable | `DOMAIN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `DEPLOY_SSH_PUBLIC_KEY` | Valeurs des `terraform.tfvars` |
 | Variable | `ACTIVE_PROVIDER` | Fournisseur actif (`hetzner` par défaut) ; même valeur que `active_provider` de la racine `edge` |
 | Variable | `SSH_ALLOWED_CIDRS` (facultatif) | Ex. `["203.0.113.10/32"]` |
+| Variable | `ACME_EMAIL` (`rehearsal`) | Adresse Let's Encrypt du workflow *Variantes* |
 
 Si le paquet GHCR de l'image est privé, ajouter au coffre `vault_registry_username` et `vault_registry_token` (jeton `read:packages`).
 
@@ -169,7 +173,25 @@ Tests locaux, sans identifiants (fournisseurs simulés) : `make test` ; lint et 
 cd ansible && ansible-playbook -i inventories/<env>/hosts.<fournisseur>.yml playbooks/site.yml -e app_maintenance=true
 ```
 
-Caddy sert alors une page 503 pour tout le site, sauf `/api/v1/health`. Relancer avec `-e app_maintenance=false` pour revenir à la normale. Il sert pendant une bascule de fournisseur (`docs/INFRA.md`, section 8).
+Le proxy (Caddy ou Nginx) sert alors une page 503 pour tout le site, sauf `/api/v1/health`. Relancer avec `-e app_maintenance=false` pour revenir à la normale. Il sert pendant une bascule de fournisseur (`docs/INFRA.md`, section 8).
+
+## Variantes d'exécution (facultatives)
+
+Par défaut, l'API tourne dans Docker Compose derrière Caddy. Deux réglages, dans `group_vars/all/main.yml` de l'environnement, changent le moteur et le proxy ([ADR 0009](../docs/adr/0009-deploiement-systemd-sans-docker-en-option.md), [ADR 0010](../docs/adr/0010-nginx-en-option-traefik-ecarte.md)) :
+
+| `app_runtime` | `app_proxy` | Fonctionnement |
+| --- | --- | --- |
+| `docker` (défaut) | `caddy` (défaut) | API et Caddy dans Docker Compose |
+| `docker` | `nginx` | API dans Docker (publiée sur `127.0.0.1:8000`), Nginx installé sur la VM |
+| `systemd` | `caddy` | API en service systemd (`learnhub-api`), Caddy installé sur la VM ; pas de Docker |
+| `systemd` | `nginx` | API en service systemd, Nginx installé sur la VM ; pas de Docker |
+
+- **systemd** : chaque version est un dossier `/srv/learnhub/releases/<sha>` (code de `backend/`, environnement Python créé par `uv sync --frozen`) ; le lien `current` désigne la version en service. Le workflow *Déploiement* fournit l'archive du code (`git archive`) ; à la main : `-e app_backend_archive=<chemin>`.
+- **Nginx** : paquets de nginx.org (branche *mainline*) et module ACME officiel pour les certificats Let's Encrypt ; mêmes en-têtes, même repli SPA, même cache et même page de maintenance que le Caddyfile.
+- **Changer de variante** : modifier les deux réglages puis `make site` ; le rôle arrête l'ancien moteur ou l'ancien proxy. Le déploiement suivant remet la version en service avec le nouveau moteur.
+- **Fichier `VERSION`** : `/srv/learnhub/VERSION` contient la version en service, quelle que soit la variante (lu par `deploy.yml` pour le retour arrière et par `migrate.yml`).
+
+Contrôles : la CI rend les gabarits de chaque variante (`tests/render.yml`) et valide les Caddyfile et fichiers Compose obtenus. Chaque lundi, le workflow *Variantes* crée chez Hetzner une paire de VM par variante facultative, enchaîne `bootstrap`, `site`, mode maintenance et second déploiement, contrôle HTTPS, en-têtes et redirection, puis détruit tout. Il utilise l'environnement GitHub `rehearsal` (`HCLOUD_TOKEN`, jeton R2 de l'état, `CLOUDFLARE_ACCOUNT_ID`) et une variable `ACME_EMAIL` ; le domaine est `<ip>.sslip.io` et les secrets de l'application sont tirés au hasard. Une VM restée après un échec de runner se détruit avec `tofu destroy` dans `stacks/smoke/hetzner`, initialisée avec `-backend-config=key=smoke/<variante>/hetzner/terraform.tfstate`.
 
 ## Sauvegardes (production, répétition)
 

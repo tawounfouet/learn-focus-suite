@@ -1,4 +1,12 @@
 ---
+- name: Vérifier la variante d'exécution
+  ansible.builtin.assert:
+    that:
+      - app_runtime in ['docker', 'systemd']
+      - app_proxy in ['caddy', 'nginx']
+    fail_msg: "app_runtime vaut docker ou systemd ; app_proxy vaut caddy ou nginx (ADR 0009, 0010)."
+    quiet: true
+
 - name: Préparer le serveur applicatif
   ansible.builtin.import_tasks: setup.yml
 

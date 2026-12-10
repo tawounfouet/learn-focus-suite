@@ -1,0 +1,29 @@
+---
+# Code de backend/ (archive construite par la CI avec git archive) et environnement Python de
+# la version, créé par uv à partir de uv.lock, sans les dépendances de développement.
+
+- name: Créer le dossier de la version de l'API
+  ansible.builtin.file:
+    path: "{{ app_root }}/releases/{{ app_version }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0755"
+
+- name: Décompresser le code de l'API
+  ansible.builtin.unarchive:
+    src: "{{ app_backend_archive }}"
+    dest: "{{ app_root }}/releases/{{ app_version }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+
+- name: Installer les dépendances de l'API
+  ansible.builtin.command:
+    cmd: /opt/uv/bin/uv sync --frozen --no-dev --python python3
+    chdir: "{{ app_root }}/releases/{{ app_version }}"
+    creates: "{{ app_root }}/releases/{{ app_version }}/.venv/bin/uvicorn"
+  become: true
+  become_user: "{{ app_user }}"
+  environment:
+    UV_PYTHON_DOWNLOADS: never
+    UV_CACHE_DIR: "{{ app_root }}/.uv-cache"

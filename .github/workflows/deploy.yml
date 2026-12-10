@@ -65,7 +65,7 @@ jobs:
           cache-to: type=gha,mode=max
 
   front:
-    name: Build du front
+    name: Build du front et archive de l'API
     needs: target
     runs-on: ubuntu-latest
     steps:
@@ -79,10 +79,14 @@ jobs:
       - run: npm ci
       - run: npm run build:api
       - run: tar -C dist -czf front.tar.gz .
+      # Code de l'API pour le moteur systemd (ADR 0009) ; ignoré par le moteur docker.
+      - run: git archive --format=tar.gz -o backend.tar.gz HEAD:backend
       - uses: actions/upload-artifact@v4
         with:
           name: front
-          path: front.tar.gz
+          path: |
+            front.tar.gz
+            backend.tar.gz
           retention-days: 7
 
   deploy:
@@ -147,7 +151,8 @@ jobs:
         run: |
           ansible-playbook -i "$INVENTORY" playbooks/deploy.yml \
             -e app_version=${{ needs.target.outputs.sha }} \
-            -e app_front_archive="$RUNNER_TEMP/front.tar.gz"
+            -e app_front_archive="$RUNNER_TEMP/front.tar.gz" \
+            -e app_backend_archive="$RUNNER_TEMP/backend.tar.gz"
       - id: url
         if: steps.hosts.outputs.ready == 'true'
         run: |

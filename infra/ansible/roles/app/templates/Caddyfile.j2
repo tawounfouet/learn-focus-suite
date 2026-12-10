@@ -1,6 +1,6 @@
 # {{ ansible_managed }}
 {
-	email {$ACME_EMAIL}
+	email {{ app_acme_email }}
 }
 
 {{ app_domain_name }} {
@@ -21,11 +21,11 @@
 {% if app_maintenance | bool %}
 	# Mode maintenance : seule la santé de l'API reste joignable.
 	handle /api/v1/health {
-		reverse_proxy api:8000
+		reverse_proxy {{ app_api_upstream }}
 	}
 
 	handle {
-		root * /srv/web/maintenance
+		root * {{ app_web_root }}/maintenance
 		rewrite * /index.html
 		header Retry-After "600"
 		header Cache-Control "no-store"
@@ -36,12 +36,12 @@
 {% else %}
 	# API : même origine que le front, donc ni CORS ni cookie tiers.
 	handle /api/* {
-		reverse_proxy api:8000
+		reverse_proxy {{ app_api_upstream }}
 	}
 
 	# Front : fichiers statiques de la version en service, repli SPA.
 	handle {
-		root * /srv/web/current
+		root * {{ app_web_root }}/current
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		@pages not path /assets/*

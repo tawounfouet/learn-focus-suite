@@ -1,0 +1,17 @@
+---
+# Redémarre l'API (et le worker), quel que soit le moteur : utilisé par migrate.yml.
+- name: Démarrer l'API (docker)
+  ansible.builtin.command:
+    cmd: docker compose up -d api
+    chdir: "{{ app_root }}"
+  become: true
+  become_user: "{{ app_user }}"
+  when: app_runtime == 'docker'
+  changed_when: true
+
+- name: Démarrer l'API (systemd)
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+  loop: "{{ ['learnhub-api'] + (['learnhub-worker'] if app_worker_command | length > 0 else []) }}"
+  when: app_runtime == 'systemd'

@@ -57,16 +57,13 @@
           vars:
             app_maintenance: true
 
-        - name: Appliquer la configuration de Caddy
+        - name: Appliquer la configuration du proxy
           ansible.builtin.meta: flush_handlers
 
         - name: Arrêter l'API (plus aucune écriture)
-          ansible.builtin.command:
-            cmd: docker compose stop api
-            chdir: "{{ app_root | default('/srv/learnhub') }}"
-          become: true
-          become_user: "{{ deploy_user | default('deploy') }}"
-          changed_when: true
+          ansible.builtin.include_role:
+            name: app
+            tasks_from: stop_api
 
 - name: Source, base en lecture seule et dernier journal archivé
   hosts: "{{ migrate_from | default('aucun') }}_db"
@@ -99,12 +96,12 @@
       block:
         - name: Lire la version en service
           ansible.builtin.slurp:
-            src: "{{ app_root | default('/srv/learnhub') }}/.env"
-          register: migrate_source_env
+            src: "{{ app_root | default('/srv/learnhub') }}/VERSION"
+          register: migrate_source_version
 
-        - name: Retenir l'étiquette de l'image
+        - name: Retenir la version
           ansible.builtin.set_fact:
-            migrate_version: "{{ (migrate_source_env.content | b64decode | regex_search('LH_API_TAG=(\\S+)', '\\1'))[0] }}"
+            migrate_version: "{{ migrate_source_version.content | b64decode | trim }}"
 
         - name: Archiver le front en service
           community.general.archive:
@@ -119,16 +116,44 @@
             dest: "{{ playbook_dir }}/../.migrate/"
             flat: true
 
+        # Mode systemd de la source : son code d'API sert aussi à une cible en mode systemd.
+        - name: Chercher le code de l'API de la source
+          ansible.builtin.stat:
+            path: "{{ app_root | default('/srv/learnhub') }}/releases/{{ migrate_version }}/pyproject.toml"
+          register: migrate_source_backend
+
+        - name: Archiver le code de l'API de la source
+          community.general.archive:
+            path: "{{ app_root | default('/srv/learnhub') }}/releases/{{ migrate_version }}/*"
+            exclude_path:
+              - "{{ app_root | default('/srv/learnhub') }}/releases/{{ migrate_version }}/.venv"
+            dest: "/tmp/learnhub-backend-{{ migrate_version }}.tar.gz"
+            format: gz
+            mode: "0644"
+          when: migrate_source_backend.stat.exists
+
+        - name: Rapatrier l'archive du code de l'API
+          ansible.builtin.fetch:
+            src: "/tmp/learnhub-backend-{{ migrate_version }}.tar.gz"
+            dest: "{{ playbook_dir }}/../.migrate/"
+            flat: true
+          when: migrate_source_backend.stat.exists
+
 - name: Cible, déploiement de la même version
   hosts: "{{ migrate_to | default('aucun') }}_app"
   tasks:
     - name: Déployer la version de la source
       ansible.builtin.include_role:
         name: app
-      # En recover, -e app_version et -e app_front_archive l'emportent sur ces valeurs.
+      # En recover, -e app_version, -e app_front_archive (et -e app_backend_archive en mode
+      # systemd) l'emportent sur ces valeurs. Cible en mode systemd et source en mode docker :
+      # donner -e app_backend_archive (git archive de backend/ à cette version).
       vars:
         app_version: "{{ hostvars[groups[migrate_from ~ '_app'][0]].migrate_version }}"
         app_front_archive: "{{ playbook_dir }}/../.migrate/learnhub-front-{{ app_version }}.tar.gz"
+        app_backend_archive: >-
+          {{ (playbook_dir ~ '/../.migrate/learnhub-backend-' ~ app_version ~ '.tar.gz')
+             if hostvars[groups[migrate_from ~ '_app'][0]].migrate_source_backend.stat.exists | default(false) else '' }}
         app_maintenance: false
         # Le domaine pointe encore vers la source : contrôles internes seulement.
         app_external_check: false
@@ -190,15 +215,12 @@
     - name: Finaliser la bascule
       when: migrate_phase == 'finalize'
       block:
-        # Caddy n'a pas pu obtenir de certificat tant que le domaine pointait vers la source :
+        # Le proxy n'a pas pu obtenir de certificat tant que le domaine pointait vers la source :
         # un redémarrage relance aussitôt la demande.
-        - name: Redémarrer Caddy
-          ansible.builtin.command:
-            cmd: docker compose restart caddy
-            chdir: "{{ app_root | default('/srv/learnhub') }}"
-          become: true
-          become_user: "{{ deploy_user | default('deploy') }}"
-          changed_when: true
+        - name: Redémarrer le proxy
+          ansible.builtin.include_role:
+            name: app
+            tasks_from: restart_proxy
 
         - name: Contrôler l'API par le domaine
           ansible.builtin.uri:
@@ -258,16 +280,13 @@
           vars:
             app_maintenance: false
 
-        - name: Appliquer la configuration de Caddy
+        - name: Appliquer la configuration du proxy
           ansible.builtin.meta: flush_handlers
 
         - name: Redémarrer l'API
-          ansible.builtin.command:
-            cmd: docker compose up -d api
-            chdir: "{{ app_root | default('/srv/learnhub') }}"
-          become: true
-          become_user: "{{ deploy_user | default('deploy') }}"
-          changed_when: true
+          ansible.builtin.include_role:
+            name: app
+            tasks_from: start_api
 
         - name: Contrôler la source par le domaine
           ansible.builtin.uri:

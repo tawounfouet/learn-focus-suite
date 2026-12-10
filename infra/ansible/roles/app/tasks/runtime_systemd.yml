@@ -1,0 +1,69 @@
+---
+# Moteur systemd (ADR 0009) : une version par dossier releases/<version>, avec son environnement
+# Python créé par uv depuis uv.lock ; le lien current désigne la version en service.
+
+- name: Vérifier si un déploiement Docker existe
+  ansible.builtin.stat:
+    path: "{{ app_root }}/compose.yml"
+  register: app_compose_present
+
+- name: Arrêter les conteneurs du mode docker
+  ansible.builtin.command:
+    cmd: docker compose down
+    chdir: "{{ app_root }}"
+    removes: "{{ app_root }}/compose.yml"
+  become: true
+  become_user: "{{ app_user }}"
+  when: app_compose_present.stat.exists
+  changed_when: true
+
+- name: Retirer le fichier Compose
+  ansible.builtin.file:
+    path: "{{ app_root }}/compose.yml"
+    state: absent
+
+- name: Installer Python et venv
+  ansible.builtin.apt:
+    name: [python3, python3-venv]
+    state: present
+
+- name: Créer l'utilisateur des services
+  ansible.builtin.user:
+    name: "{{ app_service_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /nonexistent
+    create_home: false
+
+- name: Installer uv
+  ansible.builtin.pip:
+    name: "{{ app_uv_spec }}"
+    virtualenv: /opt/uv
+    virtualenv_command: python3 -m venv
+
+- name: Installer les services systemd
+  ansible.builtin.template:
+    src: "systemd/{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ ['learnhub-api.service'] + (['learnhub-worker.service'] if app_worker_command | length > 0 else []) }}"
+  register: app_units
+
+# Rechargement à chaque passage : sans effet sur les services et sans coût.
+- name: Recharger systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  changed_when: false
+
+- name: Appliquer la configuration à la version en service
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+    enabled: true
+  loop: "{{ ['learnhub-api'] + (['learnhub-worker'] if app_worker_command | length > 0 else []) }}"
+  when:
+    - app_release_marker.stat.exists
+    - app_version | length == 0
+    - app_units is changed or app_env_file is changed
