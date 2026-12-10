@@ -26,7 +26,6 @@
         app_domain: learnhub.example.com
         acme_email: ops@example.com
         lh_environment: staging
-        app_worker_command: "procrastinate worker"
 
     - name: Créer le dossier de rendu
       ansible.builtin.file:
@@ -68,6 +67,8 @@
         that:
           - ('caddy' in render_compose.services) == (app_proxy_in_container | bool)
           - ('ports' in render_compose.services.api) != (app_proxy_in_container | bool)
+          # Worker de la file des e-mails présent quelle que soit la variante.
+          - "'outbox-worker' in render_compose.services"
 
     - name: Contrôler le mode maintenance de Nginx
       ansible.builtin.assert:
@@ -84,3 +85,4 @@
         that:
           - "'--host 127.0.0.1 --port 8000' in render_unit"
           - "'EnvironmentFile=/srv/learnhub/api.env' in render_unit"
+          - "'.venv/bin/python -m app.scripts.outbox_worker' in lookup('ansible.builtin.file', render_dir ~ '/learnhub-worker.service')"

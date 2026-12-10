@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     login_max_failures: int = 10
     login_lock_seconds: int = 15 * 60
 
+    # Clé séparée pour chiffrer les emails en outbox (pgcrypto) : obligatoire hors développement.
+    outbox_encryption_key: SecretStr | None = None
+
     # E-mails : Mailpit (SMTP) en local, Resend en recette et en production.
     mail_provider: Literal["smtp", "resend"] = "smtp"
     mail_from: str = "LearnHub <no-reply@learnhub.local>"
@@ -91,6 +94,12 @@ class Settings(BaseSettings):
         return self.environment in ("preview", "staging", "production")
 
     @property
+    def captcha_required(self) -> bool:
+        """CAPTCHA exigé en recette et en production (LFS-RM-001). Pas en preview : les aperçus
+        sont réservés à l'équipe (authentification Vercel) et ne reçoivent pas d'inscriptions publiques."""
+        return self.environment in ("staging", "production")
+
+    @property
     def effective_tasks_mode(self) -> Literal["background", "inline"]:
         if self.tasks_mode is not None:
             return self.tasks_mode
@@ -116,6 +125,15 @@ def get_settings() -> Settings:
     settings = Settings()
     if settings.is_production_like and settings.secret_key.get_secret_value().startswith("dev-secret"):
         raise RuntimeError("LH_SECRET_KEY doit être défini en recette et en production.")
+    # Un environnement exposé ne peut jamais accepter des inscriptions sans CAPTCHA configuré.
+    if settings.captcha_required and not settings.captcha_enabled:
+        raise RuntimeError(
+            "LH_CAPTCHA_API_KEY et LH_CAPTCHA_SITEKEY sont obligatoires en recette et en production."
+        )
+    if settings.is_production_like and (
+        settings.outbox_encryption_key is None or len(settings.outbox_encryption_key.get_secret_value()) < 32
+    ):
+        raise RuntimeError("LH_OUTBOX_ENCRYPTION_KEY doit contenir au moins 32 caractères.")
     if settings.mail_provider == "resend" and settings.resend_api_key is None:
         raise RuntimeError("LH_RESEND_API_KEY est requise avec LH_MAIL_PROVIDER=resend.")
     return settings

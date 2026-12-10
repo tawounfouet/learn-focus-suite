@@ -44,6 +44,21 @@ services:
       timeout: 3s
       retries: 6
       start_period: 10s
+
+  # File des e-mails (LFS-RM-002) : envoi, nouvelles tentatives, reprise après arrêt.
+  outbox-worker:
+    image: ${LH_API_IMAGE:?}:${LH_API_TAG:?}
+    command: ["python", "-m", "app.scripts.outbox_worker"]
+    restart: unless-stopped
+    env_file: [api.env]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      api:
+        condition: service_healthy
 {% if app_proxy_in_container | bool %}
 
 volumes:

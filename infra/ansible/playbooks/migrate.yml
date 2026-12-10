@@ -60,7 +60,9 @@
         - name: Appliquer la configuration du proxy
           ansible.builtin.meta: flush_handlers
 
-        - name: Arrêter l'API (plus aucune écriture)
+        # Le worker de la file des e-mails écrit aussi dans la base : arrêté avec l'API.
+        # Les e-mails en attente partent avec la sauvegarde et repartent de la cible.
+        - name: Arrêter l'API et le worker (plus aucune écriture)
           ansible.builtin.include_role:
             name: app
             tasks_from: stop_api
@@ -283,7 +285,7 @@
         - name: Appliquer la configuration du proxy
           ansible.builtin.meta: flush_handlers
 
-        - name: Redémarrer l'API
+        - name: Redémarrer l'API et le worker
           ansible.builtin.include_role:
             name: app
             tasks_from: start_api

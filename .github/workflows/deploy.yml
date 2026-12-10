@@ -39,9 +39,43 @@ jobs:
           echo "environment=$env" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
+  eligibility:
+    name: Vérifier le commit et la CI de la release
+    needs: target
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+          fetch-depth: 0
+      - name: Exiger un commit de main validé par la CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$RELEASE_SHA" origin/main; then
+            echo "::error::Release refusée : le commit $RELEASE_SHA n'appartient pas à main."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE_SHA&per_page=100" \
+            | jq -e --arg sha "$RELEASE_SHA" '
+                [.workflow_runs[] | select(
+                  .head_sha == $sha and .head_branch == "main" and
+                  .event == "push" and .conclusion == "success"
+                )] | length > 0
+              ' >/dev/null || {
+                echo "::error::Aucune CI réussie de main trouvée pour le SHA $RELEASE_SHA."
+                exit 1
+              }
+
   image:
     name: Image de l'API
-    needs: target
+    needs: [target, eligibility]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -66,7 +100,7 @@ jobs:
 
   front:
     name: Build du front et archive de l'API
-    needs: target
+    needs: [target, eligibility]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +111,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build:api
+      - name: Build release (mode API réelle imposé)
+        env:
+          VITE_API: http
+        run: npm run build:release
+      - name: Inscrire le SHA et le mode de build dans l'artefact servi
+        env:
+          RELEASE_SHA: ${{ needs.target.outputs.sha }}
+          RELEASE_RUN_ID: ${{ github.run_id }}
+        run: |
+          printf '{"commit_sha":"%s","build_mode":"http","release_id":"%s"}\n' \
+            "$RELEASE_SHA" "$RELEASE_RUN_ID" > dist/version.json
       - run: tar -C dist -czf front.tar.gz .
       # Code de l'API pour le moteur systemd (ADR 0009) ; ignoré par le moteur docker.
       - run: git archive --format=tar.gz -o backend.tar.gz HEAD:backend
@@ -91,7 +135,7 @@ jobs:
 
   deploy:
     name: Déploiement (${{ needs.target.outputs.environment }})
-    needs: [target, image, front]
+    needs: [target, eligibility, image, front]
     runs-on: ubuntu-latest
     environment:
       name: ${{ needs.target.outputs.environment }}
@@ -113,12 +157,16 @@ jobs:
       - id: hosts
         name: Vérifier l'inventaire
         run: |
-          if grep -q ansible_host "$INVENTORY" 2>/dev/null && [ -f "inventories/${{ needs.target.outputs.environment }}/group_vars/all/edge.yml" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::$INVENTORY vide ou edge.yml absent : l'environnement n'est pas encore créé, déploiement ignoré."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
+          # Un déploiement vers un environnement non créé échoue (LFS-RM-004) : jamais de faux succès.
+          if ! grep -Eq '^[[:space:]]+ansible_host:' "$INVENTORY" 2>/dev/null; then
+            echo "::error::Déploiement refusé : $INVENTORY vide ou absent (environnement non provisionné chez ${{ vars.ACTIVE_PROVIDER || 'hetzner' }})."
+            exit 1
           fi
+          if [ ! -f "inventories/${{ needs.target.outputs.environment }}/group_vars/all/edge.yml" ]; then
+            echo "::error::Déploiement refusé : edge.yml absent (racine edge non appliquée)."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         if: steps.hosts.outputs.ready == 'true'
         with:

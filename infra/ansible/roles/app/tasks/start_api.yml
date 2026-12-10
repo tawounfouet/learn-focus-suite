@@ -2,7 +2,7 @@
 # Redémarre l'API (et le worker), quel que soit le moteur : utilisé par migrate.yml.
 - name: Démarrer l'API (docker)
   ansible.builtin.command:
-    cmd: docker compose up -d api
+    cmd: docker compose up -d api outbox-worker
     chdir: "{{ app_root }}"
   become: true
   become_user: "{{ app_user }}"

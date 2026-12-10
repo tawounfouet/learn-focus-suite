@@ -5,9 +5,8 @@ Deux transports, choisis par `LH_MAIL_PROVIDER` :
 - `resend` : API HTTP de Resend en recette et en production (`LH_RESEND_API_KEY`).
 Avec `LH_MAIL_REDIRECT_TO` (aperçus), tout e-mail part vers cette seule adresse.
 
-Chaque e-mail part en texte et en HTML. Un échec d'envoi est journalisé mais ne fait jamais
-échouer la requête : l'utilisateur peut redemander l'e-mail. En J1, l'envoi se fait en tâche de
-fond après la validation de la transaction ; la file procrastinate (jalon J2) le rendra persistant.
+Chaque e-mail part en texte et en HTML. Un échec d'envoi est journalisé et
+provoque une nouvelle tentative via l'outbox durable PostgreSQL (LFS-RM-002).
 """
 
 import asyncio
@@ -41,7 +40,7 @@ class Mail:
 
 
 class Mailer(Protocol):
-    async def send(self, mail: Mail) -> None: ...
+    async def send(self, mail: Mail) -> bool: ...
 
 
 # ---------- Rendu HTML ----------
@@ -80,7 +79,7 @@ def render_html(mail: Mail) -> str:
 
 
 class SmtpMailer:
-    async def send(self, mail: Mail) -> None:
+    async def send(self, mail: Mail) -> bool:
         settings = get_settings()
         message = EmailMessage()
         message["From"] = settings.mail_from
@@ -101,8 +100,10 @@ class SmtpMailer:
                 local_hostname=settings.smtp_local_hostname,
                 timeout=10,
             )
+            return True
         except (aiosmtplib.SMTPException, OSError):
-            log.exception("Échec d'envoi SMTP de l'e-mail « %s »", mail.subject)
+            log.error("Échec d'envoi SMTP de l'e-mail « %s »", mail.subject)
+            return False
 
 
 # ---------- Resend (recette et production) ----------
@@ -117,11 +118,11 @@ class ResendMailer:
         self._transport = transport  # remplacé dans les tests
         self._base_delay = base_delay
 
-    async def send(self, mail: Mail) -> None:
+    async def send(self, mail: Mail) -> bool:
         settings = get_settings()
         if settings.resend_api_key is None:
             log.error("LH_RESEND_API_KEY manquante : e-mail « %s » non envoyé", mail.subject)
-            return
+            return False
         payload: dict[str, object] = {
             "from": settings.mail_from,
             "to": [mail.to],
@@ -149,7 +150,7 @@ class ResendMailer:
                         log.info(
                             "E-mail « %s » envoyé par Resend (%s)", mail.subject, response.json().get("id")
                         )
-                        return
+                        return True
                     if response.status_code != 429 and response.status_code < 500:
                         # Erreur définitive (clé invalide, domaine non vérifié, adresse refusée…).
                         log.error(
@@ -158,13 +159,14 @@ class ResendMailer:
                             response.status_code,
                             response.text[:300],
                         )
-                        return
+                        return False
                     retry_after = _retry_after(response)
                     reason = f"HTTP {response.status_code}"
                 if attempt == self.MAX_ATTEMPTS:
                     log.error("Échec d'envoi Resend de l'e-mail « %s » : %s", mail.subject, reason)
-                    return
+                    return False
                 await asyncio.sleep(retry_after or self._base_delay * 2 ** (attempt - 1))
+        return False
 
 
 def _retry_after(response: httpx.Response) -> float | None:
@@ -183,8 +185,9 @@ class MemoryMailer:
     def __init__(self) -> None:
         self.outbox: list[Mail] = []
 
-    async def send(self, mail: Mail) -> None:
+    async def send(self, mail: Mail) -> bool:
         self.outbox.append(mail)
+        return True
 
 
 class RedirectMailer:
@@ -194,8 +197,10 @@ class RedirectMailer:
         self._inner = inner
         self._address = address
 
-    async def send(self, mail: Mail) -> None:
-        await self._inner.send(replace(mail, to=self._address, subject=f"[pour {mail.to}] {mail.subject}"))
+    async def send(self, mail: Mail) -> bool:
+        return await self._inner.send(
+            replace(mail, to=self._address, subject=f"[pour {mail.to}] {mail.subject}")
+        )
 
 
 def get_mailer() -> Mailer:

@@ -1,7 +1,8 @@
 # Aperçus de pull request (docs/INFRA.md, section 3.2 ; ADR 0006) : un projet Vercel et un projet
 # Neon dédiés. Chaque PR y reçoit une branche Neon et un déploiement, créés et supprimés par le
 # workflow Aperçu (.github/workflows/preview.yml). Exception assumée au principe P1 : rien ici ne
-# sert à la recette, à la production ni à la bascule entre fournisseurs.
+# sert à la recette, à la production ni à la bascule entre fournisseurs. Pas de CAPTCHA : les
+# aperçus sont réservés à l'équipe Vercel (décision du 10/12/2026, LFS-RM-001).
 
 # Pas de dépôt Git relié : c'est GitHub Actions qui déploie, après les migrations.
 resource "vercel_project" "preview" {
@@ -37,6 +38,12 @@ resource "random_password" "secret_key" {
   special = false
 }
 
+# Clé de chiffrement de la file des e-mails (outbox), exigée hors développement.
+resource "random_password" "outbox_encryption_key" {
+  length  = 64
+  special = false
+}
+
 locals {
   # Réglages communs à tous les aperçus. LH_DATABASE_URL est propre à chaque déploiement
   # (branche Neon de la PR) : le workflow la passe à « vercel deploy ».
@@ -65,6 +72,14 @@ resource "vercel_project_environment_variable" "secret_key" {
   project_id = vercel_project.preview.id
   key        = "LH_SECRET_KEY"
   value      = random_password.secret_key.result
+  target     = ["preview"]
+  sensitive  = true
+}
+
+resource "vercel_project_environment_variable" "outbox_encryption_key" {
+  project_id = vercel_project.preview.id
+  key        = "LH_OUTBOX_ENCRYPTION_KEY"
+  value      = random_password.outbox_encryption_key.result
   target     = ["preview"]
   sensitive  = true
 }

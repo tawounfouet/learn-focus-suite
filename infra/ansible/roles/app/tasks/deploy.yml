@@ -40,6 +40,20 @@
     owner: "{{ app_user }}"
     group: "{{ app_user }}"
 
+# Avant toute bascule : le front doit être un build de release (VITE_API=http) de cette version.
+- name: Lire l'identité du front à publier
+  ansible.builtin.slurp:
+    src: "{{ app_root }}/web/releases/{{ app_version }}/version.json"
+  register: app_front_metadata
+
+- name: Vérifier l'identité du front à publier
+  ansible.builtin.assert:
+    that:
+      - (app_front_metadata.content | b64decode | from_json).commit_sha | default('') == app_version
+      - (app_front_metadata.content | b64decode | from_json).build_mode | default('') == 'http'
+    fail_msg: "L'archive du front n'est pas le build de release de {{ app_version }} (version.json)."
+    quiet: true
+
 - name: Préparer l'API de la nouvelle version
   ansible.builtin.include_tasks: "prepare_{{ app_runtime }}.yml"
 
@@ -88,6 +102,19 @@
         return_content: true
       register: app_index
       failed_when: app_index.status != 200 or '<div id="root">' not in app_index.content
+
+    # Pendant une bascule (migrate.yml), le domaine désigne encore l'ancien fournisseur.
+    - name: Vérifier l'identité de la release exposée
+      when: app_external_check | bool
+      ansible.builtin.uri:
+        url: "https://{{ app_domain_name }}/version.json"
+        return_content: true
+        status_code: 200
+      register: app_release_metadata
+      failed_when: >-
+        app_release_metadata.status != 200 or
+        app_release_metadata.json.commit_sha | default('') != app_version or
+        app_release_metadata.json.build_mode | default('') != 'http'
 
   rescue:
     - name: Remettre la version précédente en service

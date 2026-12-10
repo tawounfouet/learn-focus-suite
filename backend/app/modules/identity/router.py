@@ -29,6 +29,7 @@ from app.modules.identity.schemas import (
     SessionOut,
     TokenIn,
 )
+from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
 
@@ -61,9 +62,14 @@ def _clear_session_cookie(response: Response) -> None:
     )
 
 
-def _send_later(tasks: TaskQueue, mailer: Mailer, mail: Mail) -> None:
-    # La file ne part qu'après la validation de la transaction (app.core.tasks).
-    tasks.enqueue(mailer.send, mail)
+async def _send_later(
+    db: DbSession, tasks: TaskQueue, mailer: Mailer, mail: Mail, *, ttl_seconds: int
+) -> None:
+    # L'événement est créé dans la transaction métier (outbox durable, LFS-RM-002). La file des
+    # tâches accélère l'envoi une fois la transaction validée : après la réponse sur un serveur,
+    # avant la réponse sur Vercel (aucun worker permanent) ; le worker reprend les échecs.
+    event_id = await enqueue_mail(db, mail, ttl_seconds=ttl_seconds)
+    tasks.enqueue(process_outbox_batch, mailer, only_id=event_id)
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=MeOut)
@@ -75,7 +81,7 @@ async def register(
     tasks: Tasks,
     mailer: MailerDep,
 ) -> MeOut:
-    limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
+    await limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
     await verify_captcha(body.captcha_token)
     user = await service.register(
         db,
@@ -89,14 +95,20 @@ async def register(
         db, user, remember=False, ip=client_ip(request), user_agent=request.headers.get("user-agent")
     )
     token = await service.issue_email_token(db, user, EmailTokenPurpose.VERIFY)
-    _send_later(tasks, mailer, service.verification_mail(user, token))
+    await _send_later(
+        db,
+        tasks,
+        mailer,
+        service.verification_mail(user, token),
+        ttl_seconds=get_settings().verify_token_ttl,
+    )
     _set_session_cookie(response, opened.token, remember=False)
     return service.me_out(user, opened.session)
 
 
 @router.post("/auth/login", response_model=MeOut)
 async def login(body: LoginIn, request: Request, response: Response) -> MeOut:
-    limiter.hit(f"login:{client_ip(request)}", limit=10, window_s=60)
+    await limiter.hit(f"login:{client_ip(request)}", limit=10, window_s=60)
     # Transaction gérée ici : le compteur d'échecs doit être enregistré même si la connexion échoue.
     failure: ApiError | None = None
     opened: service.NewSession | None = None
@@ -137,21 +149,33 @@ async def verify_email(body: TokenIn, db: DbSession) -> None:
 async def resend_verification(auth: CurrentAuth, db: DbSession, tasks: Tasks, mailer: MailerDep) -> None:
     if auth.user.email_verified_at is not None:
         raise ApiError("conflict", 409, "Votre adresse e-mail est déjà vérifiée.")
-    limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
+    await limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
     token = await service.issue_email_token(db, auth.user, EmailTokenPurpose.VERIFY)
-    _send_later(tasks, mailer, service.verification_mail(auth.user, token))
+    await _send_later(
+        db,
+        tasks,
+        mailer,
+        service.verification_mail(auth.user, token),
+        ttl_seconds=get_settings().verify_token_ttl,
+    )
 
 
 @router.post("/auth/password/forgot", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
     body: PasswordForgotIn, request: Request, db: DbSession, tasks: Tasks, mailer: MailerDep
 ) -> None:
-    limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
+    await limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
     user = await service.find_user_by_email(db, str(body.email).lower())
     # Même réponse que le compte existe ou non : on ne révèle pas les adresses inscrites.
     if user is not None and user.status is UserStatus.ACTIVE:
         token = await service.issue_email_token(db, user, EmailTokenPurpose.RESET)
-        _send_later(tasks, mailer, service.reset_mail(user, token))
+        await _send_later(
+            db,
+            tasks,
+            mailer,
+            service.reset_mail(user, token),
+            ttl_seconds=get_settings().reset_token_ttl,
+        )
 
 
 @router.post("/auth/password/reset", status_code=status.HTTP_204_NO_CONTENT)
@@ -159,7 +183,13 @@ async def reset_password(
     body: PasswordResetIn, response: Response, db: DbSession, tasks: Tasks, mailer: MailerDep
 ) -> None:
     user = await service.reset_password(db, body.token, body.password)
-    _send_later(tasks, mailer, service.password_changed_mail(user))
+    await _send_later(
+        db,
+        tasks,
+        mailer,
+        service.password_changed_mail(user),
+        ttl_seconds=48 * 3600,
+    )
     _clear_session_cookie(response)
 
 
@@ -195,8 +225,7 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
         await db.scalars(
             select(UserSession)
             .where(UserSession.user_id == auth.user.id)
-            .order_by(UserSession.created_at.desc())
-            .limit(100)
+            .order_by(UserSession.created_at.desc(), UserSession.id.desc())
         )
     ).all()
     return ExportOut(

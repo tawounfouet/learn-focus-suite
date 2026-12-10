@@ -21,8 +21,9 @@ app_web_root: "{{ '/srv/web' if app_proxy_in_container | bool else app_root ~ '/
 app_service_user: learnhub
 app_uv_spec: uv
 app_backend_archive: ""
-# Commande du worker (procrastinate, jalon J2) ; vide : pas de service worker.
-app_worker_command: ""
+# Mode systemd : commande du worker de la file des e-mails (LFS-RM-002), relative à .venv/bin ;
+# vide : pas de service worker.
+app_worker_command: "python -m app.scripts.outbox_worker"
 
 # Image de l'API construite par la CI ; l'étiquette est le SHA du commit.
 app_image: ghcr.io/tawounfouet/learn-focus-suite-api
@@ -52,6 +53,7 @@ app_seed_password: ""
 # Variables d'environnement de l'API (préfixe LH_).
 app_database_url: ""
 app_secret_key: ""
+app_outbox_encryption_key: ""
 app_mail_provider: resend
 app_mail_from: "LearnHub <no-reply@{{ app_domain }}>"
 app_mail_reply_to: ""
