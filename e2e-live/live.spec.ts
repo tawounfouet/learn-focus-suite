@@ -56,11 +56,11 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
   await expect(page).toHaveURL(/\/catalog$/);
 
   // 8 cours publiés dans les données de démonstration (le brouillon et le cours en revue sont exclus).
-  await expect(page.getByText(/^8\s+cours trouvés$/)).toBeVisible();
+  await expect(page.getByText(/^8\s+cours affichés$/)).toBeVisible();
   await expect(page.getByText("Deep learning")).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Rechercher dans le catalogue" }).fill("pandas");
-  await expect(page.getByText(/^1\s+cours trouvé$/)).toBeVisible();
+  await expect(page.getByText(/^1\s+cours affiché$/)).toBeVisible();
   await page
     .getByRole("link", { name: /Python pour la data science/ })
     .first()

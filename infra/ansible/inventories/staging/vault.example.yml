@@ -11,15 +11,19 @@ vault_database_url: postgresql+asyncpg://learnhub:<mot de passe>@<hôte neon>/le
 # python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 vault_secret_key: <au moins 32 caractères aléatoires>
 
+# Clé de chiffrement de la file des e-mails (outbox, pgcrypto), distincte de la précédente :
+# python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+vault_outbox_encryption_key: <au moins 32 caractères aléatoires>
+
 vault_resend_api_key: <clé API Resend>
 vault_mail_from: LearnHub <no-reply@example.com>
 
 # Mot de passe des comptes de démonstration (seed).
 vault_seed_password: <mot de passe>
 
-# Facultatif : Friendly Captcha.
-# vault_captcha_api_key: <clé>
-# vault_captcha_sitekey: <clé du site>
+# Friendly Captcha, obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
+vault_captcha_api_key: <clé>
+vault_captcha_sitekey: <clé du site>
 
 # Facultatif : si le paquet GHCR de l'image est privé (jeton read:packages).
 # vault_registry_username: <compte GitHub>

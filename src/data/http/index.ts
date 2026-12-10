@@ -76,6 +76,37 @@ export function toUser(me: Schemas["MeOut"] | Schemas["ProfileOut"]): User {
 
 // ---------- Fonctions disponibles ----------
 
+export interface CatalogPageFilters {
+  q?: string;
+  category?: string;
+  level?: "beginner" | "intermediate" | "advanced";
+  free?: boolean;
+  sort?: "popular" | "rating" | "recent" | "price_asc" | "price_desc";
+  cursor?: string;
+}
+
+export async function fetchCatalogPage(filters: CatalogPageFilters) {
+  const page = await unwrap(
+    client.GET("/api/v1/courses", {
+      params: {
+        query: {
+          limit: 20,
+          cursor: filters.cursor,
+          q: filters.q,
+          category: filters.category,
+          level: filters.level,
+          free: filters.free,
+          sort: filters.sort,
+        },
+      },
+    }),
+  );
+  return {
+    items: page.items.map((card) => toSummary(card)),
+    nextCursor: page.nextCursor ?? undefined,
+  };
+}
+
 async function listCatalog() {
   // Le catalogue est filtré côté écran : on charge toutes les pages (50 cours par page).
   const items: (CourseSummary & LearnerProgress)[] = [];
