@@ -111,7 +111,7 @@ gantt
 - [ ] Leçons publiques consultables sans compte, avec vidéo YouTube chargée au clic (`youtube-nocookie.com`) — API et lecteur prêts (aperçu gratuit pour un utilisateur connecté) ; reste l'accès visiteur dans le front
 - [x] Inscription aux cours gratuits (R2), statut d'inscription actif ou révoqué
 - [x] Contenu des leçons, ressources, quiz corrigés côté serveur (`answer_index` jamais envoyé au navigateur)
-- [ ] Progression (`lesson_progress`), leçon à reprendre, minutes par jour local (`activity_daily`), séries de jours par fuseau (R4, R5, R7)
+- [x] Progression (`lesson_progress`), leçon à reprendre, minutes par jour local (`activity_daily`), séries de jours par fuseau (R4, R5, R7) — la série s'affichera avec le tableau de bord
 - [ ] Achèvement et certificats : numéro par séquence, code de vérification public, PDF généré par le worker (R6)
 - [ ] Commentaires et réponses, suppression logique
 - [ ] Avis et notes : un avis par apprenant et par cours, moyenne affichée à partir de 3 avis (R12)

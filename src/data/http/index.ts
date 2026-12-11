@@ -1,5 +1,6 @@
 import * as mock from "@/data/api";
 import type {
+  CompletionResult,
   CourseDetail,
   CourseSummary,
   LearnerProgress,
@@ -59,21 +60,29 @@ function toCourse(c: Schemas["CourseOut"], moduleIds: string[] = []): Course {
   };
 }
 
-function toEnrollment(e: Schemas["EnrollmentOut"], courseId: string): Enrollment {
+function toEnrollment(
+  e: Schemas["EnrollmentOut"],
+  courseId: string,
+  completedLessonIds: string[] = [],
+): Enrollment {
   return {
     id: e.id,
     userId: "",
     courseId,
     enrolledAt: e.enrolledAt,
-    // Leçons terminées : jalon J2, lot 3 (progression).
-    completedLessonIds: [],
+    // Connues seulement avec le détail du cours (`completed` de chaque leçon) ; ailleurs, le nombre suffit.
+    completedLessonIds,
     lastLessonId: e.lastLessonId ?? undefined,
     lastActivityAt: e.enrolledAt,
     completedAt: e.completedAt ?? undefined,
   };
 }
 
-function toSummary(card: Schemas["CourseCardOut"], moduleIds?: string[]): CourseSummary & LearnerProgress {
+function toSummary(
+  card: Schemas["CourseCardOut"],
+  moduleIds?: string[],
+  completedLessonIds?: string[],
+): CourseSummary & LearnerProgress {
   return {
     course: toCourse(card.course, moduleIds),
     instructor: toPublicUser(card.instructor),
@@ -82,7 +91,7 @@ function toSummary(card: Schemas["CourseCardOut"], moduleIds?: string[]): Course
     learnerCount: card.learnerCount,
     enrollment:
       card.enrollment && card.enrollment.status === "active"
-        ? toEnrollment(card.enrollment, card.course.id)
+        ? toEnrollment(card.enrollment, card.course.id, completedLessonIds)
         : undefined,
     progress: card.progress ?? 0,
     completed: card.completed ?? 0,
@@ -178,10 +187,12 @@ async function getCourseDetail(courseId: string): Promise<CourseDetail> {
       resources: [],
     })),
   }));
+  const completedLessonIds = d.modules.flatMap((m) => m.lessons.filter((l) => l.completed).map((l) => l.id));
   return {
     ...toSummary(
       d,
       modules.map((m) => m.id),
+      completedLessonIds,
     ),
     modules,
     lessonIds: d.lessonIds,
@@ -297,6 +308,31 @@ async function setLastLesson(_userId: string, courseId: string, lessonId: string
   return null;
 }
 
+async function setLessonCompleted(
+  _userId: string,
+  courseId: string,
+  lessonId: string,
+  completed: boolean,
+): Promise<CompletionResult> {
+  const r = await unwrap(
+    client.PUT("/api/v1/me/courses/{course_ref}/lessons/{lesson_id}/completion", {
+      params: { path: { course_ref: courseId, lesson_id: lessonId } },
+      body: { completed },
+    }),
+  );
+  // L'inscription complète se relit avec le cours (toutes les requêtes sont invalidées après une mutation).
+  const enrollment: Enrollment = {
+    id: "",
+    userId: "",
+    courseId,
+    enrolledAt: "",
+    completedLessonIds: [],
+    lastLessonId: lessonId,
+    lastActivityAt: new Date().toISOString(),
+  };
+  return { enrollment, courseCompleted: r.courseCompleted, certificateId: r.certificateId ?? undefined };
+}
+
 const AVAILABLE = {
   listCatalog,
   getCourseDetail,
@@ -309,6 +345,7 @@ const AVAILABLE = {
   getLesson,
   getPlayback,
   submitQuizAttempt,
+  setLessonCompleted,
 };
 
 // ---------- Fonctions à venir ----------

@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -29,6 +29,7 @@ from app.modules.identity.models import (
     UserStatus,
 )
 from app.modules.identity.schemas import MeOut, PreferencesOut, ProfileOut
+from app.modules.learning.models import ActivityDaily
 
 # Mise à jour de `last_seen_at` au plus toutes les 5 minutes, pour éviter une écriture par requête.
 SESSION_TOUCH_INTERVAL = timedelta(minutes=5)
@@ -362,3 +363,5 @@ async def anonymize(db: AsyncSession, user: User) -> None:
     user.anonymized_at = now
     await revoke_user_sessions(db, user.id)
     await db.execute(update(EmailToken).where(EmailToken.user_id == user.id).values(used_at=now))
+    # Historique d'activité quotidienne : donnée personnelle sans utilité une fois le compte supprimé.
+    await db.execute(delete(ActivityDaily).where(ActivityDaily.user_id == user.id))

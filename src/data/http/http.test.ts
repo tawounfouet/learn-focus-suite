@@ -244,9 +244,10 @@ describe("erreurs et session", () => {
       "getLesson",
       "getPlayback",
       "submitQuizAttempt",
+      "setLessonCompleted",
     ]);
     await expect(httpApi.getLearnerDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.setLessonCompleted("u", "c", "l", true)).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.listCertificates("u")).rejects.toBeInstanceOf(NotAvailableError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -324,6 +325,46 @@ describe("apprentissage", () => {
     const request = fetchMock.mock.calls[0][0];
     expect(new URL(request.url).pathname).toBe("/api/v1/lessons/l1/quiz-attempts");
     expect(await request.json()).toEqual({ answers: [{ questionId: "q1", optionIndex: 1 }] });
+  });
+
+  it("leçon terminée : progression calculée par le serveur", async () => {
+    setCsrfToken("jeton-csrf");
+    fetchMock.mockResolvedValueOnce(
+      json({ progress: 100, completed: 3, nextLessonId: null, courseCompleted: true, certificateId: null }),
+    );
+    const result = await httpApi.setLessonCompleted("ignoré", "c1", "l3", true);
+    expect(result.courseCompleted).toBe(true);
+    expect(result.certificateId).toBeUndefined();
+    const request = fetchMock.mock.calls[0][0];
+    expect(request.method).toBe("PUT");
+    expect(new URL(request.url).pathname).toBe("/api/v1/me/courses/c1/lessons/l3/completion");
+    expect(await request.json()).toEqual({ completed: true });
+  });
+
+  it("détail d'un cours : leçons terminées reprises du sommaire", async () => {
+    const lesson = (id: string, completed: boolean) => ({
+      id,
+      title: id,
+      type: "video",
+      access: "enrolled",
+      durationMin: 5,
+      completed,
+    });
+    fetchMock.mockResolvedValueOnce(
+      json({
+        ...card("c1"),
+        enrollment: { id: "e1", status: "active", enrolledAt: "2026-12-10T10:00:00Z" },
+        completed: 1,
+        progress: 50,
+        modules: [
+          { id: "m1", title: "Module", durationMin: 10, lessons: [lesson("l1", true), lesson("l2", false)] },
+        ],
+        lessonIds: ["l1", "l2"],
+      }),
+    );
+    const detail = await httpApi.getCourseDetail("c1", "ignoré");
+    expect(detail.enrollment?.completedLessonIds).toEqual(["l1"]);
+    expect(detail.progress).toBe(50);
   });
 
   it("vidéo publique : identifiant YouTube ; sinon URL fournie par l'API", async () => {

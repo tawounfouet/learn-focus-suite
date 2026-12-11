@@ -1,7 +1,7 @@
 """Schémas d'entrée et de sortie du module Identité (JSON en camelCase, comme la maquette)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -128,6 +128,11 @@ class ExportEnrollmentOut(CamelModel):
     completed_at: datetime | None = None
 
 
+class ExportActivityOut(CamelModel):
+    day: date
+    minutes: int
+
+
 class ExportOut(CamelModel):
     """Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."""
 
@@ -135,3 +140,5 @@ class ExportOut(CamelModel):
     profile: ProfileOut
     sessions: list[SessionOut]
     enrollments: list[ExportEnrollmentOut] = []
+    completed_lessons: int = 0
+    activity: list["ExportActivityOut"] = []

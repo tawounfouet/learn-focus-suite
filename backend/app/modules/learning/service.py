@@ -1,9 +1,10 @@
 """Inscriptions, accès aux leçons et lecture des vidéos (docs/API.md, sections 2 et 3)."""
 
 import uuid
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,19 +23,20 @@ from app.modules.catalog.models import (
 from app.modules.catalog.schemas import CourseCardOut
 from app.modules.catalog.service import (
     can_view,
+    completed_lessons,
     course_out,
     find_course,
     find_enrollment,
-    first_lesson_ids,
     learner_count_subquery,
     ordered_lessons,
-    progress_fields,
+    progress_by_course,
     public_user_out,
 )
 from app.modules.identity.models import User, UserRole
 from app.modules.identity.service import utcnow
-from app.modules.learning.models import Enrollment, EnrollmentStatus
+from app.modules.learning.models import ActivityDaily, Enrollment, EnrollmentStatus, LessonProgress
 from app.modules.learning.schemas import (
+    CompletionOut,
     EnrolledPlaybackOut,
     LessonOut,
     LessonVideoOut,
@@ -114,7 +116,7 @@ async def list_my_courses(db: AsyncSession, user: User) -> list[CourseCardOut]:
             .order_by(Enrollment.last_activity_at.desc(), Enrollment.id)
         )
     ).all()
-    first = await first_lesson_ids(db, [row[1].id for row in rows]) if rows else {}
+    progress = await progress_by_course(db, [row[0] for row in rows])
     return [
         CourseCardOut(
             course=course_out(course),
@@ -122,7 +124,7 @@ async def list_my_courses(db: AsyncSession, user: User) -> list[CourseCardOut]:
             lesson_count=lesson_count,
             duration_min=duration,
             learner_count=count,
-            **progress_fields(enrollment, [first[course.id]] if course.id in first else []),
+            **progress[course.id],
         )
         for enrollment, course, instructor, lesson_count, duration, count in rows
     ]
@@ -285,3 +287,101 @@ async def grade_quiz(
         for q in questions
     ]
     return QuizAttemptOut(score=sum(r.correct for r in results), total=len(results), results=results)
+
+
+# ---------- Progression (R4 à R7) ----------
+
+
+def local_day(user: User, moment: datetime) -> date:
+    """Date locale de l'utilisateur à cet instant (R5). Fuseau inconnu : Europe/Paris."""
+    try:
+        zone = ZoneInfo(user.timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("Europe/Paris")
+    return moment.astimezone(zone).date()
+
+
+async def set_completion(
+    db: AsyncSession, user: User, course_ref: str, lesson_id: uuid.UUID, completed: bool
+) -> CompletionOut:
+    """Coche ou décoche une leçon (R4 à R6).
+
+    - Première validation : les minutes de la leçon s'ajoutent au jour local de l'utilisateur (R5).
+    - Toutes les leçons terminées : le cours est terminé une seule fois (`courseCompleted`).
+    - Décocher efface l'achèvement du cours ; le certificat, lui, sera conservé (R6, lot 4).
+    """
+    course, lesson = await _load_lesson(db, course_ref, lesson_id)
+    # Verrou de l'inscription : deux validations simultanées ne terminent pas le cours deux fois.
+    enrollment = await db.scalar(
+        select(Enrollment)
+        .where(Enrollment.user_id == user.id, Enrollment.course_id == course.id)
+        .with_for_update()
+    )
+    if enrollment is None or enrollment.status is not EnrollmentStatus.ACTIVE:
+        raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour suivre votre progression.")
+
+    now = utcnow()
+    if completed:
+        inserted = await db.scalar(
+            insert(LessonProgress)
+            .values(enrollment_id=enrollment.id, lesson_id=lesson.id, completed_at=now)
+            .on_conflict_do_nothing()
+            .returning(LessonProgress.lesson_id)
+        )
+        if inserted is not None:
+            await db.execute(
+                insert(ActivityDaily)
+                .values(user_id=user.id, day=local_day(user, now), minutes=lesson.duration_min)
+                .on_conflict_do_update(
+                    index_elements=[ActivityDaily.user_id, ActivityDaily.day],
+                    set_={"minutes": ActivityDaily.minutes + lesson.duration_min},
+                )
+            )
+    else:
+        await db.execute(
+            delete(LessonProgress).where(
+                LessonProgress.enrollment_id == enrollment.id, LessonProgress.lesson_id == lesson.id
+            )
+        )
+
+    order = [item.id for item in await ordered_lessons(db, course.id)]
+    done = (await completed_lessons(db, [enrollment.id])).get(enrollment.id, set())
+    all_done = bool(order) and all(i in done for i in order)
+    course_completed = False
+    if all_done and enrollment.completed_at is None:
+        enrollment.completed_at = now
+        course_completed = True
+    elif not all_done:
+        enrollment.completed_at = None
+    enrollment.last_lesson_id = lesson.id
+    enrollment.last_activity_at = now
+
+    finished = sum(1 for i in order if i in done)
+    return CompletionOut(
+        progress=round(finished * 100 / len(order)) if order else 0,
+        completed=finished,
+        next_lesson_id=next((i for i in order if i not in done), None),
+        course_completed=course_completed,
+    )
+
+
+async def streak_days(db: AsyncSession, user: User, now: datetime | None = None) -> int:
+    """Jours consécutifs avec de l'activité, jusqu'à aujourd'hui (ou hier si rien aujourd'hui), dans le
+    fuseau actuel de l'utilisateur (R7). Les jours enregistrés gardent la date locale de l'activité."""
+    today = local_day(user, now or utcnow())
+    days = set(
+        await db.scalars(
+            select(ActivityDaily.day).where(
+                ActivityDaily.user_id == user.id,
+                ActivityDaily.minutes > 0,
+                ActivityDaily.day <= today,
+                ActivityDaily.day > today - timedelta(days=400),
+            )
+        )
+    )
+    cursor = today if today in days else today - timedelta(days=1)
+    streak = 0
+    while cursor in days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return streak

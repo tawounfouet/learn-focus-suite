@@ -9,6 +9,8 @@ from app.modules.catalog.schemas import CourseCardOut
 from app.modules.identity.deps import CurrentAuth, OptionalAuth, VerifiedAuth
 from app.modules.learning import service
 from app.modules.learning.schemas import (
+    CompletionIn,
+    CompletionOut,
     EnrollmentCreatedOut,
     LastLessonIn,
     LessonOut,
@@ -65,3 +67,10 @@ async def quiz_attempt(
     lesson_id: uuid.UUID, body: QuizAttemptIn, auth: CurrentAuth, db: DbSession
 ) -> QuizAttemptOut:
     return await service.grade_quiz(db, lesson_id, auth.user, body)
+
+
+@router.put("/me/courses/{course_ref}/lessons/{lesson_id}/completion", response_model=CompletionOut)
+async def set_completion(
+    course_ref: str, lesson_id: uuid.UUID, body: CompletionIn, auth: CurrentAuth, db: DbSession
+) -> CompletionOut:
+    return await service.set_completion(db, auth.user, course_ref, lesson_id, body.completed)
