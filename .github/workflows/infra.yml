@@ -40,7 +40,7 @@ jobs:
     name: Terraform et Ansible (format, validation, contrat, lint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
@@ -177,7 +177,7 @@ jobs:
         run: |
           echo "::error::destroy n'est autorisé que pour l'environnement temporaire rehearsal."
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
