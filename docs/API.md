@@ -518,15 +518,17 @@ Réponse 204. Gardé pour compatibilité ; `GET /courses/{id}/lessons/{lessonId}
 
 ### `GET /me/certificates`
 
-Réponse 200 : `{ id: string; code: string; issuedAt: string; revoked: boolean; course: { id: string; title: string }; instructor: PublicUser }[]`.
+Réponse 200 : `{ id: string; code: string; issuedAt: string; revoked: boolean; course: { id: string; title: string }; instructor: PublicUser; durationMin: number }[]`, le plus récent en premier.
 
 ### `GET /certificates/{id}`
 
-Réponse 200 : le certificat, avec le nom de l'apprenant, le cours, la durée totale et l'URL de vérification publique.
+Réponse 200 : le certificat, avec le titulaire (`holder`), le cours, la durée totale et l'URL de vérification publique (`verifyUrl`, page `/verify/{code}` du front). Accès : titulaire ou admin ; `not_found` sinon.
 
 ### `GET /certificates/{id}/pdf`
 
 Réponse 302 vers une URL R2 pré-signée (10 min). Si le PDF n'est pas encore généré par le worker : 202 avec `Retry-After`.
+
+**En attendant R2 (jalon J4)** : le PDF (A4 paysage) est rendu à la demande et renvoyé directement, en 200 `application/pdf` avec `Content-Disposition: attachment`.
 
 ### `GET /certificates/verify/{code}`
 
@@ -535,7 +537,7 @@ Réponse 302 vers une URL R2 pré-signée (10 min). Si le PDF n'est pas encore g
 { valid: boolean; revoked: boolean; holderName: string; courseTitle: string; issuedAt: string }
 ```
 
-Aucune autre donnée personnelle. `not_found` si le code n'existe pas.
+Aucune autre donnée personnelle. `not_found` si le code n'existe pas. Le code est insensible à la casse. Limite : 30 vérifications par minute et par adresse IP, car les codes sont séquentiels et ne doivent pas permettre de lister les titulaires.
 
 ### `GET /me/notifications`
 

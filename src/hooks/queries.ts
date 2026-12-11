@@ -17,6 +17,7 @@ export const keys = {
   myCourses: (userId: string) => ["my-courses", userId] as QueryKey,
   certificates: (userId: string) => ["certificates", userId] as QueryKey,
   certificate: (id: string) => ["certificate", id] as QueryKey,
+  certificateCheck: (code: string) => ["certificate-check", code] as QueryKey,
   comments: (lessonId: string) => ["comments", lessonId] as QueryKey,
   notifications: (userId: string) => ["notifications", userId] as QueryKey,
   user: (id: string) => ["user", id] as QueryKey,
@@ -136,6 +137,15 @@ export function useSetLastLesson() {
     mutationFn: (v: { courseId: string; lessonId: string }) =>
       api.setLastLesson(userId, v.courseId, v.lessonId),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.myCourses(userId) }),
+  });
+}
+
+/** Vérification publique d'un certificat : utilisable sans session. */
+export function useCertificateVerification(code: string) {
+  return useQuery({
+    queryKey: keys.certificateCheck(code),
+    queryFn: () => api.verifyCertificate(code),
+    retry: false,
   });
 }
 

@@ -112,7 +112,7 @@ gantt
 - [x] Inscription aux cours gratuits (R2), statut d'inscription actif ou révoqué
 - [x] Contenu des leçons, ressources, quiz corrigés côté serveur (`answer_index` jamais envoyé au navigateur)
 - [x] Progression (`lesson_progress`), leçon à reprendre, minutes par jour local (`activity_daily`), séries de jours par fuseau (R4, R5, R7) — la série s'affichera avec le tableau de bord
-- [ ] Achèvement et certificats : numéro par séquence, code de vérification public, PDF généré par le worker (R6)
+- [x] Achèvement et certificats : numéro par séquence, code de vérification public, PDF (R6) — rendu à la demande ; génération par le worker et stockage R2 au jalon J4
 - [ ] Commentaires et réponses, suppression logique
 - [ ] Avis et notes : un avis par apprenant et par cours, moyenne affichée à partir de 3 avis (R12)
 - [ ] Notifications in-app et e-mails, qui respectent les préférences (R14)

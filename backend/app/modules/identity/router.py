@@ -20,6 +20,7 @@ from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStat
 from app.modules.identity.schemas import (
     DeleteMeIn,
     ExportActivityOut,
+    ExportCertificateOut,
     ExportEnrollmentOut,
     ExportOut,
     LoginIn,
@@ -32,7 +33,7 @@ from app.modules.identity.schemas import (
     SessionOut,
     TokenIn,
 )
-from app.modules.learning.models import ActivityDaily, Enrollment, LessonProgress
+from app.modules.learning.models import ActivityDaily, Certificate, Enrollment, LessonProgress
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
@@ -276,6 +277,19 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
             for a in await db.scalars(
                 select(ActivityDaily).where(ActivityDaily.user_id == auth.user.id).order_by(ActivityDaily.day)
             )
+        ],
+        certificates=[
+            ExportCertificateOut(
+                code=c.code, course_title=title, issued_at=c.issued_at, revoked=c.revoked_at is not None
+            )
+            for c, title in (
+                await db.execute(
+                    select(Certificate, Course.title)
+                    .join(Course, Course.id == Certificate.course_id)
+                    .where(Certificate.user_id == auth.user.id)
+                    .order_by(Certificate.issued_at)
+                )
+            ).all()
         ],
     )
 

@@ -245,9 +245,12 @@ describe("erreurs et session", () => {
       "getPlayback",
       "submitQuizAttempt",
       "setLessonCompleted",
+      "listCertificates",
+      "getCertificate",
+      "verifyCertificate",
     ]);
     await expect(httpApi.getLearnerDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.listCertificates("u")).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.listComments("l")).rejects.toBeInstanceOf(NotAvailableError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -365,6 +368,41 @@ describe("apprentissage", () => {
     const detail = await httpApi.getCourseDetail("c1", "ignoré");
     expect(detail.enrollment?.completedLessonIds).toEqual(["l1"]);
     expect(detail.progress).toBe(50);
+  });
+
+  it("certificats : liste, détail avec le titulaire, vérification publique", async () => {
+    const cert = {
+      id: "cert1",
+      code: "LH-2026-00001",
+      issuedAt: "2026-12-11T10:00:00Z",
+      revoked: false,
+      course: { id: "c1", title: "Cours 1" },
+      instructor: { id: "u1", firstName: "Jean", lastName: "Martin", role: "instructor", bio: "" },
+      durationMin: 90,
+    };
+    const holder = { id: "u2", firstName: "Marie", lastName: "Dupont", role: "learner", bio: "" };
+    fetchMock
+      .mockResolvedValueOnce(json([cert]))
+      .mockResolvedValueOnce(json({ ...cert, holder, verifyUrl: "https://x/verify/LH-2026-00001" }))
+      .mockResolvedValueOnce(
+        json({
+          valid: true,
+          revoked: false,
+          holderName: "Marie Dupont",
+          courseTitle: "Cours 1",
+          issuedAt: cert.issuedAt,
+        }),
+      );
+    const [first] = await httpApi.listCertificates("ignoré");
+    expect(first.course.title).toBe("Cours 1");
+    expect(first.durationMin).toBe(90);
+    const detail = await httpApi.getCertificate("cert1");
+    expect(detail.learner.lastName).toBe("Dupont");
+    expect(detail.certificate.revoked).toBe(false);
+    await expect(httpApi.verifyCertificate("LH-2026-00001")).resolves.toMatchObject({ valid: true });
+    expect(new URL(fetchMock.mock.calls[2][0].url).pathname).toBe(
+      "/api/v1/certificates/verify/LH-2026-00001",
+    );
   });
 
   it("vidéo publique : identifiant YouTube ; sinon URL fournie par l'API", async () => {
