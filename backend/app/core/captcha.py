@@ -22,9 +22,9 @@ def _unavailable() -> ApiError:
 async def verify_captcha(token: str | None) -> None:
     settings = get_settings()
     if not settings.captcha_enabled:
-        # Seul le développement et les tests peuvent se passer du CAPTCHA.
+        # Seuls le développement, les tests et les aperçus (réservés à l'équipe) s'en passent.
         # get_settings refuse normalement de démarrer en staging/production sans clés.
-        if settings.is_production_like:
+        if settings.captcha_required:
             raise _unavailable()
         return
     if not token:

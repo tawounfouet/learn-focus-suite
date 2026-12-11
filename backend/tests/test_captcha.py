@@ -57,6 +57,38 @@ def test_production_requires_captcha_keys(monkeypatch: pytest.MonkeyPatch) -> No
         get_settings.cache_clear()
 
 
+def test_staging_requires_captcha_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LH_ENVIRONMENT", "staging")
+    monkeypatch.setenv("LH_SECRET_KEY", "a-staging-secret-with-at-least-32-chars")
+    monkeypatch.delenv("LH_CAPTCHA_API_KEY", raising=False)
+    monkeypatch.delenv("LH_CAPTCHA_SITEKEY", raising=False)
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="LH_CAPTCHA_API_KEY"):
+            get_settings()
+    finally:
+        get_settings.cache_clear()
+
+
+async def test_preview_runs_without_captcha(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Aperçus Vercel : réservés à l'équipe, sans CAPTCHA ; la clé de l'outbox reste exigée."""
+    monkeypatch.setenv("LH_ENVIRONMENT", "preview")
+    monkeypatch.setenv("LH_SECRET_KEY", "a-preview-secret-with-at-least-32-chars")
+    monkeypatch.delenv("LH_CAPTCHA_API_KEY", raising=False)
+    monkeypatch.delenv("LH_CAPTCHA_SITEKEY", raising=False)
+    monkeypatch.delenv("LH_OUTBOX_ENCRYPTION_KEY", raising=False)
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="LH_OUTBOX_ENCRYPTION_KEY"):
+            get_settings()
+        monkeypatch.setenv("LH_OUTBOX_ENCRYPTION_KEY", "an-outbox-key-for-tests-with-32-chars")
+        get_settings.cache_clear()
+        assert not get_settings().captcha_required
+        await verify_captcha(None)
+    finally:
+        get_settings.cache_clear()
+
+
 @pytest.mark.usefixtures("captcha_configured")
 @pytest.mark.parametrize("env", ["staging", "production"])
 def test_exposed_environment_can_boot_with_keys(monkeypatch: pytest.MonkeyPatch, env: str) -> None:

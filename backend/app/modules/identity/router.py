@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import select
 
 from app.core.captcha import verify_captcha
@@ -12,6 +12,7 @@ from app.core.errors import ApiError
 from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
 from app.core.security import verify_password
+from app.core.tasks import TaskQueue, Tasks
 from app.modules.identity import service
 from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
@@ -62,12 +63,13 @@ def _clear_session_cookie(response: Response) -> None:
 
 
 async def _send_later(
-    db: DbSession, tasks: BackgroundTasks, mailer: Mailer, mail: Mail, *, ttl_seconds: int
+    db: DbSession, tasks: TaskQueue, mailer: Mailer, mail: Mail, *, ttl_seconds: int
 ) -> None:
-    # L'événement est créé dans la transaction métier. La tâche de fond accélère
-    # l'envoi, mais un worker durable pourra reprendre après crash.
+    # L'événement est créé dans la transaction métier (outbox durable, LFS-RM-002). La file des
+    # tâches accélère l'envoi une fois la transaction validée : après la réponse sur un serveur,
+    # avant la réponse sur Vercel (aucun worker permanent) ; le worker reprend les échecs.
     event_id = await enqueue_mail(db, mail, ttl_seconds=ttl_seconds)
-    tasks.add_task(process_outbox_batch, mailer, only_id=event_id)
+    tasks.enqueue(process_outbox_batch, mailer, only_id=event_id)
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=MeOut)
@@ -76,7 +78,7 @@ async def register(
     request: Request,
     response: Response,
     db: DbSession,
-    tasks: BackgroundTasks,
+    tasks: Tasks,
     mailer: MailerDep,
 ) -> MeOut:
     await limiter.hit(f"register:{client_ip(request)}", limit=5, window_s=3600)
@@ -144,9 +146,7 @@ async def verify_email(body: TokenIn, db: DbSession) -> None:
 
 
 @router.post("/auth/verify-email/resend", status_code=status.HTTP_202_ACCEPTED)
-async def resend_verification(
-    auth: CurrentAuth, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
-) -> None:
+async def resend_verification(auth: CurrentAuth, db: DbSession, tasks: Tasks, mailer: MailerDep) -> None:
     if auth.user.email_verified_at is not None:
         raise ApiError("conflict", 409, "Votre adresse e-mail est déjà vérifiée.")
     await limiter.hit(f"resend:{auth.user.id}", limit=3, window_s=3600)
@@ -162,7 +162,7 @@ async def resend_verification(
 
 @router.post("/auth/password/forgot", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
-    body: PasswordForgotIn, request: Request, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+    body: PasswordForgotIn, request: Request, db: DbSession, tasks: Tasks, mailer: MailerDep
 ) -> None:
     await limiter.hit(f"forgot:{client_ip(request)}", limit=5, window_s=3600)
     user = await service.find_user_by_email(db, str(body.email).lower())
@@ -180,7 +180,7 @@ async def forgot_password(
 
 @router.post("/auth/password/reset", status_code=status.HTTP_204_NO_CONTENT)
 async def reset_password(
-    body: PasswordResetIn, response: Response, db: DbSession, tasks: BackgroundTasks, mailer: MailerDep
+    body: PasswordResetIn, response: Response, db: DbSession, tasks: Tasks, mailer: MailerDep
 ) -> None:
     user = await service.reset_password(db, body.token, body.password)
     await _send_later(

@@ -3,6 +3,7 @@
 Deux transports, choisis par `LH_MAIL_PROVIDER` :
 - `smtp` (par défaut) : Mailpit en développement et dans les tests de bout en bout ;
 - `resend` : API HTTP de Resend en recette et en production (`LH_RESEND_API_KEY`).
+Avec `LH_MAIL_REDIRECT_TO` (aperçus), tout e-mail part vers cette seule adresse.
 
 Chaque e-mail part en texte et en HTML. Un échec d'envoi est journalisé et
 provoque une nouvelle tentative via l'outbox durable PostgreSQL (LFS-RM-002).
@@ -13,7 +14,7 @@ import html
 import logging
 import re
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from typing import Protocol
 
@@ -189,7 +190,22 @@ class MemoryMailer:
         return True
 
 
+class RedirectMailer:
+    """Envoie tout vers une seule boîte (aperçus) ; le destinataire prévu figure dans le sujet."""
+
+    def __init__(self, inner: Mailer, address: str) -> None:
+        self._inner = inner
+        self._address = address
+
+    async def send(self, mail: Mail) -> bool:
+        return await self._inner.send(
+            replace(mail, to=self._address, subject=f"[pour {mail.to}] {mail.subject}")
+        )
+
+
 def get_mailer() -> Mailer:
-    if get_settings().mail_provider == "resend":
-        return ResendMailer()
-    return SmtpMailer()
+    settings = get_settings()
+    mailer: Mailer = ResendMailer() if settings.mail_provider == "resend" else SmtpMailer()
+    if settings.mail_redirect_to:
+        return RedirectMailer(mailer, settings.mail_redirect_to)
+    return mailer
