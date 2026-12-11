@@ -1,287 +1,451 @@
-import { useState } from 'react';
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Mail, MoreHorizontal, Search, Users } from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { EmptyState } from "@/components/common/EmptyState";
+import { ErrorState } from "@/components/common/ErrorState";
+import { TableSkeleton } from "@/components/common/Skeletons";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { ProgressBar } from "@/components/common/ProgressBar";
+import { Pill } from "@/components/common/Badges";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Search,
-  Filter,
-  MoreHorizontal,
-  Mail,
-  TrendingUp,
-  TrendingDown,
-  Clock,
-  Award,
-  Users,
-} from 'lucide-react';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { StatCard } from '@/components/ui/StatCard';
-import { cn } from '@/lib/utils';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useInstructorStudents, useSendMessage } from "@/hooks/queries";
+import type { StudentRow, StudentStatus } from "@/data/api";
+import { fullName } from "@/domain/selectors";
+import { downloadCsv } from "@/lib/csv";
+import { errorMessage } from "@/lib/errors";
+import { formatDate, formatRelative, NBSP, normalizeText, plural } from "@/lib/format";
 
-const students = [
-  {
-    id: '1',
-    name: 'Lucas Martin',
-    email: 'lucas.martin@email.com',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=face',
-    course: 'Python pour Data Science',
-    progress: 85,
-    lastActive: '2025-01-20',
-    enrolledAt: '2024-11-15',
-    status: 'active',
-  },
-  {
-    id: '2',
-    name: 'Emma Bernard',
-    email: 'emma.bernard@email.com',
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&h=100&fit=crop&crop=face',
-    course: 'Machine Learning Fondamentaux',
-    progress: 62,
-    lastActive: '2025-01-19',
-    enrolledAt: '2024-12-01',
-    status: 'active',
-  },
-  {
-    id: '3',
-    name: 'Hugo Petit',
-    email: 'hugo.petit@email.com',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100&h=100&fit=crop&crop=face',
-    course: 'Python pour Data Science',
-    progress: 100,
-    lastActive: '2025-01-18',
-    enrolledAt: '2024-10-20',
-    status: 'completed',
-  },
-  {
-    id: '4',
-    name: 'Léa Dubois',
-    email: 'lea.dubois@email.com',
-    avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop&crop=face',
-    course: 'Deep Learning avec TensorFlow',
-    progress: 23,
-    lastActive: '2025-01-10',
-    enrolledAt: '2025-01-05',
-    status: 'inactive',
-  },
-  {
-    id: '5',
-    name: 'Nathan Moreau',
-    email: 'nathan.moreau@email.com',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face',
-    course: 'Machine Learning Fondamentaux',
-    progress: 45,
-    lastActive: '2025-01-17',
-    enrolledAt: '2024-12-15',
-    status: 'active',
-  },
-  {
-    id: '6',
-    name: 'Chloé Lefebvre',
-    email: 'chloe.lefebvre@email.com',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=face',
-    course: 'Python pour Data Science',
-    progress: 78,
-    lastActive: '2025-01-20',
-    enrolledAt: '2024-11-01',
-    status: 'active',
-  },
-];
+const STATUS_LABELS: Record<StudentStatus, string> = {
+  active: "Actif",
+  inactive: "Inactif",
+  completed: "Terminé",
+};
+const STATUS_TONES = { active: "success", inactive: "neutral", completed: "primary" } as const;
+type SortKey = "name" | "course" | "progress" | "lastActivityAt";
+const PAGE_SIZE = 10;
+const SORT_LABELS: Record<SortKey, string> = {
+  name: "nom",
+  course: "cours",
+  progress: "progression",
+  lastActivityAt: "dernière activité",
+};
 
-export default function InstructorStudents() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'active' | 'inactive' | 'completed'>('all');
-
-  const filteredStudents = students.filter((student) => {
-    const matchesSearch =
-      student.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      student.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      student.course.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = filter === 'all' || student.status === filter;
-    return matchesSearch && matchesFilter;
+export default function Students() {
+  const query = useInstructorStudents();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"all" | StudentStatus>("all");
+  const [course, setCourse] = useState("all");
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
+    key: "lastActivityAt",
+    dir: "desc",
   });
+  const [page, setPage] = useState(1);
+  const [messageTo, setMessageTo] = useState<StudentRow | null>(null);
 
-  const stats = {
-    total: students.length,
-    active: students.filter((s) => s.status === 'active').length,
-    completed: students.filter((s) => s.status === 'completed').length,
-    avgProgress: Math.round(students.reduce((acc, s) => acc + s.progress, 0) / students.length),
+  const rows = useMemo(() => query.data ?? [], [query.data]);
+  const courses = useMemo(
+    () => Array.from(new Map(rows.map((r) => [r.course.id, r.course.title])).entries()),
+    [rows],
+  );
+
+  const filtered = useMemo(() => {
+    const needle = normalizeText(q);
+    const list = rows.filter(
+      (r) =>
+        (status === "all" || r.status === status) &&
+        (course === "all" || r.course.id === course) &&
+        (!needle || normalizeText(`${fullName(r.user)} ${r.user.email}`).includes(needle)),
+    );
+    const value = (r: StudentRow) =>
+      sort.key === "name"
+        ? fullName(r.user)
+        : sort.key === "course"
+          ? r.course.title
+          : sort.key === "progress"
+            ? r.progress
+            : r.lastActivityAt;
+    return [...list].sort((a, b) => {
+      const va = value(a);
+      const vb = value(b);
+      const cmp =
+        typeof va === "number" && typeof vb === "number"
+          ? va - vb
+          : String(va).localeCompare(String(vb), "fr");
+      return sort.dir === "asc" ? cmp : -cmp;
+    });
+  }, [rows, q, status, course, sort]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const visible = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const counts = { all: rows.length, active: 0, inactive: 0, completed: 0 } as Record<
+    "all" | StudentStatus,
+    number
+  >;
+  rows.forEach((r) => (counts[r.status] += 1));
+
+  const setSortKey = (key: SortKey) => {
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "name" || key === "course" ? "asc" : "desc" },
+    );
+    setPage(1);
   };
 
+  const exportCsv = () =>
+    downloadCsv(
+      "apprenants.csv",
+      ["Nom", "E-mail", "Cours", "Progression (%)", "Inscription", "Dernière activité", "Statut"],
+      filtered.map((r) => [
+        fullName(r.user),
+        r.user.email,
+        r.course.title,
+        r.progress,
+        formatDate(r.enrolledAt),
+        formatDate(r.lastActivityAt),
+        STATUS_LABELS[r.status],
+      ]),
+    );
+
+  const sortHeader = (k: SortKey, label: string) => {
+    const active = sort.key === k;
+    const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+    return (
+      <th
+        scope="col"
+        aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+        className="px-4 py-3 text-left text-xs font-medium text-muted-foreground"
+      >
+        <button
+          type="button"
+          onClick={() => setSortKey(k)}
+          className="inline-flex items-center gap-1 rounded hover:text-foreground focus-ring"
+        >
+          {label}
+          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </th>
+    );
+  };
+
+  const rowActions = (row: StudentRow) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9"
+          aria-label={`Actions pour ${fullName(row.user)}`}
+        >
+          <MoreHorizontal aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => setMessageTo(row)}>
+          <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
+          Envoyer un message
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={`mailto:${row.user.email}`}>
+            <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
+            Écrire par e-mail
+          </a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Apprenants</h1>
-          <p className="text-muted-foreground mt-1">
-            Suivez la progression de vos apprenants.
-          </p>
-        </div>
+    <>
+      <PageHeader
+        title="Apprenants"
+        description="Les personnes inscrites à vos cours et leur avancement."
+        actions={
+          <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
+            <Download aria-hidden="true" />
+            Exporter en CSV
+          </Button>
+        }
+      />
 
-        {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            title="Total apprenants"
-            value={stats.total.toLocaleString()}
-            icon={Users}
-            variant="primary"
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_auto_auto]">
+        <div className="relative sm:col-span-2 xl:col-span-1">
+          <label htmlFor="students-search" className="sr-only">
+            Rechercher un apprenant
+          </label>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
           />
-          <StatCard
-            title="Actifs (7 jours)"
-            value={stats.active}
-            icon={TrendingUp}
-            variant="success"
-            trend={{ value: 12, isPositive: true }}
-          />
-          <StatCard
-            title="Ont terminé"
-            value={stats.completed}
-            icon={Award}
-            variant="warning"
-          />
-          <StatCard
-            title="Progression moyenne"
-            value={`${stats.avgProgress}%`}
-            icon={Clock}
+          <Input
+            id="students-search"
+            type="search"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Nom ou e-mail…"
+            className="pl-9"
           />
         </div>
-
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Rechercher un apprenant..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-11 pl-10 pr-4 rounded-lg bg-card border border-border text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-          <div className="flex gap-2">
-            {(['all', 'active', 'inactive', 'completed'] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={cn(
-                  'px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-                  filter === f
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-card border border-border hover:bg-secondary'
-                )}
-              >
-                {f === 'all' ? 'Tous' : f === 'active' ? 'Actifs' : f === 'inactive' ? 'Inactifs' : 'Terminé'}
-              </button>
+        <Select
+          value={status}
+          onValueChange={(v) => {
+            setStatus(v as typeof status);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="xl:w-48" aria-label="Filtrer par statut">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les statuts ({counts.all})</SelectItem>
+            {(["active", "inactive", "completed"] as StudentStatus[]).map((s) => (
+              <SelectItem key={s} value={s}>
+                {STATUS_LABELS[s]} ({counts[s]})
+              </SelectItem>
             ))}
-          </div>
-        </div>
+          </SelectContent>
+        </Select>
+        <Select
+          value={course}
+          onValueChange={(v) => {
+            setCourse(v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="xl:w-64" aria-label="Filtrer par cours">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tous les cours</SelectItem>
+            {courses.map(([id, title]) => (
+              <SelectItem key={id} value={id}>
+                {title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-        {/* Students Table */}
-        <div className="card-flat overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-secondary/50">
+      {query.isPending ? (
+        <TableSkeleton />
+      ) : query.isError ? (
+        <ErrorState error={query.error} onRetry={() => query.refetch()} />
+      ) : filtered.length === 0 ? (
+        <div className="card-flat">
+          <EmptyState
+            icon={Users}
+            title={rows.length ? "Aucun apprenant ne correspond" : "Aucun apprenant pour l'instant"}
+            description={
+              rows.length
+                ? "Modifiez la recherche ou les filtres."
+                : "Les inscriptions à vos cours apparaîtront ici."
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <p className="mb-2 text-sm text-muted-foreground" aria-live="polite">
+            {plural(filtered.length, "inscription")}
+          </p>
+          {/* Tableau à partir de 768 px, cartes en dessous. */}
+          <div className="card-flat relative hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[720px]">
+              <caption className="sr-only">
+                Apprenants inscrits à vos cours, triés par {SORT_LABELS[sort.key]}
+              </caption>
+              <thead className="border-b border-border bg-secondary/50">
                 <tr>
-                  <th className="text-left px-6 py-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Apprenant
-                  </th>
-                  <th className="text-left px-6 py-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Cours
-                  </th>
-                  <th className="text-left px-6 py-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Progression
-                  </th>
-                  <th className="text-left px-6 py-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Dernière activité
-                  </th>
-                  <th className="text-left px-6 py-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  {sortHeader("name", "Apprenant")}
+                  {sortHeader("course", "Cours")}
+                  {sortHeader("progress", "Progression")}
+                  {sortHeader("lastActivityAt", "Dernière activité")}
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
                     Statut
                   </th>
-                  <th className="text-right px-6 py-4 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Actions
+                  <th scope="col" className="px-4 py-3">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredStudents.map((student) => (
-                  <tr key={student.id} className="hover:bg-secondary/30 transition-colors">
-                    <td className="px-6 py-4">
+                {visible.map((r) => (
+                  <tr key={r.enrollmentId} className="hover:bg-secondary/30">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={student.avatar}
-                          alt={student.name}
-                          className="w-10 h-10 rounded-full object-cover"
-                        />
-                        <div>
-                          <p className="font-medium text-foreground">{student.name}</p>
-                          <p className="text-sm text-muted-foreground">{student.email}</p>
+                        <UserAvatar user={r.user} size="sm" />
+                        <div className="min-w-0">
+                          <p className="font-medium text-foreground">{fullName(r.user)}</p>
+                          <p className="truncate text-sm text-muted-foreground">{r.user.email}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-foreground">{student.course}</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3 min-w-[120px]">
+                    <td className="px-4 py-3 text-sm text-foreground">{r.course.title}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
                         <ProgressBar
-                          value={student.progress}
+                          value={r.progress}
                           size="sm"
-                          variant={student.progress === 100 ? 'success' : 'primary'}
-                          className="w-20"
+                          label={`Progression de ${fullName(r.user)}`}
+                          className="w-24"
                         />
-                        <span className="text-sm text-muted-foreground">
-                          {student.progress}%
+                        <span className="text-sm tabular-nums text-foreground">
+                          {r.progress}
+                          {NBSP}%
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-muted-foreground">
-                        {new Date(student.lastActive).toLocaleDateString('fr-FR')}
-                      </span>
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
+                      <time dateTime={r.lastActivityAt} title={formatDate(r.lastActivityAt)}>
+                        {formatRelative(r.lastActivityAt)}
+                      </time>
                     </td>
-                    <td className="px-6 py-4">
-                      <span
-                        className={cn(
-                          'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium',
-                          student.status === 'active' && 'bg-success/10 text-success',
-                          student.status === 'inactive' && 'bg-destructive/10 text-destructive',
-                          student.status === 'completed' && 'bg-primary/10 text-primary'
-                        )}
-                      >
-                        {student.status === 'active' && 'Actif'}
-                        {student.status === 'inactive' && 'Inactif'}
-                        {student.status === 'completed' && 'Terminé'}
-                      </span>
+                    <td className="px-4 py-3">
+                      <Pill tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Pill>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button className="p-2 hover:bg-secondary rounded-lg transition-colors">
-                          <Mail className="w-4 h-4 text-muted-foreground" />
-                        </button>
-                        <button className="p-2 hover:bg-secondary rounded-lg transition-colors">
-                          <MoreHorizontal className="w-4 h-4 text-muted-foreground" />
-                        </button>
-                      </div>
-                    </td>
+                    <td className="px-4 py-3 text-right">{rowActions(r)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+          <ul className="space-y-3 md:hidden">
+            {visible.map((r) => (
+              <li key={r.enrollmentId} className="card-flat p-4">
+                <div className="flex items-start gap-3">
+                  <UserAvatar user={r.user} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-foreground">{fullName(r.user)}</p>
+                    <p className="truncate text-sm text-muted-foreground">{r.course.title}</p>
+                  </div>
+                  {rowActions(r)}
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <ProgressBar value={r.progress} size="sm" label={`Progression de ${fullName(r.user)}`} />
+                  <span className="text-sm tabular-nums">
+                    {r.progress}
+                    {NBSP}%
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Actif {formatRelative(r.lastActivityAt)}</span>
+                  <Pill tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Pill>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {pages > 1 && (
+            <nav aria-label="Pagination" className="mt-4 flex items-center justify-between gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={current === 1}
+                onClick={() => setPage(current - 1)}
+              >
+                Précédent
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                Page {current} sur {pages}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={current === pages}
+                onClick={() => setPage(current + 1)}
+              >
+                Suivant
+              </Button>
+            </nav>
+          )}
+        </>
+      )}
 
-        {filteredStudents.length === 0 && (
-          <div className="text-center py-12">
-            <div className="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center mx-auto mb-4">
-              <Users className="w-8 h-8 text-primary" />
-            </div>
-            <h3 className="text-lg font-semibold text-foreground">
-              Aucun apprenant trouvé
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Modifiez vos filtres de recherche.
-            </p>
+      <MessageDialog row={messageTo} onClose={() => setMessageTo(null)} />
+    </>
+  );
+}
+
+function MessageDialog({ row, onClose }: { row: StudentRow | null; onClose: () => void }) {
+  const [body, setBody] = useState("");
+  const send = useSendMessage();
+  return (
+    <Dialog
+      open={row !== null}
+      onOpenChange={(o) => {
+        if (!o) {
+          setBody("");
+          onClose();
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Message à {row ? fullName(row.user) : ""}</DialogTitle>
+          <DialogDescription>
+            Il sera envoyé comme notification dans LearnHub, à propos du cours « {row?.course.title} ».
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!row) return;
+            send.mutate(
+              { toId: row.user.id, body },
+              {
+                onSuccess: () => {
+                  toast.success("Message envoyé");
+                  setBody("");
+                  onClose();
+                },
+                onError: (err) => toast.error("Envoi impossible", { description: errorMessage(err) }),
+              },
+            );
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <Label htmlFor="message-body">Message</Label>
+            <Textarea
+              id="message-body"
+              rows={5}
+              className="mt-1.5"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={1000}
+            />
           </div>
-        )}
-      </div>
-    </DashboardLayout>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={body.trim().length < 2 || send.isPending}>
+              {send.isPending ? "Envoi…" : "Envoyer"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

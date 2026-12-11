@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,48 +7,52 @@
     /* Primary - Coursera Blue */
     --primary: 213 100% 41%;
     --primary-foreground: 0 0% 100%;
-    
+
     /* Background & Surfaces */
     --background: 220 20% 97%;
     --foreground: 220 20% 10%;
-    
+
     --card: 0 0% 100%;
     --card-foreground: 220 20% 10%;
-    
+
     --popover: 0 0% 100%;
     --popover-foreground: 220 20% 10%;
-    
+
     /* Secondary */
     --secondary: 220 14% 96%;
     --secondary-foreground: 220 20% 20%;
-    
+
     /* Muted */
     --muted: 220 14% 96%;
-    --muted-foreground: 220 10% 46%;
-    
+    --muted-foreground: 220 10% 40%;
+
     /* Accent */
     --accent: 213 100% 95%;
     --accent-foreground: 213 100% 41%;
-    
+
     /* Success */
     --success: 142 76% 36%;
     --success-foreground: 0 0% 100%;
-    
+    /* Variantes foncées pour le texte : contraste ≥ 4,5:1 sur fond clair */
+    --success-strong: 142 76% 24%;
+
     /* Warning */
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    
+    --warning-foreground: 0 0% 10%;
+    --warning-strong: 28 90% 28%;
+
     /* Destructive */
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    
+    --destructive-strong: 0 72% 40%;
+
     /* Border & Input */
     --border: 220 13% 91%;
     --input: 220 13% 91%;
     --ring: 213 100% 41%;
-    
+
     --radius: 0.75rem;
-    
+
     /* Sidebar */
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 220 10% 40%;
@@ -60,19 +62,19 @@
     --sidebar-accent-foreground: 213 100% 41%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 213 100% 41%;
-    
+
     /* Chart Colors */
     --chart-1: 213 100% 41%;
     --chart-2: 142 76% 36%;
     --chart-3: 38 92% 50%;
     --chart-4: 280 65% 60%;
     --chart-5: 0 84% 60%;
-    
+
     /* Gradients */
     --gradient-primary: linear-gradient(135deg, hsl(213, 100%, 41%), hsl(213, 100%, 55%));
     --gradient-success: linear-gradient(135deg, hsl(142, 76%, 36%), hsl(142, 76%, 46%));
     --gradient-card: linear-gradient(180deg, hsl(0, 0%, 100%), hsl(220, 20%, 99%));
-    
+
     /* Shadows */
     --shadow-sm: 0 1px 2px 0 hsl(220 20% 10% / 0.05);
     --shadow-md: 0 4px 6px -1px hsl(220 20% 10% / 0.07), 0 2px 4px -2px hsl(220 20% 10% / 0.05);
@@ -84,44 +86,47 @@
   .dark {
     --primary: 213 100% 60%;
     --primary-foreground: 220 20% 10%;
-    
+
     --background: 220 20% 8%;
     --foreground: 220 20% 98%;
-    
+
     --card: 220 20% 12%;
     --card-foreground: 220 20% 98%;
-    
+
     --popover: 220 20% 12%;
     --popover-foreground: 220 20% 98%;
-    
+
     --secondary: 220 14% 16%;
     --secondary-foreground: 220 20% 90%;
-    
+
     --muted: 220 14% 16%;
-    --muted-foreground: 220 10% 60%;
-    
-    --accent: 213 100% 20%;
-    --accent-foreground: 213 100% 70%;
-    
-    --success: 142 76% 46%;
+    --muted-foreground: 220 10% 68%;
+
+    --accent: 213 50% 18%;
+    --accent-foreground: 213 100% 80%;
+
+    --success: 142 70% 40%;
     --success-foreground: 0 0% 100%;
-    
+    --success-strong: 142 70% 62%;
+
     --warning: 38 92% 55%;
     --warning-foreground: 0 0% 10%;
-    
-    --destructive: 0 84% 50%;
+    --warning-strong: 38 92% 66%;
+
+    --destructive: 0 72% 50%;
     --destructive-foreground: 0 0% 100%;
-    
+    --destructive-strong: 0 90% 72%;
+
     --border: 220 14% 20%;
     --input: 220 14% 20%;
     --ring: 213 100% 60%;
-    
+
     --sidebar-background: 220 20% 10%;
     --sidebar-foreground: 220 10% 70%;
-    --sidebar-primary: 213 100% 60%;
+    --sidebar-primary: 213 100% 74%;
     --sidebar-primary-foreground: 220 20% 10%;
-    --sidebar-accent: 213 100% 20%;
-    --sidebar-accent-foreground: 213 100% 70%;
+    --sidebar-accent: 213 50% 18%;
+    --sidebar-accent-foreground: 213 100% 80%;
     --sidebar-border: 220 14% 20%;
     --sidebar-ring: 213 100% 60%;
   }
@@ -133,13 +138,34 @@
   }
 
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: "Inter Variable", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Respect de la préférence « réduire les animations » du système. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media print {
+    body {
+      background: white;
+    }
+    [data-sonner-toaster] {
+      display: none;
+    }
   }
 }
 
@@ -148,96 +174,97 @@
   .card-elevated {
     @apply bg-card rounded-xl border border-border/50;
     box-shadow: var(--shadow-card);
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    transition:
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
   }
-  
+
   .card-elevated:hover {
     box-shadow: var(--shadow-card-hover);
-    @apply -translate-y-0.5;
   }
-  
+
   .card-flat {
     @apply bg-card rounded-xl border border-border;
   }
-  
+
   /* Stat Card */
   .stat-card {
     @apply card-elevated p-6;
   }
-  
+
   /* Progress Bar Styles */
   .progress-track {
     @apply h-2 w-full rounded-full bg-secondary overflow-hidden;
   }
-  
+
   .progress-fill {
     @apply h-full rounded-full bg-primary transition-all duration-500 ease-out;
   }
-  
+
   .progress-fill-success {
     @apply h-full rounded-full bg-success transition-all duration-500 ease-out;
   }
-  
+
   /* Button Variants */
   .btn-primary {
     @apply bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm;
     transition: all 0.15s ease;
   }
-  
+
   .btn-primary:hover {
     box-shadow: 0 4px 12px hsl(213 100% 41% / 0.25);
   }
-  
+
   .btn-secondary {
     @apply bg-secondary text-secondary-foreground hover:bg-secondary/80;
     transition: all 0.15s ease;
   }
-  
+
   .btn-ghost {
     @apply hover:bg-accent hover:text-accent-foreground;
     transition: all 0.15s ease;
   }
-  
+
   .btn-outline-primary {
     @apply border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground;
     transition: all 0.15s ease;
   }
-  
+
   /* Navigation Item */
   .nav-item {
     @apply flex items-center gap-3 px-4 py-3 rounded-lg text-sidebar-foreground font-medium;
     transition: all 0.15s ease;
   }
-  
+
   .nav-item:hover {
     @apply bg-sidebar-accent text-sidebar-accent-foreground;
   }
-  
+
   .nav-item-active {
     @apply bg-sidebar-accent text-sidebar-primary font-semibold;
   }
-  
+
   /* Badge Styles */
   .badge-primary {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-accent text-accent-foreground;
   }
-  
+
   .badge-success {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success;
   }
-  
+
   .badge-warning {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning/10 text-warning;
   }
-  
+
   /* Skeleton Animation */
   .skeleton {
     @apply animate-pulse bg-muted rounded;
   }
-  
+
   /* Focus States */
   .focus-ring {
-    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
   }
 }
 
@@ -245,15 +272,15 @@
   .text-balance {
     text-wrap: balance;
   }
-  
+
   .gradient-primary {
     background: var(--gradient-primary);
   }
-  
+
   .gradient-success {
     background: var(--gradient-success);
   }
-  
+
   .shadow-elevated {
     box-shadow: var(--shadow-lg);
   }

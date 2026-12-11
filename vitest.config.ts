@@ -9,6 +9,19 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["src/domain/**", "src/data/**", "src/lib/**"],
+      // Code dépendant du navigateur réel (canvas, thème) : couvert par les tests Playwright.
+      exclude: [
+        "src/data/seed/**",
+        "src/lib/image.ts",
+        "src/lib/chart-theme.ts",
+        "src/**/*.test.*",
+        "src/domain/types.ts",
+      ],
+      thresholds: { lines: 80, functions: 80, statements: 80, branches: 70 },
+    },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

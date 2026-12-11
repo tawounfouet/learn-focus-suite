@@ -1,24 +1,37 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Link } from "react-router";
+import { Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/common/EmptyState";
+import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useDemoSession, ROLE_HOME } from "@/session/DemoSession";
 
-const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
+export function NotFoundContent({
+  message = "Cette page n'existe pas ou a été déplacée.",
+}: {
+  message?: string;
+}) {
+  const { role } = useDemoSession();
+  useDocumentTitle("Page introuvable");
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-muted-foreground">Oops! Page not found</p>
-        <a href="/" className="text-primary underline hover:text-primary/90">
-          Return to Home
-        </a>
-      </div>
-    </div>
+    <EmptyState
+      icon={Compass}
+      titleAs="h1"
+      title="Page introuvable"
+      description={message}
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild>
+            <Link to={ROLE_HOME[role]}>Retour à l'accueil</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/catalog">Parcourir le catalogue</Link>
+          </Button>
+        </div>
+      }
+    />
   );
-};
+}
 
-export default NotFound;
+export default function NotFound() {
+  return <NotFoundContent />;
+}

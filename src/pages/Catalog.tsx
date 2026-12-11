@@ -1,144 +1,305 @@
-import { useState } from 'react';
-import { Search, Filter, Grid, List } from 'lucide-react';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { CourseCard } from '@/components/ui/CourseCard';
-import { Button } from '@/components/ui/button';
-import { courses, categories } from '@/mock/data';
-import { cn } from '@/lib/utils';
+import { useMemo } from "react";
+import { useSearchParams } from "react-router";
+import { LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { CourseCard } from "@/components/common/CourseCard";
+import { EmptyState } from "@/components/common/EmptyState";
+import { ErrorState } from "@/components/common/ErrorState";
+import { CardGridSkeleton } from "@/components/common/Skeletons";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { useCatalog } from "@/hooks/queries";
+import { useLocalStorage } from "@/hooks/use-local-storage";
+import { CATEGORIES, type CourseLevel } from "@/domain/types";
+import { LEVEL_LABELS, LEVEL_ORDER } from "@/domain/labels";
+import { fullName } from "@/domain/selectors";
+import { isFree, normalizeText, plural } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+const SORTS = {
+  popular: "Les plus suivis",
+  rating: "Les mieux notés",
+  recent: "Les plus récents",
+  short: "Les plus courts",
+} as const;
+type SortKey = keyof typeof SORTS;
+
+const PRICES = { all: "Tous", free: "Gratuits", paid: "Payants" } as const;
+type PriceKey = keyof typeof PRICES;
 
 export default function Catalog() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Tous');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const catalog = useCatalog();
+  const [params, setParams] = useSearchParams();
+  const [view, setView] = useLocalStorage<"grid" | "list">("learnhub-demo:catalog-view", "grid");
 
-  const filteredCourses = courses.filter((course) => {
-    const matchesSearch =
-      course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      course.instructor.toLowerCase().includes(searchQuery.toLowerCase());
+  const q = params.get("q") ?? "";
+  const category = params.get("category") ?? "";
+  const levelParam = params.get("level") ?? "";
+  const levels = useMemo(() => levelParam.split(",").filter(Boolean) as CourseLevel[], [levelParam]);
+  const price = (params.get("price") as PriceKey) || "all";
+  const sort = (params.get("sort") as SortKey) || "popular";
 
-    const matchesCategory =
-      selectedCategory === 'Tous' || course.category === selectedCategory;
+  const update = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null || v === "") next.delete(k);
+      else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
 
-    return matchesSearch && matchesCategory;
-  });
+  const activeFilters = levels.length + (price !== "all" ? 1 : 0);
+  const hasAnyFilter = Boolean(q || category || activeFilters);
+
+  const results = useMemo(() => {
+    const items = catalog.data ?? [];
+    const needle = normalizeText(q);
+    const filtered = items.filter(({ course, instructor }) => {
+      if (needle) {
+        const haystack = normalizeText(
+          [
+            course.title,
+            course.subtitle,
+            course.description,
+            course.tags.join(" "),
+            fullName(instructor),
+          ].join(" "),
+        );
+        if (!haystack.includes(needle)) return false;
+      }
+      if (category && course.category !== category) return false;
+      if (levels.length && !levels.includes(course.level)) return false;
+      if (price === "free" && !isFree(course.priceEur)) return false;
+      if (price === "paid" && isFree(course.priceEur)) return false;
+      return true;
+    });
+    const sorters: Record<SortKey, (a: (typeof items)[number], b: (typeof items)[number]) => number> = {
+      popular: (a, b) => b.learnerCount - a.learnerCount,
+      rating: (a, b) => b.course.rating - a.course.rating,
+      recent: (a, b) => (b.course.publishedAt ?? "").localeCompare(a.course.publishedAt ?? ""),
+      short: (a, b) => a.durationMin - b.durationMin,
+    };
+    return [...filtered].sort(sorters[sort] ?? sorters.popular);
+  }, [catalog.data, q, category, levels, price, sort]);
+
+  const toggleLevel = (level: CourseLevel, checked: boolean) => {
+    const next = checked ? [...levels, level] : levels.filter((l) => l !== level);
+    update({ level: LEVEL_ORDER.filter((l) => next.includes(l)).join(",") });
+  };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">
-            Catalogue de cours
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Découvrez notre sélection de formations professionnelles.
-          </p>
-        </div>
+    <>
+      <PageHeader title="Catalogue" description="Des formations professionnelles, conçues par des experts." />
 
-        {/* Filters */}
-        <div className="flex flex-col md:flex-row gap-4">
-          {/* Search */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Rechercher un cours..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-11 pl-10 pr-4 rounded-lg bg-card border border-border text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-            />
-          </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <form role="search" onSubmit={(e) => e.preventDefault()} className="relative flex-1 lg:max-w-md">
+          <label htmlFor="catalog-search" className="sr-only">
+            Rechercher dans le catalogue
+          </label>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            id="catalog-search"
+            type="search"
+            value={q}
+            onChange={(e) => update({ q: e.target.value })}
+            placeholder="Titre, sujet, formateur…"
+            className="h-11 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+          />
+        </form>
 
-          {/* View Toggle */}
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-lg border border-border overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={sort} onValueChange={(v) => update({ sort: v === "popular" ? null : v })}>
+            <SelectTrigger className="h-11 w-48" aria-label="Trier les cours">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(SORTS).map(([k, label]) => (
+                <SelectItem key={k} value={k}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="outline" className="h-11">
+                <SlidersHorizontal aria-hidden="true" />
+                Filtres
+                {activeFilters > 0 && (
+                  <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+                    {activeFilters}
+                    <span className="sr-only"> actifs</span>
+                  </span>
+                )}
+              </Button>
+            </SheetTrigger>
+            <SheetContent className="flex flex-col">
+              <SheetHeader>
+                <SheetTitle>Filtres</SheetTitle>
+                <SheetDescription>
+                  Affinez la liste des cours. Les résultats se mettent à jour immédiatement.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="flex-1 space-y-8 overflow-y-auto py-6">
+                <fieldset>
+                  <legend className="mb-3 text-sm font-semibold text-foreground">Niveau</legend>
+                  <div className="space-y-3">
+                    {LEVEL_ORDER.map((level) => (
+                      <div key={level} className="flex items-center gap-3">
+                        <Checkbox
+                          id={`level-${level}`}
+                          checked={levels.includes(level)}
+                          onCheckedChange={(c) => toggleLevel(level, c === true)}
+                        />
+                        <Label htmlFor={`level-${level}`}>{LEVEL_LABELS[level]}</Label>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-3 text-sm font-semibold text-foreground">Prix</legend>
+                  <RadioGroup value={price} onValueChange={(v) => update({ price: v === "all" ? null : v })}>
+                    {Object.entries(PRICES).map(([k, label]) => (
+                      <div key={k} className="flex items-center gap-3">
+                        <RadioGroupItem id={`price-${k}`} value={k} />
+                        <Label htmlFor={`price-${k}`}>{label}</Label>
+                      </div>
+                    ))}
+                  </RadioGroup>
+                </fieldset>
+              </div>
+              <SheetFooter>
+                <Button
+                  variant="outline"
+                  disabled={activeFilters === 0}
+                  onClick={() => update({ level: null, price: null })}
+                >
+                  Réinitialiser les filtres
+                </Button>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+
+          <div
+            role="group"
+            aria-label="Mode d'affichage"
+            className="flex overflow-hidden rounded-lg border border-input"
+          >
+            {(
+              [
+                ["grid", LayoutGrid, "Afficher en grille"],
+                ["list", List, "Afficher en liste"],
+              ] as const
+            ).map(([mode, Icon, label]) => (
               <button
-                onClick={() => setViewMode('grid')}
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                aria-label={label}
+                onClick={() => setView(mode)}
                 className={cn(
-                  'p-2.5 transition-colors',
-                  viewMode === 'grid'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-card hover:bg-secondary'
+                  "flex h-11 w-11 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  view === mode ? "bg-primary text-primary-foreground" : "bg-card hover:bg-secondary",
                 )}
               >
-                <Grid className="w-4 h-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
               </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={cn(
-                  'p-2.5 transition-colors',
-                  viewMode === 'list'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-card hover:bg-secondary'
-                )}
-              >
-                <List className="w-4 h-4" />
-              </button>
-            </div>
-            <Button variant="outline" className="gap-2">
-              <Filter className="w-4 h-4" />
-              Filtres
-            </Button>
+            ))}
           </div>
         </div>
+      </div>
 
-        {/* Categories */}
-        <div className="flex flex-wrap gap-2">
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => setSelectedCategory(category)}
-              className={cn(
-                'px-4 py-2 rounded-full text-sm font-medium transition-colors',
-                selectedCategory === category
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-card border border-border hover:bg-secondary text-foreground'
+      <div role="group" aria-label="Catégories" className="relative mt-4 flex gap-2 overflow-x-auto pb-1">
+        {["", ...CATEGORIES].map((cat) => (
+          <button
+            key={cat || "all"}
+            type="button"
+            aria-pressed={category === cat}
+            onClick={() => update({ category: cat || null })}
+            className={cn(
+              "shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors focus-ring",
+              category === cat
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-card text-foreground hover:bg-secondary",
+            )}
+          >
+            {cat || "Toutes les catégories"}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6">
+        {catalog.isPending ? (
+          <CardGridSkeleton />
+        ) : catalog.isError ? (
+          <ErrorState error={catalog.error} onRetry={() => catalog.refetch()} />
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground" aria-live="polite">
+                {results.length === 0
+                  ? "Aucun cours trouvé"
+                  : `${plural(results.length, "cours trouvé", "cours trouvés")}`}
+              </p>
+              {hasAnyFilter && (
+                <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
+                  <X aria-hidden="true" />
+                  Effacer la recherche et les filtres
+                </Button>
               )}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-
-        {/* Results Count */}
-        <p className="text-sm text-muted-foreground">
-          {filteredCourses.length} cours trouvés
-        </p>
-
-        {/* Course Grid */}
-        <div
-          className={cn(
-            'grid gap-6',
-            viewMode === 'grid'
-              ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-              : 'grid-cols-1'
-          )}
-        >
-          {filteredCourses.map((course) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              variant={viewMode === 'list' ? 'compact' : 'default'}
-            />
-          ))}
-        </div>
-
-        {/* Empty State */}
-        {filteredCourses.length === 0 && (
-          <div className="text-center py-12">
-            <div className="w-16 h-16 rounded-2xl bg-accent flex items-center justify-center mx-auto mb-4">
-              <Search className="w-8 h-8 text-primary" />
             </div>
-            <h3 className="text-lg font-semibold text-foreground">
-              Aucun cours trouvé
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Essayez de modifier vos critères de recherche.
-            </p>
-          </div>
+            {results.length === 0 ? (
+              <div className="card-flat">
+                <EmptyState
+                  icon={Search}
+                  title="Aucun cours ne correspond"
+                  description="Essayez un autre mot-clé ou retirez un filtre."
+                  action={
+                    <Button onClick={() => setParams({}, { replace: true })}>Effacer la recherche</Button>
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <h2 className="sr-only">Résultats</h2>
+                <ul
+                  className={cn(
+                    "grid gap-6",
+                    view === "grid" ? "sm:grid-cols-2 xl:grid-cols-3" : "grid-cols-1",
+                  )}
+                >
+                  {results.map((item, index) => (
+                    <li key={item.course.id} className="flex">
+                      <CourseCard
+                        item={item}
+                        priority={index < 3}
+                        variant={view === "list" ? "compact" : "default"}
+                        className="w-full"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
         )}
       </div>
-    </DashboardLayout>
+    </>
   );
 }

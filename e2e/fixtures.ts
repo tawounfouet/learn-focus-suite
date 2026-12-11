@@ -1,0 +1,64 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+export type Role = "learner" | "instructor" | "admin";
+
+/** Prépare une session de démo propre pour un rôle (jeu de données neuf à chaque test). */
+export async function asRole(page: Page, role: Role) {
+  await page.addInitScript((r) => {
+    if (!sessionStorage.getItem("e2e-init")) {
+      localStorage.clear();
+      localStorage.setItem("learnhub-demo:role", r);
+      localStorage.setItem("learnhub-demo:banner-dismissed", "true");
+      sessionStorage.setItem("e2e-init", "1");
+    }
+  }, role);
+}
+
+/** Collecte les erreurs et avertissements de la console pendant le test. */
+export const test = base.extend<{ consoleErrors: string[] }>({
+  consoleErrors: async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error" || msg.type() === "warning") errors.push(`${msg.type()}: ${msg.text()}`);
+    });
+    page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+    await use(errors);
+  },
+});
+
+export { expect };
+
+export const ROUTES: { role: Role; path: string; h1: RegExp }[] = [
+  { role: "learner", path: "/", h1: /Bonjour, Marie/ },
+  { role: "learner", path: "/my-courses", h1: /Mes cours/ },
+  { role: "learner", path: "/catalog", h1: /Catalogue/ },
+  { role: "learner", path: "/certificates", h1: /Mes certificats/ },
+  { role: "learner", path: "/courses/python-data-science", h1: /Python pour la data science/ },
+  {
+    role: "learner",
+    path: "/courses/python-data-science/learn/python-data-science-m1-l1",
+    h1: /Bienvenue dans le cours/,
+  },
+  {
+    role: "learner",
+    path: "/courses/python-data-science/learn/python-data-science-m1-l4",
+    h1: /Variables et types/,
+  },
+  { role: "learner", path: "/courses/python-data-science/learn/python-data-science-m1-l5", h1: /Quiz/ },
+  { role: "learner", path: "/courses/python-data-science/learn/python-data-science-m2-l3", h1: /FizzBuzz/ },
+  { role: "learner", path: "/profile", h1: /Mon profil/ },
+  { role: "learner", path: "/settings", h1: /Paramètres/ },
+  { role: "learner", path: "/help", h1: /Centre d'aide/ },
+  { role: "learner", path: "/page-inexistante", h1: /Page introuvable/ },
+  { role: "learner", path: "/admin", h1: /Accès réservé/ },
+  { role: "instructor", path: "/instructor", h1: /Bonjour, Jean/ },
+  { role: "instructor", path: "/instructor/courses", h1: /Mes cours/ },
+  { role: "instructor", path: "/instructor/courses/new", h1: /Créer un cours/ },
+  { role: "instructor", path: "/instructor/courses/nlp-avance/edit", h1: /Modifier le cours/ },
+  { role: "instructor", path: "/instructor/students", h1: /Apprenants/ },
+  { role: "instructor", path: "/instructor/analytics", h1: /Statistiques/ },
+  { role: "admin", path: "/admin", h1: /Administration/ },
+  { role: "admin", path: "/admin/users", h1: /Utilisateurs/ },
+  { role: "admin", path: "/admin/courses", h1: /Modération/ },
+  { role: "admin", path: "/admin/reports", h1: /Rapports/ },
+];

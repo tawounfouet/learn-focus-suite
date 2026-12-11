@@ -1,326 +1,420 @@
-import { useParams, Link } from 'react-router-dom';
+import { useState } from "react";
+import { Link, useParams } from "react-router";
+import { toast } from "sonner";
+import { BookOpen, CheckCircle2, Clock, Eye, Lock, PlayCircle, Share2, Star, Users } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import {
-  Clock,
-  Users,
-  Star,
-  BarChart2,
-  CheckCircle,
-  Play,
-  FileText,
-  HelpCircle,
-  Download,
-  Share2,
-  ChevronLeft,
-} from 'lucide-react';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { Button } from '@/components/ui/button';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { courses, courseModules } from '@/mock/data';
-import { cn } from '@/lib/utils';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { PageHeader } from "@/components/common/PageHeader";
+import { QueryState } from "@/components/common/QueryState";
+import { CourseCover } from "@/components/common/CourseCover";
+import { CourseStatusBadge, LevelBadge, Pill } from "@/components/common/Badges";
+import { ProgressBar } from "@/components/common/ProgressBar";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { useCourse, useEnroll } from "@/hooks/queries";
+import { useDemoSession } from "@/session/DemoSession";
+import type { CourseDetail as CourseDetailData } from "@/data/api";
+import { LESSON_ICONS } from "@/components/common/lesson-icons";
+import { LESSON_TYPE_LABELS } from "@/domain/labels";
+import { fullName } from "@/domain/selectors";
+import { errorMessage } from "@/lib/errors";
+import { formatDuration, formatHours, formatNumber, formatPrice, isFree, NBSP, plural } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export default function CourseDetail() {
-  const { id } = useParams();
-  const course = courses.find((c) => c.id === id) || courses[0];
-  const hasProgress = course.progress !== undefined && course.progress > 0;
+  const { courseId = "" } = useParams();
+  const query = useCourse(courseId);
+  return <QueryState query={query}>{(data) => <CourseDetailView data={data} />}</QueryState>;
+}
 
-  const totalLessons = courseModules.reduce(
-    (acc, module) => acc + module.lessons.length,
-    0
-  );
-  const completedLessons = courseModules.reduce(
-    (acc, module) => acc + module.lessons.filter((l) => l.completed).length,
-    0
-  );
+function CourseDetailView({ data }: { data: CourseDetailData }) {
+  const { course, instructor, enrollment } = data;
+  const { role, userId } = useDemoSession();
+  const enroll = useEnroll();
+  const [payOpen, setPayOpen] = useState(false);
+  const [bioOpen, setBioOpen] = useState(false);
+  const enrolled = Boolean(enrollment);
+  const done = Boolean(enrollment?.completedAt);
+  const isOwner = course.instructorId === userId;
+  const nextModuleId =
+    data.modules.find((m) => m.lessonIds.includes(data.nextLessonId ?? ""))?.id ?? data.modules[0]?.id;
+  const resumeHref = data.nextLessonId ? `/courses/${course.id}/learn/${data.nextLessonId}` : undefined;
+
+  const doEnroll = () =>
+    enroll.mutate(course.id, {
+      onSuccess: () => {
+        setPayOpen(false);
+        toast.success("Inscription confirmée", { description: `Vous pouvez commencer « ${course.title} ».` });
+      },
+      onError: (e) => toast.error("Inscription impossible", { description: errorMessage(e) }),
+    });
+
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Lien copié dans le presse-papiers");
+    } catch {
+      toast.info("Copiez ce lien pour le partager", { description: url });
+    }
+  };
+
+  const ctaLabel = done
+    ? "Revoir le cours"
+    : data.completed > 0
+      ? "Reprendre le cours"
+      : "Commencer le cours";
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
-        {/* Back Button */}
-        <Link
-          to="/catalog"
-          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+    <>
+      <PageHeader
+        title={course.title}
+        description={course.subtitle}
+        breadcrumbs={[{ label: "Catalogue", to: "/catalog" }, { label: course.title }]}
+      />
+
+      {course.status !== "published" && (
+        <div
+          role="note"
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm"
         >
-          <ChevronLeft className="w-4 h-4" />
-          Retour au catalogue
-        </Link>
+          <Eye className="h-4 w-4 text-warning-strong" aria-hidden="true" />
+          <span className="flex-1 text-foreground">
+            Aperçu : ce cours n'est pas visible dans le catalogue.
+          </span>
+          <CourseStatusBadge status={course.status} />
+          {isOwner && (
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/instructor/courses/${course.id}/edit`}>Modifier</Link>
+            </Button>
+          )}
+        </div>
+      )}
 
-        {/* Hero Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Course Info */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="card-flat p-6">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="badge-primary">{course.category}</span>
-                <span
-                  className={cn(
-                    'text-xs px-2 py-0.5 rounded-full',
-                    course.level === 'Débutant' && 'bg-success/10 text-success',
-                    course.level === 'Intermédiaire' &&
-                      'bg-warning/10 text-warning',
-                    course.level === 'Avancé' &&
-                      'bg-destructive/10 text-destructive'
-                  )}
-                >
-                  {course.level}
-                </span>
-              </div>
-
-              <h1 className="text-2xl font-bold text-foreground mb-3">
-                {course.title}
-              </h1>
-
-              <p className="text-muted-foreground mb-4">{course.description}</p>
-
-              {/* Instructor */}
-              <div className="flex items-center gap-3 mb-6">
-                <img
-                  src={course.instructorAvatar}
-                  alt={course.instructor}
-                  className="w-12 h-12 rounded-full object-cover"
-                />
-                <div>
-                  <p className="font-medium text-foreground">
-                    {course.instructor}
-                  </p>
-                  <p className="text-sm text-muted-foreground">Formateur</p>
-                </div>
-              </div>
-
-              {/* Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-lg bg-secondary/50">
-                <div className="text-center">
-                  <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                    <Clock className="w-4 h-4" />
-                    <span className="text-sm">Durée</span>
-                  </div>
-                  <p className="font-semibold text-foreground">
-                    {course.duration}
-                  </p>
-                </div>
-                <div className="text-center">
-                  <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                    <FileText className="w-4 h-4" />
-                    <span className="text-sm">Leçons</span>
-                  </div>
-                  <p className="font-semibold text-foreground">
-                    {course.lessons}
-                  </p>
-                </div>
-                <div className="text-center">
-                  <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                    <Users className="w-4 h-4" />
-                    <span className="text-sm">Apprenants</span>
-                  </div>
-                  <p className="font-semibold text-foreground">
-                    {course.students.toLocaleString()}
-                  </p>
-                </div>
-                <div className="text-center">
-                  <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                    <Star className="w-4 h-4" />
-                    <span className="text-sm">Note</span>
-                  </div>
-                  <p className="font-semibold text-foreground">
-                    {course.rating} ({course.reviews.toLocaleString()})
-                  </p>
-                </div>
-              </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <section aria-label="Présentation du cours" className="card-flat p-5 sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Pill tone="primary">{course.category}</Pill>
+              <LevelBadge level={course.level} />
             </div>
+            <p className="text-foreground">{course.description}</p>
 
-            {/* Curriculum */}
-            <div className="card-flat p-6">
-              <h2 className="text-lg font-semibold text-foreground mb-4">
+            <button
+              type="button"
+              onClick={() => setBioOpen(true)}
+              className="mt-5 flex items-center gap-3 rounded-lg p-1 text-left hover:bg-secondary focus-ring"
+            >
+              <UserAvatar user={instructor} size="lg" />
+              <span>
+                <span className="block font-medium text-foreground">{fullName(instructor)}</span>
+                <span className="block text-sm text-primary">Voir la présentation du formateur</span>
+              </span>
+            </button>
+
+            <dl className="mt-6 grid grid-cols-2 gap-4 rounded-lg bg-secondary/60 p-4 md:grid-cols-4">
+              {[
+                { icon: Clock, label: "Durée", value: formatHours(data.durationMin) },
+                { icon: BookOpen, label: "Leçons", value: formatNumber(data.lessonCount) },
+                { icon: Users, label: "Apprenants", value: formatNumber(data.learnerCount) },
+                {
+                  icon: Star,
+                  label: "Note",
+                  value: course.reviewCount
+                    ? `${course.rating.toLocaleString("fr-FR")}${NBSP}/${NBSP}5 (${formatNumber(course.reviewCount)})`
+                    : "Pas encore d'avis",
+                },
+              ].map(({ icon: Icon, label, value }) => (
+                <div key={label} className="text-center">
+                  <dt className="mb-1 flex items-center justify-center gap-1 text-sm text-muted-foreground">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    {label}
+                  </dt>
+                  <dd className="font-semibold text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section aria-labelledby="curriculum-title" className="card-flat p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="curriculum-title" className="text-lg font-semibold text-foreground">
                 Programme du cours
               </h2>
-              <div className="space-y-3">
-                {courseModules.map((module, idx) => (
-                  <div
-                    key={module.id}
-                    className="border border-border rounded-lg overflow-hidden"
-                  >
-                    <div className="p-4 bg-secondary/30 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary font-medium flex items-center justify-center text-sm">
-                          {idx + 1}
-                        </span>
-                        <div>
-                          <p className="font-medium text-foreground">
-                            {module.title}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {module.lessons.length} leçons · {module.duration}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="text-sm text-muted-foreground">
-                        {
-                          module.lessons.filter((l) => l.completed).length
-                        }/{module.lessons.length} terminées
-                      </span>
-                    </div>
-                    <div className="divide-y divide-border">
-                      {module.lessons.map((lesson) => (
-                        <div
-                          key={lesson.id}
-                          className="p-4 flex items-center gap-4 hover:bg-secondary/20 transition-colors"
-                        >
-                          <div
-                            className={cn(
-                              'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
-                              lesson.completed
-                                ? 'bg-success text-success-foreground'
-                                : 'bg-secondary'
-                            )}
-                          >
-                            {lesson.completed ? (
-                              <CheckCircle className="w-4 h-4" />
-                            ) : lesson.type === 'video' ? (
-                              <Play className="w-4 h-4 text-muted-foreground" />
-                            ) : lesson.type === 'quiz' ? (
-                              <HelpCircle className="w-4 h-4 text-muted-foreground" />
-                            ) : (
-                              <FileText className="w-4 h-4 text-muted-foreground" />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p
-                              className={cn(
-                                'text-sm font-medium',
-                                lesson.completed
-                                  ? 'text-muted-foreground'
-                                  : 'text-foreground'
-                              )}
-                            >
-                              {lesson.title}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {lesson.type === 'video'
-                                ? 'Vidéo'
-                                : lesson.type === 'quiz'
-                                ? 'Quiz'
-                                : lesson.type === 'reading'
-                                ? 'Lecture'
-                                : 'Exercice'}{' '}
-                              · {lesson.duration}
-                            </p>
-                          </div>
-                          {!lesson.completed && (
-                            <Link to={`/lesson/${course.id}`}>
-                              <Button size="sm" variant="ghost">
-                                Commencer
-                              </Button>
-                            </Link>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <p className="text-sm text-muted-foreground">
+                {plural(data.modules.length, "module")} · {plural(data.lessonCount, "leçon")} ·{" "}
+                {formatDuration(data.durationMin)}
+              </p>
             </div>
-          </div>
+            {data.modules.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Le programme de ce cours est en cours de rédaction.
+              </p>
+            ) : (
+              <Accordion
+                type="multiple"
+                defaultValue={nextModuleId ? [nextModuleId] : []}
+                className="space-y-3"
+              >
+                {data.modules.map((module, index) => {
+                  const doneInModule = module.lessonIds.filter((id) =>
+                    enrollment?.completedLessonIds.includes(id),
+                  ).length;
+                  return (
+                    <AccordionItem
+                      key={module.id}
+                      value={module.id}
+                      className="overflow-hidden rounded-lg border border-border"
+                    >
+                      <AccordionTrigger className="bg-secondary/40 px-4 py-3 hover:no-underline">
+                        <span className="flex min-w-0 items-center gap-3 text-left">
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold text-primary"
+                            aria-hidden="true"
+                          >
+                            {index + 1}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-medium text-foreground">
+                              <span className="sr-only">Module {index + 1} : </span>
+                              {module.title}
+                            </span>
+                            <span className="block text-sm font-normal text-muted-foreground">
+                              {plural(module.lessons.length, "leçon")} · {formatDuration(module.durationMin)}
+                              {enrolled && ` · ${doneInModule}/${module.lessons.length} terminées`}
+                            </span>
+                          </span>
+                        </span>
+                      </AccordionTrigger>
+                      <AccordionContent className="pb-0">
+                        <ul className="divide-y divide-border">
+                          {module.lessons.map((lesson) => {
+                            const Icon = LESSON_ICONS[lesson.type];
+                            const completed = enrollment?.completedLessonIds.includes(lesson.id);
+                            const canOpen = enrolled || isOwner || role === "admin";
+                            const body = (
+                              <>
+                                <span
+                                  className={cn(
+                                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
+                                    completed
+                                      ? "bg-success text-success-foreground"
+                                      : "bg-secondary text-muted-foreground",
+                                  )}
+                                  aria-hidden="true"
+                                >
+                                  {completed ? (
+                                    <CheckCircle2 className="h-4 w-4" />
+                                  ) : (
+                                    <Icon className="h-4 w-4" />
+                                  )}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-medium text-foreground">
+                                    {lesson.title}
+                                  </span>
+                                  <span className="block text-xs text-muted-foreground">
+                                    {LESSON_TYPE_LABELS[lesson.type]} · {formatDuration(lesson.durationMin)}
+                                    {completed && <span className="sr-only"> · terminée</span>}
+                                  </span>
+                                </span>
+                              </>
+                            );
+                            return (
+                              <li key={lesson.id}>
+                                {canOpen ? (
+                                  <Link
+                                    to={`/courses/${course.id}/learn/${lesson.id}`}
+                                    className="flex items-center gap-4 px-4 py-3 hover:bg-secondary/60 focus-visible:bg-secondary focus-visible:outline-none"
+                                  >
+                                    {body}
+                                  </Link>
+                                ) : (
+                                  <div className="flex items-center gap-4 px-4 py-3">
+                                    {body}
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <button
+                                          type="button"
+                                          className="cursor-help rounded p-1 focus-ring"
+                                          aria-label="Leçon verrouillée : inscrivez-vous pour y accéder"
+                                        >
+                                          <Lock
+                                            className="h-4 w-4 text-muted-foreground"
+                                            aria-hidden="true"
+                                          />
+                                        </button>
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        Inscrivez-vous pour accéder à cette leçon
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </AccordionContent>
+                    </AccordionItem>
+                  );
+                })}
+              </Accordion>
+            )}
+          </section>
+        </div>
 
-          {/* Sidebar */}
-          <div className="lg:col-span-1">
-            <div className="card-flat p-6 sticky top-24 space-y-6">
-              {/* Thumbnail */}
-              <div className="relative rounded-lg overflow-hidden">
-                <img
-                  src={course.thumbnail}
-                  alt={course.title}
-                  className="w-full aspect-video object-cover"
+        <aside aria-label="Inscription" className="lg:col-span-1">
+          <div className="card-flat space-y-5 p-5 sm:p-6 lg:sticky lg:top-24">
+            <CourseCover
+              src={course.coverUrl}
+              title={course.title}
+              decorative={false}
+              priority
+              className="aspect-video w-full rounded-lg"
+            />
+
+            {enrolled ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Votre progression</span>
+                  <span className="font-semibold text-foreground">
+                    {data.progress}
+                    {NBSP}%
+                  </span>
+                </div>
+                <ProgressBar
+                  value={data.progress}
+                  size="lg"
+                  label="Votre progression dans ce cours"
+                  tone={done ? "success" : "primary"}
                 />
-                <Link
-                  to={`/lesson/${course.id}`}
-                  className="absolute inset-0 bg-foreground/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity"
-                >
-                  <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center">
-                    <Play className="w-7 h-7 text-primary-foreground ml-1" />
-                  </div>
-                </Link>
-              </div>
-
-              {/* Progress or Price */}
-              {hasProgress ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      Votre progression
-                    </span>
-                    <span className="font-medium text-foreground">
-                      {course.progress}%
-                    </span>
-                  </div>
-                  <ProgressBar value={course.progress!} size="lg" />
-                  <p className="text-sm text-muted-foreground">
-                    {completedLessons} sur {totalLessons} leçons terminées
-                  </p>
-                  <Link to={`/lesson/${course.id}`} className="block">
-                    <Button className="w-full btn-primary" size="lg">
-                      <Play className="w-4 h-4 mr-2" />
-                      Continuer le cours
-                    </Button>
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {course.price ? (
-                    <div className="text-center">
-                      <p className="text-3xl font-bold text-foreground">
-                        {course.price}€
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        Accès à vie
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="text-center">
-                      <p className="text-lg font-semibold text-success">
-                        Gratuit
-                      </p>
-                    </div>
-                  )}
-                  <Button className="w-full btn-primary" size="lg">
-                    S'inscrire au cours
+                <p className="text-sm text-muted-foreground">
+                  {plural(data.completed, "leçon terminée", "leçons terminées")} sur {data.lessonCount}
+                </p>
+                {resumeHref && (
+                  <Button asChild size="lg" className="w-full">
+                    <Link to={resumeHref}>
+                      <PlayCircle aria-hidden="true" />
+                      {ctaLabel}
+                    </Link>
                   </Button>
+                )}
+              </div>
+            ) : role === "learner" ? (
+              <div className="space-y-4">
+                <div className="text-center">
+                  <p
+                    className={cn(
+                      "text-3xl font-bold",
+                      isFree(course.priceEur) ? "text-success-strong" : "text-foreground",
+                    )}
+                  >
+                    {formatPrice(course.priceEur)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">Accès illimité · certificat inclus</p>
                 </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1 gap-2">
-                  <Download className="w-4 h-4" />
-                  Ressources
-                </Button>
-                <Button variant="outline" className="flex-1 gap-2">
-                  <Share2 className="w-4 h-4" />
-                  Partager
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={enroll.isPending || course.status !== "published" || data.lessonCount === 0}
+                  onClick={() => (isFree(course.priceEur) ? doEnroll() : setPayOpen(true))}
+                >
+                  {enroll.isPending
+                    ? "Inscription…"
+                    : isFree(course.priceEur)
+                      ? "S'inscrire gratuitement"
+                      : "S'inscrire au cours"}
                 </Button>
               </div>
+            ) : (
+              <div className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
+                {isOwner ? (
+                  <>
+                    Vous êtes le formateur de ce cours.
+                    <Button asChild variant="outline" className="mt-3 w-full">
+                      <Link to={`/instructor/courses/${course.id}/edit`}>Modifier le cours</Link>
+                    </Button>
+                  </>
+                ) : (
+                  "L'inscription aux cours est réservée à la vue apprenant."
+                )}
+              </div>
+            )}
 
-              {/* What you'll learn */}
+            <Button variant="outline" className="w-full" onClick={share}>
+              <Share2 aria-hidden="true" />
+              Partager
+            </Button>
+
+            {course.objectives.length > 0 && (
               <div>
-                <h3 className="font-semibold text-foreground mb-3">
-                  Ce que vous apprendrez
-                </h3>
+                <h2 className="mb-3 font-semibold text-foreground">Ce que vous apprendrez</h2>
                 <ul className="space-y-2">
-                  {[
-                    'Maîtriser les fondamentaux du sujet',
-                    'Appliquer les concepts dans des projets réels',
-                    'Développer des compétences pratiques',
-                    'Obtenir une certification reconnue',
-                  ].map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-sm">
-                      <CheckCircle className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
-                      <span className="text-muted-foreground">{item}</span>
+                  {course.objectives.map((o) => (
+                    <li key={o} className="flex items-start gap-2 text-sm">
+                      <CheckCircle2
+                        className="mt-0.5 h-4 w-4 shrink-0 text-success-strong"
+                        aria-hidden="true"
+                      />
+                      <span className="text-muted-foreground">{o}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-            </div>
+            )}
           </div>
-        </div>
+        </aside>
       </div>
-    </DashboardLayout>
+
+      <Dialog open={payOpen} onOpenChange={setPayOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Paiement simulé</DialogTitle>
+            <DialogDescription>
+              Aucun paiement réel n'est effectué dans cette démo. La confirmation vous inscrit immédiatement
+              au cours.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-4 rounded-lg border border-border p-4">
+            <CourseCover src={course.coverUrl} title={course.title} className="h-14 w-20 rounded-md" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium text-foreground">{course.title}</p>
+              <p className="text-sm text-muted-foreground">{fullName(instructor)}</p>
+            </div>
+            <p className="text-lg font-bold text-foreground">{formatPrice(course.priceEur)}</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayOpen(false)}>
+              Annuler
+            </Button>
+            <Button onClick={doEnroll} disabled={enroll.isPending}>
+              {enroll.isPending ? "Paiement…" : `Payer ${formatPrice(course.priceEur)}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bioOpen} onOpenChange={setBioOpen}>
+        <DialogContent>
+          <DialogHeader className="items-center text-center sm:items-center sm:text-center">
+            <UserAvatar user={instructor} size="xl" />
+            <DialogTitle className="pt-2">{fullName(instructor)}</DialogTitle>
+            <DialogDescription>Formateur sur LearnHub</DialogDescription>
+          </DialogHeader>
+          <p className="text-center text-sm text-foreground">
+            {instructor.bio || "Ce formateur n'a pas encore rédigé sa présentation."}
+          </p>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

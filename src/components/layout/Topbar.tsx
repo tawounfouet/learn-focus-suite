@@ -1,108 +1,81 @@
-import { useState } from 'react';
-import { Bell, Search, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { notifications } from '@/mock/data';
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router";
+import { Menu, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useDemoSession, ROLE_HOME } from "@/session/DemoSession";
+import { NotificationsMenu } from "./NotificationsMenu";
+import { UserMenu } from "./UserMenu";
+import { usePalette } from "./CommandPalette";
+import { Logo } from "./Logo";
 
-export function Topbar() {
-  const [showSearch, setShowSearch] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+export function Topbar({ onOpenNav }: { onOpenNav: () => void }) {
+  const navigate = useNavigate();
+  const palette = usePalette();
+  const { role } = useDemoSession();
+  const [q, setQ] = useState("");
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const value = q.trim();
+    navigate(value ? `/catalog?q=${encodeURIComponent(value)}` : "/catalog");
+  };
 
   return (
-    <header className="h-16 bg-card border-b border-border flex items-center justify-between px-6 sticky top-0 z-30">
-      {/* Search */}
-      <div className="flex-1 max-w-xl">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-card/95 px-3 backdrop-blur sm:px-6 print:hidden">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="md:hidden"
+        onClick={onOpenNav}
+        aria-label="Ouvrir le menu de navigation"
+      >
+        <Menu aria-hidden="true" />
+      </Button>
+      <Link to={ROLE_HOME[role]} className="rounded-lg focus-ring md:hidden" aria-label="LearnHub, accueil">
+        <Logo />
+      </Link>
+
+      <form role="search" onSubmit={submit} className="hidden max-w-xl flex-1 sm:block">
+        <label htmlFor="global-search" className="sr-only">
+          Rechercher un cours
+        </label>
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="Rechercher des cours, instructeurs..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-10 pl-10 pr-4 rounded-lg bg-secondary border-0 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
           />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-muted transition-colors"
-            >
-              <X className="w-4 h-4 text-muted-foreground" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center gap-2 ml-4">
-        {/* Notifications */}
-        <div className="relative">
+          <input
+            id="global-search"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Rechercher un cours, un formateur…"
+            className="h-10 w-full rounded-lg border border-transparent bg-secondary pl-9 pr-20 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+          />
           <button
-            onClick={() => setShowNotifications(!showNotifications)}
-            className="relative p-2.5 rounded-lg hover:bg-secondary transition-colors focus-ring"
-          >
-            <Bell className="w-5 h-5 text-muted-foreground" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full animate-pulse-subtle" />
-            )}
-          </button>
-
-          {/* Notifications Dropdown */}
-          {showNotifications && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setShowNotifications(false)}
-              />
-              <div className="absolute right-0 top-full mt-2 w-80 bg-card rounded-xl border border-border shadow-elevated z-50 animate-fade-in overflow-hidden">
-                <div className="p-4 border-b border-border">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold text-foreground">Notifications</h3>
-                    {unreadCount > 0 && (
-                      <span className="badge-primary">{unreadCount} nouvelles</span>
-                    )}
-                  </div>
-                </div>
-                <div className="max-h-80 overflow-y-auto">
-                  {notifications.map((notification) => (
-                    <div
-                      key={notification.id}
-                      className={cn(
-                        'p-4 border-b border-border last:border-0 hover:bg-secondary/50 transition-colors cursor-pointer',
-                        !notification.read && 'bg-accent/30'
-                      )}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div
-                          className={cn(
-                            'w-2 h-2 rounded-full mt-2 flex-shrink-0',
-                            notification.type === 'info' && 'bg-primary',
-                            notification.type === 'success' && 'bg-success',
-                            notification.type === 'warning' && 'bg-warning'
-                          )}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-foreground">
-                            {notification.title}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                            {notification.message}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="p-3 border-t border-border">
-                  <button className="w-full text-sm text-primary font-medium hover:underline">
-                    Voir toutes les notifications
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
+            type="button"
+            onClick={palette.open}
+            // Le raccourci est affiché en CSS : le nom accessible reste « Recherche rapide (Ctrl + K) ».
+            data-shortcut={`${isMac ? "⌘" : "Ctrl"} K`}
+            className="absolute right-1.5 top-1/2 hidden h-7 min-w-7 -translate-y-1/2 items-center rounded border border-border bg-card px-2 text-xs font-medium text-muted-foreground before:content-[attr(data-shortcut)] hover:text-foreground focus-ring lg:inline-flex"
+            aria-label={`Recherche rapide (${isMac ? "Cmd" : "Ctrl"} + K)`}
+          />
         </div>
+      </form>
+
+      <div className="ml-auto flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="sm:hidden"
+          onClick={palette.open}
+          aria-label="Rechercher"
+        >
+          <Search aria-hidden="true" />
+        </Button>
+        <NotificationsMenu />
+        <UserMenu />
       </div>
     </header>
   );

@@ -1,174 +1,271 @@
-import { Bell, Lock, User, Globe, CreditCard, Shield, Moon } from 'lucide-react';
-import { DashboardLayout } from '@/components/layout/DashboardLayout';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { useState } from "react";
+import { Link } from "react-router";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
+import { Bell, Database, Globe, Palette, ShieldAlert, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/common/PageHeader";
+import { QueryState } from "@/components/common/QueryState";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { ResetDemoDialog, resetDemoAndReload } from "@/components/layout/ResetDemoDialog";
+import { useCurrentUser, useUpdatePreferences } from "@/hooks/queries";
+import type { NotificationPreferences, User as UserT } from "@/domain/types";
+import { errorMessage } from "@/lib/errors";
 
-const settingsSections = [
+const SECTIONS = [
+  { id: "compte", label: "Compte", icon: User },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "apparence", label: "Apparence", icon: Palette },
+  { id: "langue", label: "Langue et région", icon: Globe },
+  { id: "donnees", label: "Données de démonstration", icon: Database },
+  { id: "danger", label: "Zone de danger", icon: ShieldAlert },
+];
+
+const PREFS: { key: keyof NotificationPreferences; title: string; description: string }[] = [
   {
-    id: 'account',
-    icon: User,
-    title: 'Compte',
-    description: 'Gérez vos informations de compte',
+    key: "courseUpdates",
+    title: "Mises à jour des cours",
+    description: "Nouveaux contenus dans les cours que vous suivez.",
   },
   {
-    id: 'notifications',
-    icon: Bell,
-    title: 'Notifications',
-    description: 'Configurez vos préférences de notification',
+    key: "learningReminders",
+    title: "Rappels d'apprentissage",
+    description: "Un rappel quotidien pour garder votre série.",
   },
+  { key: "promotions", title: "Offres et promotions", description: "Réductions sur les cours payants." },
   {
-    id: 'security',
-    icon: Lock,
-    title: 'Sécurité',
-    description: 'Mot de passe et authentification',
-  },
-  {
-    id: 'privacy',
-    icon: Shield,
-    title: 'Confidentialité',
-    description: 'Contrôlez la visibilité de votre profil',
-  },
-  {
-    id: 'billing',
-    icon: CreditCard,
-    title: 'Facturation',
-    description: 'Gérez vos abonnements et paiements',
-  },
-  {
-    id: 'language',
-    icon: Globe,
-    title: 'Langue & Région',
-    description: 'Choisissez votre langue préférée',
+    key: "newsletter",
+    title: "Lettre d'information",
+    description: "Actualités et articles de la plateforme, une fois par mois.",
   },
 ];
 
-export default function Settings() {
+function Section({
+  id,
+  title,
+  icon: Icon,
+  children,
+  tone,
+}: {
+  id: string;
+  title: string;
+  icon: typeof User;
+  children: React.ReactNode;
+  tone?: "danger";
+}) {
   return (
-    <DashboardLayout>
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Paramètres</h1>
-          <p className="text-muted-foreground mt-1">
-            Gérez vos préférences et paramètres de compte.
-          </p>
-        </div>
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className={
+        tone === "danger"
+          ? "card-flat scroll-mt-24 border-destructive/40 p-5 sm:p-6"
+          : "card-flat scroll-mt-24 p-5 sm:p-6"
+      }
+    >
+      <h2
+        id={`${id}-title`}
+        className={
+          tone === "danger"
+            ? "mb-4 flex items-center gap-2 font-semibold text-destructive-strong"
+            : "mb-4 flex items-center gap-2 font-semibold text-foreground"
+        }
+      >
+        <Icon className="h-5 w-5" aria-hidden="true" />
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
-        {/* Settings Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {settingsSections.map((section) => (
-            <button
-              key={section.id}
-              className="card-flat p-5 text-left hover:border-primary/50 transition-colors group"
-            >
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center flex-shrink-0 group-hover:bg-primary/10 transition-colors">
-                  <section.icon className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <h3 className="font-medium text-foreground group-hover:text-primary transition-colors">
-                    {section.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    {section.description}
-                  </p>
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
+function NotificationSettings({ user }: { user: UserT }) {
+  const update = useUpdatePreferences();
+  const prefs = user.preferences;
+  const toggle = (key: keyof NotificationPreferences, value: boolean) =>
+    update.mutate(
+      { ...prefs, [key]: value },
+      {
+        onSuccess: () => toast.success("Préférence enregistrée"),
+        onError: (e) => toast.error("Enregistrement impossible", { description: errorMessage(e) }),
+      },
+    );
+  return (
+    <ul className="space-y-3">
+      {PREFS.map((p) => (
+        <li key={p.key} className="flex items-center justify-between gap-4 rounded-lg bg-secondary/50 p-4">
+          <div>
+            <Label htmlFor={`pref-${p.key}`} className="font-medium">
+              {p.title}
+            </Label>
+            <p id={`pref-${p.key}-desc`} className="text-sm text-muted-foreground">
+              {p.description}
+            </p>
+          </div>
+          <Switch
+            id={`pref-${p.key}`}
+            aria-describedby={`pref-${p.key}-desc`}
+            checked={prefs[p.key]}
+            disabled={update.isPending}
+            onCheckedChange={(v) => toggle(p.key, v)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-        {/* Notifications Settings */}
-        <div className="card-flat p-6">
-          <h2 className="font-semibold text-foreground mb-4">
-            Préférences de notification
-          </h2>
-          <div className="space-y-4">
-            {[
-              {
-                title: 'Mises à jour des cours',
-                description: 'Recevoir des notifications pour les nouveaux contenus',
-                enabled: true,
-              },
-              {
-                title: 'Rappels d\'apprentissage',
-                description: 'Rappels quotidiens pour maintenir votre série',
-                enabled: true,
-              },
-              {
-                title: 'Promotions et offres',
-                description: 'Recevoir des offres spéciales et réductions',
-                enabled: false,
-              },
-              {
-                title: 'Newsletter',
-                description: 'Actualités et articles de la plateforme',
-                enabled: true,
-              },
-            ].map((pref, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between p-4 rounded-lg bg-secondary/30"
+export default function Settings() {
+  const user = useCurrentUser();
+  const { theme, setTheme } = useTheme();
+  const [resetOpen, setResetOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [simulateErrors, setSimulateErrors] = useState(() => {
+    try {
+      return sessionStorage.getItem("learnhub-demo:simulate-errors") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleErrors = (value: boolean) => {
+    setSimulateErrors(value);
+    try {
+      if (value) sessionStorage.setItem("learnhub-demo:simulate-errors", "1");
+      else sessionStorage.removeItem("learnhub-demo:simulate-errors");
+    } catch {
+      // ignoré
+    }
+    toast.info(value ? "Erreurs simulées activées pour cet onglet" : "Erreurs simulées désactivées");
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <PageHeader title="Paramètres" description="Gérez vos préférences et les options de la démo." />
+
+      <nav aria-label="Sections des paramètres" className="mb-6">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {SECTIONS.map((s) => (
+            <li key={s.id}>
+              <a
+                href={`#${s.id}`}
+                className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm font-medium text-foreground hover:border-primary/50 hover:text-primary focus-ring"
               >
-                <div>
-                  <p className="font-medium text-foreground">{pref.title}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {pref.description}
-                  </p>
-                </div>
-                <button
-                  className={cn(
-                    'relative w-11 h-6 rounded-full transition-colors',
-                    pref.enabled ? 'bg-primary' : 'bg-border'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'absolute top-1 w-4 h-4 rounded-full bg-white transition-transform',
-                      pref.enabled ? 'left-6' : 'left-1'
-                    )}
-                  />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+                <s.icon className="h-4 w-4 text-primary" aria-hidden="true" />
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-        {/* Appearance */}
-        <div className="card-flat p-6">
-          <h2 className="font-semibold text-foreground mb-4">Apparence</h2>
-          <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/30">
-            <div className="flex items-center gap-3">
-              <Moon className="w-5 h-5 text-muted-foreground" />
-              <div>
-                <p className="font-medium text-foreground">Mode sombre</p>
-                <p className="text-sm text-muted-foreground">
-                  Basculer entre les thèmes clair et sombre
-                </p>
-              </div>
-            </div>
-            <button className="relative w-11 h-6 rounded-full bg-border transition-colors">
-              <span className="absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform" />
-            </button>
-          </div>
-        </div>
-
-        {/* Danger Zone */}
-        <div className="card-flat p-6 border-destructive/20">
-          <h2 className="font-semibold text-destructive mb-2">Zone de danger</h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            Ces actions sont irréversibles. Procédez avec prudence.
+      <div className="space-y-6">
+        <Section id="compte" title="Compte" icon={User}>
+          <p className="text-sm text-muted-foreground">
+            Votre nom, votre photo et vos centres d'intérêt se modifient depuis votre profil.
           </p>
-          <div className="flex gap-3">
-            <Button variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10">
-              Désactiver le compte
-            </Button>
-            <Button variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10">
-              Supprimer le compte
+          <Button asChild variant="outline" className="mt-4">
+            <Link to="/profile">Modifier mon profil</Link>
+          </Button>
+        </Section>
+
+        <Section id="notifications" title="Notifications" icon={Bell}>
+          <QueryState query={user}>{(u) => <NotificationSettings user={u} />}</QueryState>
+        </Section>
+
+        <Section id="apparence" title="Apparence" icon={Palette}>
+          <RadioGroup
+            value={theme ?? "system"}
+            onValueChange={setTheme}
+            aria-label="Thème de l'interface"
+            className="grid gap-3 sm:grid-cols-3"
+          >
+            {[
+              ["light", "Clair"],
+              ["dark", "Sombre"],
+              ["system", "Système"],
+            ].map(([value, label]) => (
+              <Label
+                key={value}
+                htmlFor={`theme-${value}`}
+                className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-4 font-normal has-[:checked]:border-primary has-[:checked]:bg-accent/50"
+              >
+                <RadioGroupItem id={`theme-${value}`} value={value} />
+                {label}
+              </Label>
+            ))}
+          </RadioGroup>
+          <p className="mt-3 text-sm text-muted-foreground">
+            « Système » suit le réglage clair ou sombre de votre appareil.
+          </p>
+        </Section>
+
+        <Section id="langue" title="Langue et région" icon={Globe}>
+          <Label htmlFor="language">Langue de l'interface</Label>
+          <Select value="fr" disabled>
+            <SelectTrigger id="language" className="mt-1.5 w-full sm:w-64" aria-describedby="language-hint">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="fr">Français</SelectItem>
+            </SelectContent>
+          </Select>
+          <p id="language-hint" className="mt-2 text-sm text-muted-foreground">
+            D'autres langues seront disponibles dans la version complète.
+          </p>
+        </Section>
+
+        <Section id="donnees" title="Données de démonstration" icon={Database}>
+          <div className="flex items-center justify-between gap-4 rounded-lg bg-secondary/50 p-4">
+            <div>
+              <Label htmlFor="simulate-errors" className="font-medium">
+                Simuler des erreurs réseau
+              </Label>
+              <p id="simulate-errors-desc" className="text-sm text-muted-foreground">
+                Une requête sur deux échoue, pour tester les écrans d'erreur. Limité à cet onglet.
+              </p>
+            </div>
+            <Switch
+              id="simulate-errors"
+              aria-describedby="simulate-errors-desc"
+              checked={simulateErrors}
+              onCheckedChange={toggleErrors}
+            />
+          </div>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Remet tous les cours, inscriptions et comptes dans leur état initial.
+            </p>
+            <Button variant="outline" onClick={() => setResetOpen(true)}>
+              Réinitialiser la démo
             </Button>
           </div>
-        </div>
+        </Section>
+
+        <Section id="danger" title="Zone de danger" icon={ShieldAlert} tone="danger">
+          <p className="mb-4 text-sm text-muted-foreground">
+            Dans la démo, supprimer le compte efface vos données locales et vous ramène au début.
+          </p>
+          <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+            Supprimer mon compte
+          </Button>
+        </Section>
       </div>
-    </DashboardLayout>
+
+      <ResetDemoDialog open={resetOpen} onOpenChange={setResetOpen} />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Supprimer votre compte ?"
+        description="Cette action est irréversible. Dans la démo, toutes les données enregistrées dans ce navigateur seront effacées."
+        confirmLabel="Supprimer définitivement"
+        destructive
+        onConfirm={resetDemoAndReload}
+      />
+    </div>
   );
 }

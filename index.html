@@ -1,26 +1,118 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- TODO: Set the document title to the name of your application -->
-    <title>Lovable App</title>
-    <meta name="description" content="Lovable Generated Project" />
-    <meta name="author" content="Lovable" />
+    <title>LearnHub — Démo LMS</title>
+    <meta
+      name="description"
+      content="LearnHub : démonstration d'une plateforme de formation en ligne avec parcours apprenant, formateur et administrateur. Données fictives."
+    />
+    <meta name="theme-color" content="#0052d1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-    <!-- TODO: Update og:title to match your application name -->
-    <meta property="og:title" content="Lovable App" />
-    <meta property="og:description" content="Lovable Generated Project" />
+    <meta property="og:title" content="LearnHub — Démo LMS" />
+    <meta
+      property="og:description"
+      content="Démonstration d'une plateforme de formation en ligne : catalogue, lecteur de leçons, création de cours, modération et rapports."
+    />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
-
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:image" content="/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@Lovable" />
-    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <!-- Applique le thème avant le premier affichage (évite un flash clair en mode sombre). -->
+    <script>
+      try {
+        var t = localStorage.getItem("learnhub-demo:theme") || "system";
+        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.add(dark ? "dark" : "light");
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      } catch (e) {}
+    </script>
+    <!-- Écran de démarrage : affiché instantanément, remplacé par l'application dès qu'elle est prête. -->
+    <style>
+      .boot {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #f6f7f9;
+        font-family: system-ui, sans-serif;
+      }
+      .boot-bar {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 16px;
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .boot-logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #0052d1, #1a7aff);
+      }
+      .boot-name {
+        font-weight: 700;
+        font-size: 18px;
+        color: #111827;
+      }
+      .boot-main {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #4b5563;
+        font-size: 15px;
+        gap: 10px;
+      }
+      .boot-spin {
+        width: 18px;
+        height: 18px;
+        border: 2px solid #c7d2fe;
+        border-top-color: #0052d1;
+        border-radius: 50%;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-spin {
+          animation: none;
+        }
+      }
+      .dark .boot {
+        background: #101318;
+      }
+      .dark .boot-bar {
+        background: #171b22;
+        border-color: #283040;
+      }
+      .dark .boot-name {
+        color: #f3f4f6;
+      }
+      .dark .boot-main {
+        color: #aab2c0;
+      }
+    </style>
   </head>
 
   <body>
-    <div id="root"></div>
+    <noscript>LearnHub nécessite JavaScript pour fonctionner.</noscript>
+    <div id="root">
+      <div class="boot" role="status">
+        <div class="boot-bar">
+          <span class="boot-logo" aria-hidden="true"></span><span class="boot-name">LearnHub</span>
+        </div>
+        <div class="boot-main"><span class="boot-spin" aria-hidden="true"></span>Chargement de LearnHub…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
