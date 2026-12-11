@@ -1,0 +1,21 @@
+# Généré par Terraform : make inventory ENV=production PROVIDER=aws (ne pas modifier à la main).
+# Vide tant que l'environnement n'est pas créé chez ce fournisseur.
+all:
+  vars:
+    lh_environment: production
+    infra_env: production
+  children:
+    aws:
+      vars:
+        infra_provider: aws
+      children:
+        aws_app:
+          hosts: {}
+        aws_db:
+          hosts: {}
+    app:
+      children:
+        aws_app: {}
+    db:
+      children:
+        aws_db: {}

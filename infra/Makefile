@@ -8,7 +8,7 @@
 #   make deploy ENV=staging PROVIDER=hetzner VERSION=<sha> FRONT=../front.tar.gz
 #   make migrate ENV=rehearsal FROM=hetzner TO=azure PHASE=rehearse   (bascule : README)
 #
-# ENV : staging, production, rehearsal. PROVIDER : hetzner, azure (aws, gcp, digitalocean à venir).
+# ENV : staging, production, rehearsal. PROVIDER : hetzner, azure, aws, gcp, digitalocean.
 # ROOT : edge ou le nom d'un fournisseur (par défaut : PROVIDER).
 # Terraform ou OpenTofu : TF=terraform pour utiliser Terraform.
 

@@ -1,0 +1,7 @@
+# Copier en terraform.tfvars (ignoré par Git), ou exporter TF_VAR_<nom>.
+ssh_public_key = "ssh-ed25519 AAAA… deploy@learnhub"
+
+# Restreindre SSH à l'adresse d'administration dès que possible.
+# ssh_allowed_cidrs = ["203.0.113.10/32"]
+
+project_id = "<projet GCP de l'environnement>"

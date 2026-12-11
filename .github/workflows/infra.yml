@@ -19,7 +19,7 @@ on:
       root:
         description: "Racine : fournisseur de calcul, ou edge (DNS, R2, Neon) à appliquer après lui"
         type: choice
-        options: [hetzner, azure, edge]
+        options: [hetzner, azure, aws, gcp, digitalocean, edge]
         default: hetzner
       action:
         description: "plan : afficher ; apply : appliquer ; destroy : détruire (rehearsal uniquement)"
@@ -32,6 +32,8 @@ permissions:
 
 env:
   TOFU_VERSION: 1.10.7
+  # Un seul téléchargement de chaque fournisseur pour toutes les racines et tous les modules.
+  TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.tofu-plugin-cache
 
 jobs:
   checks:
@@ -44,7 +46,9 @@ jobs:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
       - name: Format Terraform
-        run: tofu fmt -check -recursive -diff infra/terraform
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          tofu fmt -check -recursive -diff infra/terraform
       - name: Validation de toutes les racines
         run: |
           for root in infra/terraform/stacks/*/*/; do
@@ -116,14 +120,18 @@ jobs:
         working-directory: infra/terraform/stacks/${{ inputs.environment }}/${{ inputs.root }}
     env:
       HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+      DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
       ARM_USE_OIDC: "true"
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+      # Jeton R2 de l'état : dans backend.hcl (écrit plus bas) et pour la lecture de l'état
+      # du fournisseur actif par la racine edge. AWS_* reste libre pour la racine aws.
+      TF_VAR_state_access_key: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
+      TF_VAR_state_secret_key: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+      TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
       # Les racines ignorent les variables qu'elles ne déclarent pas.
       TF_VAR_domain: ${{ vars.DOMAIN }}
       TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -149,13 +157,28 @@ jobs:
         run: |
           if [ -n "$SSH_ALLOWED_CIDRS" ]; then echo "TF_VAR_ssh_allowed_cidrs=$SSH_ALLOWED_CIDRS" >> "$GITHUB_ENV"; fi
           if [ -n "$NEON_ORG_ID" ]; then echo "TF_VAR_neon_org_id=$NEON_ORG_ID" >> "$GITHUB_ENV"; fi
+      - name: Identité AWS (OIDC)
+        if: inputs.root == 'aws'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-west-3
+      - name: Identité GCP (Workload Identity Federation)
+        if: inputs.root == 'gcp'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
       - name: Initialisation (état dans R2)
         env:
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
           cat > "$GITHUB_WORKSPACE/infra/terraform/backend.hcl" <<EOF
-          bucket    = "learnhub-tfstate"
-          endpoints = { s3 = "https://${ACCOUNT_ID}.eu.r2.cloudflarestorage.com" }
+          bucket     = "learnhub-tfstate"
+          endpoints  = { s3 = "https://${ACCOUNT_ID}.eu.r2.cloudflarestorage.com" }
+          access_key = "${TF_VAR_state_access_key}"
+          secret_key = "${TF_VAR_state_secret_key}"
           EOF
           tofu init -input=false -backend-config="$GITHUB_WORKSPACE/infra/terraform/backend.hcl"
       - name: Plan
@@ -185,6 +208,9 @@ jobs:
           if ! diff -q "$RUNNER_TEMP/generated.yml" "$GITHUB_WORKSPACE/$target" >/dev/null 2>&1; then
             echo "::warning::$target a changé : lancer make inventory ENV=$ENVIRONMENT et committer le fichier."
           fi
+      - name: Effacer backend.hcl (clés R2)
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/infra/terraform/backend.hcl"
       - uses: actions/upload-artifact@v4
         if: inputs.action == 'apply'
         with:

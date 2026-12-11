@@ -1,0 +1,21 @@
+# Généré par Terraform : make inventory ENV=production PROVIDER=digitalocean (ne pas modifier à la main).
+# Vide tant que l'environnement n'est pas créé chez ce fournisseur.
+all:
+  vars:
+    lh_environment: production
+    infra_env: production
+  children:
+    digitalocean:
+      vars:
+        infra_provider: digitalocean
+      children:
+        digitalocean_app:
+          hosts: {}
+        digitalocean_db:
+          hosts: {}
+    app:
+      children:
+        digitalocean_app: {}
+    db:
+      children:
+        digitalocean_db: {}

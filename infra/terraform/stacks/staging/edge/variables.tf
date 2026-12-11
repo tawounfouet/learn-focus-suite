@@ -36,6 +36,18 @@ variable "dns_ttl" {
   default     = 1
 }
 
+variable "state_access_key" {
+  description = "Identifiant de la clé S3 R2 du compartiment d'état (lecture de l'état du fournisseur actif)."
+  type        = string
+  sensitive   = true
+}
+
+variable "state_secret_key" {
+  description = "Secret de la clé S3 R2 du compartiment d'état."
+  type        = string
+  sensitive   = true
+}
+
 variable "state_bucket" {
   description = "Compartiment R2 de l'état Terraform."
   type        = string

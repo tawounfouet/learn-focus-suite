@@ -1,0 +1,21 @@
+# Généré par Terraform : make inventory ENV=rehearsal PROVIDER=gcp (ne pas modifier à la main).
+# Vide tant que l'environnement n'est pas créé chez ce fournisseur.
+all:
+  vars:
+    lh_environment: staging
+    infra_env: rehearsal
+  children:
+    gcp:
+      vars:
+        infra_provider: gcp
+      children:
+        gcp_app:
+          hosts: {}
+        gcp_db:
+          hosts: {}
+    app:
+      children:
+        gcp_app: {}
+    db:
+      children:
+        gcp_db: {}

@@ -28,6 +28,6 @@ terraform {
 }
 
 # Jetons lus dans l'environnement : CLOUDFLARE_API_TOKEN, NEON_API_KEY.
-# État des racines de calcul : AWS_ACCESS_KEY_ID et AWS_SECRET_ACCESS_KEY (jeton R2 de l'état).
+# État des racines de calcul : variables state_access_key et state_secret_key (jeton R2 de l'état).
 provider "cloudflare" {}
 provider "neon" {}
