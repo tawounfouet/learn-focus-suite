@@ -13,6 +13,9 @@ import type {
   Module,
   Notification,
   NotificationPreferences,
+  Playback,
+  QuizAnswer,
+  QuizAttemptResult,
   Role,
   User,
   UserStatus,
@@ -40,6 +43,7 @@ import {
   progressDistribution,
   progressPct,
 } from "@/domain/selectors";
+import { gradeLocally } from "@/domain/quiz";
 import { mutate, newId, query } from "./mockDb";
 
 // Couche de services de la démo. Les pages n'accèdent aux données que par ces fonctions,
@@ -299,6 +303,31 @@ export function setLessonCompleted(
     }
     if (!allDone && enrollment.completedAt) enrollment.completedAt = undefined;
     return { enrollment, courseCompleted, certificateId };
+  });
+}
+
+/** Contenu complet d'une leçon (contenu, quiz, ressources). Avec l'API réelle, le quiz arrive sans les réponses. */
+export function getLesson(courseId: string, lessonId: string, userId: string): Promise<Lesson> {
+  return query((db) => {
+    const course = requireCourse(db, courseId);
+    if (!canView(db, course, userId)) throw new NotFoundError("Leçon");
+    const lesson = courseLessons(db, course).find((l) => l.id === lessonId);
+    if (!lesson) throw new NotFoundError("Leçon");
+    return lesson;
+  });
+}
+
+/** Démonstration : la vidéo de démonstration pour toutes les leçons vidéo. */
+export function getPlayback(_lessonId: string): Promise<Playback> {
+  return query(() => ({ tier: "enrolled" as const, url: "/videos/lecon-demo.mp4" }));
+}
+
+/** Correction d'un quiz. Démonstration : locale ; API réelle : côté serveur. */
+export function submitQuizAttempt(lessonId: string, answers: QuizAnswer[]): Promise<QuizAttemptResult> {
+  return query((db) => {
+    const lesson = db.lessons.find((l) => l.id === lessonId);
+    if (!lesson) throw new NotFoundError("Leçon");
+    return gradeLocally(lesson.quiz, answers);
   });
 }
 

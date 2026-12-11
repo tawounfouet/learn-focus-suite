@@ -3,7 +3,9 @@ import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import type { QuizQuestion } from "@/domain/types";
+import { gradeLocally } from "@/domain/quiz";
+import type { QuizAnswer, QuizAttemptResult, QuizQuestion } from "@/domain/types";
+import { errorMessage } from "@/lib/errors";
 import { NBSP } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -15,30 +17,48 @@ interface Props {
   onPass: () => void;
   alreadyPassed: boolean;
   disabled?: boolean;
+  /** Correction des réponses : côté serveur avec l'API réelle. Par défaut, locale. */
+  grade?: (answers: QuizAnswer[]) => Promise<QuizAttemptResult>;
 }
 
-export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false }: Props) {
+export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false, grade }: Props) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [result, setResult] = useState<QuizAttemptResult | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showMissing, setShowMissing] = useState(false);
 
-  const correct = questions.filter((q) => answers[q.id] === q.answerIndex).length;
-  const score = questions.length ? Math.round((correct / questions.length) * 100) : 0;
+  const submitted = result !== null;
+  const byQuestion = new Map(result?.results.map((r) => [r.questionId, r]));
+  const correct = result?.score ?? 0;
+  const score = result && result.total ? Math.round((result.score / result.total) * 100) : 0;
   const passed = score >= PASS_THRESHOLD;
   const unanswered = questions.filter((q) => answers[q.id] === undefined).length;
 
-  const submit = () => {
+  const submit = async () => {
     if (unanswered > 0) {
       setShowMissing(true);
       return;
     }
-    setSubmitted(true);
-    if (passed && !alreadyPassed && !disabled) onPass();
+    const list = Object.entries(answers).map(([questionId, optionIndex]) => ({ questionId, optionIndex }));
+    setPending(true);
+    setError(null);
+    try {
+      const graded = grade ? await grade(list) : gradeLocally(questions, list);
+      setResult(graded);
+      const ok = graded.total > 0 && (graded.score / graded.total) * 100 >= PASS_THRESHOLD;
+      if (ok && !alreadyPassed && !disabled) onPass();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPending(false);
+    }
   };
 
   const reset = () => {
     setAnswers({});
-    setSubmitted(false);
+    setResult(null);
+    setError(null);
     setShowMissing(false);
   };
 
@@ -52,7 +72,8 @@ export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false 
       <ol className="space-y-6">
         {questions.map((q, qi) => {
           const chosen = answers[q.id];
-          const isRight = chosen === q.answerIndex;
+          const verdict = byQuestion.get(q.id);
+          const isRight = verdict?.correct ?? false;
           const missing = showMissing && chosen === undefined;
           return (
             <li
@@ -76,7 +97,7 @@ export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false 
                 >
                   {q.options.map((opt, oi) => {
                     const id = `${q.id}-o${oi}`;
-                    const showRight = submitted && oi === q.answerIndex;
+                    const showRight = submitted && oi === verdict?.answerIndex;
                     const showWrong = submitted && oi === chosen && !isRight;
                     return (
                       <div
@@ -108,7 +129,9 @@ export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false 
                   })}
                 </RadioGroup>
                 {missing && <p className="mt-2 text-sm text-destructive-strong">Choisissez une réponse.</p>}
-                {submitted && <p className="mt-3 text-sm text-muted-foreground">{q.explanation}</p>}
+                {submitted && verdict?.explanation && (
+                  <p className="mt-3 text-sm text-muted-foreground">{verdict.explanation}</p>
+                )}
               </fieldset>
             </li>
           );
@@ -127,7 +150,7 @@ export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false 
               <p className="text-lg font-semibold text-foreground">
                 Score : {correct}
                 {NBSP}/{NBSP}
-                {questions.length} ({score}
+                {result?.total ?? questions.length} ({score}
                 {NBSP}%)
               </p>
               <p className="text-sm text-muted-foreground">
@@ -145,7 +168,14 @@ export function QuizRunner({ questions, onPass, alreadyPassed, disabled = false 
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={submit}>Valider mes réponses</Button>
+            <Button onClick={() => void submit()} disabled={pending}>
+              {pending ? "Correction…" : "Valider mes réponses"}
+            </Button>
+            {error && (
+              <p role="alert" className="text-sm text-destructive-strong">
+                {error}
+              </p>
+            )}
             {showMissing && unanswered > 0 && (
               <p className="text-sm text-destructive-strong">
                 {unanswered} question{unanswered > 1 ? "s" : ""} sans réponse.

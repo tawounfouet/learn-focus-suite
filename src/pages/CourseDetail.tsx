@@ -20,6 +20,7 @@ import { CourseStatusBadge, LevelBadge, Pill } from "@/components/common/Badges"
 import { ProgressBar } from "@/components/common/ProgressBar";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { useCourse, useEnroll } from "@/hooks/queries";
+import { isLiveApi } from "@/lib/runtime";
 import { useDemoSession } from "@/session/DemoSession";
 import type { CourseDetail as CourseDetailData } from "@/data/api";
 import { LESSON_ICONS } from "@/components/common/lesson-icons";
@@ -378,10 +379,11 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
       <Dialog open={payOpen} onOpenChange={setPayOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Paiement simulé</DialogTitle>
+            <DialogTitle>{isLiveApi ? "Paiement" : "Paiement simulé"}</DialogTitle>
             <DialogDescription>
-              Aucun paiement réel n'est effectué dans cette démo. La confirmation vous inscrit immédiatement
-              au cours.
+              {isLiveApi
+                ? "Le paiement en ligne arrive bientôt : l'inscription aux cours payants n'est pas encore ouverte."
+                : "Aucun paiement réel n'est effectué dans cette démo. La confirmation vous inscrit immédiatement au cours."}
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-4 rounded-lg border border-border p-4">
@@ -396,9 +398,11 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
             <Button variant="outline" onClick={() => setPayOpen(false)}>
               Annuler
             </Button>
-            <Button onClick={doEnroll} disabled={enroll.isPending}>
-              {enroll.isPending ? "Paiement…" : `Payer ${formatPrice(course.priceEur)}`}
-            </Button>
+            {!isLiveApi && (
+              <Button onClick={doEnroll} disabled={enroll.isPending}>
+                {enroll.isPending ? "Paiement…" : `Payer ${formatPrice(course.priceEur)}`}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -73,8 +73,59 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
 test("fonctions des prochains jalons : message clair au lieu d'une erreur", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
-  await page.goto("/my-courses");
+  await page.goto("/certificates");
   await expect(page.getByRole("heading", { name: "Bientôt disponible" })).toBeVisible();
+});
+
+test("apprenant : inscription gratuite, leçon, quiz corrigé par le serveur, mes cours", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/javascript-moderne");
+  await expect(page.getByRole("heading", { name: /^JavaScript moderne/, level: 1 })).toBeVisible();
+
+  // Inscription (déjà faite si la base a servi à un passage précédent).
+  const enrollButton = page.getByRole("button", { name: "S'inscrire gratuitement" });
+  if (await enrollButton.isVisible()) {
+    await enrollButton.click();
+    await expect(page.getByText("Inscription confirmée")).toBeVisible();
+  }
+  await page.getByRole("link", { name: /Commencer le cours|Reprendre le cours/ }).click();
+  await expect(page).toHaveURL(/\/learn\//);
+
+  // Contenu chargé depuis GET /courses/{id}/lessons/{lessonId}, vidéo depuis POST …/playback.
+  await expect(page.getByText("Chargement de la leçon…")).toHaveCount(0);
+  await expect(page.getByText("Mode aperçu")).toHaveCount(0);
+  await expect(page.locator("video source")).toHaveAttribute("src", /lecon-demo\.mp4$/);
+
+  // Jusqu'au premier quiz, par « Leçon suivante ».
+  const submit = page.getByRole("button", { name: "Valider mes réponses" });
+  for (let step = 0; step < 6 && !(await submit.isVisible()); step += 1) {
+    await page.getByRole("link", { name: /Leçon suivante/ }).click();
+    await expect(page.getByText("Chargement de la leçon…")).toHaveCount(0);
+  }
+  await expect(submit).toBeVisible();
+
+  // Le navigateur ne connaît pas les réponses : la correction vient du serveur.
+  const groups = page.getByRole("radiogroup");
+  for (let i = 0; i < (await groups.count()); i += 1) {
+    await groups.nth(i).getByRole("radio").first().check();
+  }
+  await submit.click();
+  await expect(page.getByText(/^Score\s*:\s*\d+/)).toBeVisible();
+  await expect(page.getByLabel("Bonne réponse").first()).toBeVisible();
+
+  await page.goto("/my-courses");
+  await expect(page.getByText("JavaScript moderne").first()).toBeVisible();
+});
+
+test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/ml-fondamentaux");
+  await page.getByRole("button", { name: "S'inscrire au cours" }).click();
+  const dialog = page.getByRole("dialog", { name: "Paiement" });
+  await expect(dialog).toContainText("Le paiement en ligne arrive bientôt");
+  await expect(dialog.getByRole("button", { name: /^Payer/ })).toHaveCount(0);
 });
 
 test("inscription, confirmation de l'e-mail, profil, préférences et déconnexion", async ({ page }) => {

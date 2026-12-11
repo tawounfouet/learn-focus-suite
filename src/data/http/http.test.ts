@@ -238,10 +238,100 @@ describe("erreurs et session", () => {
       "getUser",
       "updateProfile",
       "updatePreferences",
+      "enroll",
+      "listMyCourses",
+      "setLastLesson",
+      "getLesson",
+      "getPlayback",
+      "submitQuizAttempt",
     ]);
     await expect(httpApi.getLearnerDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.enroll("u", "c")).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.setLessonCompleted("u", "c", "l", true)).rejects.toBeInstanceOf(NotAvailableError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("apprentissage", () => {
+  it("inscrit à un cours avec le jeton CSRF", async () => {
+    setCsrfToken("jeton-csrf");
+    fetchMock.mockResolvedValueOnce(
+      json({ id: "e1", courseId: "c1", status: "active", enrolledAt: "2026-12-11T10:00:00Z" }, 201),
+    );
+    const enrollment = await httpApi.enroll("ignoré", "c1");
+    expect(enrollment).toMatchObject({ id: "e1", courseId: "c1", completedLessonIds: [] });
+    const request = fetchMock.mock.calls[0][0];
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe("/api/v1/courses/c1/enrollments");
+    expect(request.headers.get("X-CSRF-Token")).toBe("jeton-csrf");
+  });
+
+  it("mes cours : seulement les inscriptions actives, avec leur dernière leçon", async () => {
+    const enrolled = {
+      ...card("a"),
+      enrollment: { id: "e1", status: "active", enrolledAt: "2026-12-10T10:00:00Z", lastLessonId: "l2" },
+      nextLessonId: "l1",
+    };
+    fetchMock.mockResolvedValueOnce(json([enrolled]));
+    const mine = await httpApi.listMyCourses("ignoré");
+    expect(mine.map((c) => c.course.id)).toEqual(["a"]);
+    expect(mine[0].enrollment.lastLessonId).toBe("l2");
+    expect(mine[0].nextLessonId).toBe("l1");
+  });
+
+  it("leçon : le quiz arrive sans les réponses, les ressources avec leur taille", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        id: "l1",
+        courseId: "c1",
+        moduleId: "m1",
+        title: "Quiz",
+        type: "quiz",
+        access: "enrolled",
+        durationMin: 5,
+        completed: false,
+        summary: "Résumé",
+        content: [{ type: "paragraph", text: "Texte" }],
+        quiz: [{ id: "q1", prompt: "1 + 1 ?", options: ["1", "2"] }],
+        resources: [{ id: "r1", name: "Fiche", kind: "pdf", url: "/fiche.pdf", sizeBytes: 2_621_440 }],
+        video: null,
+        prevLessonId: null,
+        nextLessonId: "l2",
+      }),
+    );
+    const lesson = await httpApi.getLesson("c1", "l1", "ignoré");
+    expect(new URL(fetchMock.mock.calls[0][0].url).pathname).toBe("/api/v1/courses/c1/lessons/l1");
+    expect(lesson.quiz[0]).toEqual({
+      id: "q1",
+      prompt: "1 + 1 ?",
+      options: ["1", "2"],
+      answerIndex: -1,
+      explanation: "",
+    });
+    expect(lesson.resources[0].sizeLabel).toBe("2,5 Mo");
+    expect(lesson.access).toBe("enrolled");
+  });
+
+  it("quiz : la correction vient du serveur", async () => {
+    const result = {
+      score: 1,
+      total: 1,
+      results: [{ questionId: "q1", correct: true, answerIndex: 1, explanation: "Deux." }],
+    };
+    fetchMock.mockResolvedValueOnce(json(result));
+    await expect(httpApi.submitQuizAttempt("l1", [{ questionId: "q1", optionIndex: 1 }])).resolves.toEqual(
+      result,
+    );
+    const request = fetchMock.mock.calls[0][0];
+    expect(new URL(request.url).pathname).toBe("/api/v1/lessons/l1/quiz-attempts");
+    expect(await request.json()).toEqual({ answers: [{ questionId: "q1", optionIndex: 1 }] });
+  });
+
+  it("vidéo publique : identifiant YouTube ; sinon URL fournie par l'API", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ tier: "public", youtubeId: "abc" }))
+      .mockResolvedValueOnce(json({ tier: "enrolled", url: "/v.mp4", expiresAt: "2026-12-11T12:00:00Z" }));
+    await expect(httpApi.getPlayback("l1")).resolves.toEqual({ tier: "public", youtubeId: "abc" });
+    await expect(httpApi.getPlayback("l2")).resolves.toEqual({ tier: "enrolled", url: "/v.mp4" });
   });
 });
 

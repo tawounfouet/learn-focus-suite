@@ -353,6 +353,8 @@ Réponse 200 : `CourseDetail`. Les leçons n'ont pas de contenu ; leur champ `ac
 
 Réponse 200 : `Lesson`. Pour un utilisateur inscrit, l'appel met aussi à jour la dernière leçon ouverte (remplace `setLastLesson`, voir aussi la section 3).
 
+Erreurs : `unauthenticated` (leçon réservée, appelant non connecté), `forbidden` (connecté mais non inscrit), `not_found` (cours non visible, ou leçon d'un autre cours).
+
 ### `POST /lessons/{id}/playback`
 
 Renvoie de quoi lire la vidéo, selon son niveau.
@@ -364,7 +366,9 @@ Renvoie de quoi lire la vidéo, selon son niveau.
 | { tier: "protected"; playlistUrl: string; drmToken: string; expiresAt: string }   // v1.1, Bunny, 2 h
 ```
 
-Erreurs : `not_found` (pas de vidéo ou pas d'accès, y compris après un remboursement).
+Le niveau de la vidéo s'ajoute à celui de la leçon : une leçon publique peut porter une vidéo réservée aux inscrits.
+
+Erreurs : `unauthenticated` ou `forbidden` (vidéo réservée aux inscrits), `not_found` (pas de vidéo, pas d'accès à la leçon, ou fichier pas encore lisible : URL R2 signées au jalon J4).
 
 ### `POST /lessons/{id}/quiz-attempts`
 
@@ -376,7 +380,7 @@ Erreurs : `not_found` (pas de vidéo ou pas d'accès, y compris après un rembou
   results: { questionId: string; correct: boolean; answerIndex: number; explanation: string }[] }
 ```
 
-La bonne réponse n'est révélée qu'ici, après la tentative.
+La bonne réponse n'est révélée qu'ici, après la tentative. Accès : inscrit actif, formateur du cours ou admin. Une question sans réponse compte comme fausse ; une question d'une autre leçon donne `validation_error`.
 
 ### `GET /lessons/{id}/comments`
 

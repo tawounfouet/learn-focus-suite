@@ -29,7 +29,13 @@ import { QueryState } from "@/components/common/QueryState";
 import { ProgressBar } from "@/components/common/ProgressBar";
 import { SkipLink } from "@/components/layout/AppShell";
 import { NotFoundContent } from "@/pages/NotFound";
-import { useCourse, useSetLastLesson, useSetLessonCompleted } from "@/hooks/queries";
+import {
+  useCourse,
+  useLesson,
+  useSetLastLesson,
+  useSetLessonCompleted,
+  useSubmitQuiz,
+} from "@/hooks/queries";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useDemoSession } from "@/session/DemoSession";
@@ -41,6 +47,7 @@ import { formatDuration, NBSP } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { assetUrl } from "@/lib/asset";
 import { ContentBlocks } from "./ContentBlocks";
+import { LessonVideo } from "./LessonVideo";
 import { QuizRunner } from "./QuizRunner";
 import { ExercisePanel } from "./ExercisePanel";
 import { Discussion } from "./Discussion";
@@ -90,7 +97,7 @@ function isTypingTarget(target: EventTarget | null) {
   );
 }
 
-function Player({ data, lesson }: { data: CourseDetail; lesson: Lesson }) {
+function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: Lesson }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { role, userId } = useDemoSession();
@@ -100,11 +107,16 @@ function Player({ data, lesson }: { data: CourseDetail; lesson: Lesson }) {
   const [tab, setTab] = useState("overview");
   const complete = useSetLessonCompleted();
   const setLast = useSetLastLesson();
-  useDocumentTitle(`${lesson.title} · ${data.course.title}`);
+  const submitQuiz = useSubmitQuiz();
+  useDocumentTitle(`${outlineLesson.title} · ${data.course.title}`);
 
   const enrolled = Boolean(data.enrollment);
   const isOwner = data.course.instructorId === userId;
-  const canView = enrolled || isOwner || role === "admin";
+  // Aperçu gratuit : une leçon publique se consulte sans inscription.
+  const canView = enrolled || isOwner || role === "admin" || outlineLesson.access === "public";
+  // Contenu complet (contenu, quiz, ressources) : chargé à part, le sommaire du cours n'en a pas.
+  const full = useLesson(data.course.id, outlineLesson.id, canView);
+  const lesson = full.data ?? outlineLesson;
   const completed = data.enrollment?.completedLessonIds.includes(lesson.id) ?? false;
   const lessons = useMemo(() => data.modules.flatMap((m) => m.lessons), [data.modules]);
   const index = lessons.findIndex((l) => l.id === lesson.id);
@@ -229,27 +241,11 @@ function Player({ data, lesson }: { data: CourseDetail; lesson: Lesson }) {
               )}
 
               {lesson.type === "video" && (
-                <div className="bg-black">
-                  <video
-                    key={lesson.id}
-                    controls
-                    preload="metadata"
-                    poster={assetUrl("/videos/lecon-demo-poster.jpg")}
-                    className="mx-auto aspect-video max-h-[70vh] w-full"
-                    aria-label={`Vidéo : ${lesson.title}`}
-                    onEnded={() => enrolled && !completed && toggleComplete(true, false)}
-                  >
-                    <source src={assetUrl("/videos/lecon-demo.mp4")} type="video/mp4" />
-                    <track
-                      kind="captions"
-                      src={assetUrl("/videos/lecon-demo.fr.vtt")}
-                      srcLang="fr"
-                      label="Français"
-                      default
-                    />
-                    Votre navigateur ne lit pas les vidéos HTML5.
-                  </video>
-                </div>
+                <LessonVideo
+                  lessonId={lesson.id}
+                  title={lesson.title}
+                  onEnded={() => enrolled && !completed && toggleComplete(true, false)}
+                />
               )}
 
               <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
@@ -291,13 +287,22 @@ function Player({ data, lesson }: { data: CourseDetail; lesson: Lesson }) {
                 </div>
 
                 <div className="mt-6">
-                  {lesson.type === "quiz" ? (
+                  {full.isPending ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      Chargement de la leçon…
+                    </p>
+                  ) : full.isError ? (
+                    <p role="alert" className="text-sm text-destructive-strong">
+                      Impossible de charger la leçon : {errorMessage(full.error)}
+                    </p>
+                  ) : lesson.type === "quiz" ? (
                     <QuizRunner
                       key={lesson.id}
                       questions={lesson.quiz}
                       alreadyPassed={completed}
                       disabled={!enrolled}
                       onPass={() => toggleComplete(true, false)}
+                      grade={(answers) => submitQuiz.mutateAsync({ lessonId: lesson.id, answers })}
                     />
                   ) : (
                     <Tabs value={tab} onValueChange={setTab}>
