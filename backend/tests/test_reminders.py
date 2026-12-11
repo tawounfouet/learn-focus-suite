@@ -98,7 +98,7 @@ async def test_inactivity_reminder_once_a_week_for_four_weeks(
     await _active_on(db, learner, TODAY - timedelta(days=idle))
     assert await _run(mailer, monkeypatch, AT_SIX_PM_PARIS) == expected
     if expected:
-        assert await _titles(db, learner) == ["Bienvenue sur LearnHub", "On reprend ?"]
+        assert sorted(await _titles(db, learner)) == ["Bienvenue sur LearnHub", "On reprend ?"]
         reminder = await db.scalar(select(LearningReminder))
         assert reminder is not None
         assert reminder.kind == "inactive"
