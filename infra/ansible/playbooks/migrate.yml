@@ -1,0 +1,281 @@
+---
+# Bascule d'un environnement d'un fournisseur de calcul à un autre (docs/INFRA.md, section 8).
+# Les deux inventaires de l'environnement sont chargés ensemble :
+#
+#   ansible-playbook -i inventories/<env>/hosts.<source>.yml -i inventories/<env>/hosts.<cible>.yml \
+#     playbooks/migrate.yml -e migrate_from=<source> -e migrate_to=<cible> -e migrate_phase=<phase>
+#
+# Phases, dans l'ordre :
+#   rehearse  étape 3 : restaure la dernière sauvegarde de la source sur la cible, sans toucher à
+#             la source, déploie la même version et compare les tables. À refaire autant que voulu.
+#   cutover   étapes 4 à 6 : maintenance et lecture seule sur la source, archivage du dernier
+#             journal, restauration finale sur la cible, déploiement, comparaison stricte.
+#   finalize  après la bascule DNS (étape 7, racine edge) : certificats et contrôles par le domaine
+#             sur la cible. La source reste en maintenance, en lecture seule.
+#   abort     annule un cutover avant la bascule DNS : la source repasse en écriture et sert de
+#             nouveau le site.
+#   recover   perte de la source (injoignable) : restaure sur la cible la dernière sauvegarde
+#             disponible dans R2, sans toucher à la source ; version à fournir :
+#             -e app_version=<sha> -e app_front_archive=<archive du front>.
+#
+# Les étapes 1, 2, 7 et 8 (TTL, création de la cible, DNS, destruction de la source) restent des
+# actions explicites, dans le workflow Infra.
+
+- name: Vérifier les paramètres de la bascule
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Vérifier la source, la cible et la phase
+      ansible.builtin.assert:
+        that:
+          - migrate_from is defined and migrate_to is defined and migrate_from != migrate_to
+          - migrate_phase | default('') in ['rehearse', 'cutover', 'finalize', 'abort', 'recover']
+          - migrate_phase != 'recover' or (app_version is defined and app_front_archive is defined)
+          - migrate_phase == 'recover' or groups[migrate_from ~ '_app'] | default([]) | length == 1
+          - groups[migrate_to ~ '_app'] | default([]) | length == 1
+          - migrate_phase in ['finalize', 'abort', 'recover'] or groups[migrate_from ~ '_db'] | default([]) | length == 1
+          - migrate_phase in ['finalize', 'abort'] or groups[migrate_to ~ '_db'] | default([]) | length == 1
+        fail_msg: >-
+          Indiquer -e migrate_from=<source> -e migrate_to=<cible> -e migrate_phase=rehearse|cutover|finalize|abort|recover
+          (recover : aussi -e app_version et -e app_front_archive), et charger les deux inventaires de
+          l'environnement (une VM app et une VM PostgreSQL chacun).
+        quiet: true
+
+# --- Phase cutover : la source cesse d'écrire --------------------------------------------------
+
+- name: Source, application en maintenance
+  hosts: "{{ migrate_from | default('aucun') }}_app"
+  tasks:
+    - name: Mettre la source en maintenance et arrêter l'API
+      when: migrate_phase == 'cutover'
+      block:
+        - name: Servir la page de maintenance
+          ansible.builtin.include_role:
+            name: app
+            tasks_from: setup
+          vars:
+            app_maintenance: true
+
+        - name: Appliquer la configuration de Caddy
+          ansible.builtin.meta: flush_handlers
+
+        # Le worker de la file des e-mails écrit aussi dans la base : arrêté avec l'API.
+        # Les e-mails en attente partent avec la sauvegarde et repartent de la cible.
+        - name: Arrêter l'API et le worker (plus aucune écriture)
+          ansible.builtin.command:
+            cmd: docker compose stop api outbox-worker
+            chdir: "{{ app_root | default('/srv/learnhub') }}"
+          become: true
+          become_user: "{{ deploy_user | default('deploy') }}"
+          changed_when: true
+
+- name: Source, base en lecture seule et dernier journal archivé
+  hosts: "{{ migrate_from | default('aucun') }}_db"
+  tasks:
+    - name: Geler la base de la source
+      ansible.builtin.include_role:
+        name: postgres
+        tasks_from: freeze
+      when: migrate_phase == 'cutover'
+
+# --- Phases rehearse et cutover : restauration sur la cible ------------------------------------
+
+- name: Cible, restauration de la base
+  hosts: "{{ migrate_to | default('aucun') }}_db"
+  tasks:
+    - name: Restaurer la base de la source
+      ansible.builtin.include_role:
+        name: postgres
+        tasks_from: restore
+      vars:
+        postgres_restore_repo_path: "/pgbackrest/{{ infra_env }}/{{ migrate_from }}"
+        postgres_restore_final: "{{ migrate_phase in ['cutover', 'recover'] }}"
+      when: migrate_phase in ['rehearse', 'cutover', 'recover']
+
+- name: Source, version en service
+  hosts: "{{ migrate_from | default('aucun') }}_app"
+  tasks:
+    - name: Récupérer la version de la source
+      when: migrate_phase in ['rehearse', 'cutover']
+      block:
+        - name: Lire la version en service
+          ansible.builtin.slurp:
+            src: "{{ app_root | default('/srv/learnhub') }}/.env"
+          register: migrate_source_env
+
+        - name: Retenir l'étiquette de l'image
+          ansible.builtin.set_fact:
+            migrate_version: "{{ (migrate_source_env.content | b64decode | regex_search('LH_API_TAG=(\\S+)', '\\1'))[0] }}"
+
+        - name: Archiver le front en service
+          community.general.archive:
+            path: "{{ app_root | default('/srv/learnhub') }}/web/releases/{{ migrate_version }}/*"
+            dest: "/tmp/learnhub-front-{{ migrate_version }}.tar.gz"
+            format: gz
+            mode: "0644"
+
+        - name: Rapatrier l'archive du front
+          ansible.builtin.fetch:
+            src: "/tmp/learnhub-front-{{ migrate_version }}.tar.gz"
+            dest: "{{ playbook_dir }}/../.migrate/"
+            flat: true
+
+- name: Cible, déploiement de la même version
+  hosts: "{{ migrate_to | default('aucun') }}_app"
+  tasks:
+    - name: Déployer la version de la source
+      ansible.builtin.include_role:
+        name: app
+      # En recover, -e app_version et -e app_front_archive l'emportent sur ces valeurs.
+      vars:
+        app_version: "{{ hostvars[groups[migrate_from ~ '_app'][0]].migrate_version }}"
+        app_front_archive: "{{ playbook_dir }}/../.migrate/learnhub-front-{{ app_version }}.tar.gz"
+        app_maintenance: false
+        # Le domaine pointe encore vers la source : contrôles internes seulement.
+        app_external_check: false
+      when: migrate_phase in ['rehearse', 'cutover', 'recover']
+
+# --- Comparaison des données ------------------------------------------------------------------
+
+- name: Nombre de lignes, source et cible
+  hosts: "{{ migrate_from | default('aucun') }}_db:{{ migrate_to | default('aucun') }}_db"
+  tasks:
+    - name: Compter les lignes de chaque table
+      ansible.builtin.include_role:
+        name: postgres
+        tasks_from: table_counts
+      when: migrate_phase in ['rehearse', 'cutover']
+
+- name: Comparer la source et la cible
+  hosts: localhost
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Comparer le nombre de lignes de chaque table
+      when: migrate_phase in ['rehearse', 'cutover']
+      block:
+        - name: Lister les tables dont le nombre de lignes diffère
+          ansible.builtin.set_fact:
+            migrate_differences: >-
+              {%- set source = hostvars[groups[migrate_from ~ '_db'][0]].postgres_table_counts -%}
+              {%- set target = hostvars[groups[migrate_to ~ '_db'][0]].postgres_table_counts -%}
+              {%- set found = [] -%}
+              {%- for table in (source.keys() | list + target.keys() | list) | unique | sort -%}
+              {%- if source.get(table) != target.get(table) -%}
+              {%- set _ = found.append(table ~ ' : ' ~ source.get(table, 'absente') ~ ' → ' ~ target.get(table, 'absente')) -%}
+              {%- endif -%}
+              {%- endfor -%}
+              {{ found }}
+            migrate_table_total: "{{ hostvars[groups[migrate_from ~ '_db'][0]].postgres_table_counts | length }}"
+
+        - name: Résultat de la comparaison
+          ansible.builtin.debug:
+            msg: >-
+              {{ migrate_table_total }} tables comparées ;
+              {{ 'aucun écart' if migrate_differences | length == 0 else 'écarts : ' ~ (migrate_differences | join(', ')) }}.
+
+        # En répétition, la source continue de servir : un écart est possible et seulement signalé.
+        - name: Exiger des données identiques (bascule)
+          ansible.builtin.assert:
+            that: migrate_differences | length == 0
+            fail_msg: >-
+              Données différentes entre source et cible : {{ migrate_differences | join(', ') }}.
+              Ne pas basculer le DNS ; la source est toujours en maintenance et en lecture seule.
+          when: migrate_phase == 'cutover'
+
+# --- Phase finalize : après la bascule DNS -----------------------------------------------------
+
+- name: Cible, certificats et contrôles par le domaine
+  hosts: "{{ migrate_to | default('aucun') }}_app"
+  tasks:
+    - name: Finaliser la bascule
+      when: migrate_phase == 'finalize'
+      block:
+        # Caddy n'a pas pu obtenir de certificat tant que le domaine pointait vers la source :
+        # un redémarrage relance aussitôt la demande.
+        - name: Redémarrer Caddy
+          ansible.builtin.command:
+            cmd: docker compose restart caddy
+            chdir: "{{ app_root | default('/srv/learnhub') }}"
+          become: true
+          become_user: "{{ deploy_user | default('deploy') }}"
+          changed_when: true
+
+        - name: Contrôler l'API par le domaine
+          ansible.builtin.uri:
+            url: "https://{{ app_domain }}/api/v1/health"
+            status_code: 200
+          register: migrate_health
+          until: migrate_health.status == 200
+          retries: 30
+          delay: 10
+
+        - name: Contrôler le front par le domaine
+          ansible.builtin.uri:
+            url: "https://{{ app_domain }}/"
+            return_content: true
+          register: migrate_index
+          failed_when: migrate_index.status != 200 or '<div id="root">' not in migrate_index.content
+
+        - name: Étapes suivantes
+          ansible.builtin.debug:
+            msg: >-
+              Bascule terminée : {{ app_domain }} est servi par {{ migrate_to }}. Mettre la variable
+              GitHub ACTIVE_PROVIDER à {{ migrate_to }}, remettre le TTL DNS à 1, et garder la source
+              ({{ migrate_from }}) 7 jours en lecture seule avant de détruire sa racine.
+
+# --- Phase abort : annuler un cutover avant la bascule DNS --------------------------------------
+
+- name: Source, base de nouveau en écriture
+  hosts: "{{ migrate_from | default('aucun') }}_db"
+  tasks:
+    - name: Lever la lecture seule
+      when: migrate_phase == 'abort'
+      block:
+        - name: Remettre la base en écriture
+          community.postgresql.postgresql_alter_system:
+            param: default_transaction_read_only
+            value: _RESET
+          become: true
+          become_user: postgres
+
+        - name: Recharger la configuration de PostgreSQL
+          community.postgresql.postgresql_query:
+            query: SELECT pg_reload_conf()
+          become: true
+          become_user: postgres
+          changed_when: true
+
+- name: Source, application de nouveau en service
+  hosts: "{{ migrate_from | default('aucun') }}_app"
+  tasks:
+    - name: Remettre la source en service
+      when: migrate_phase == 'abort'
+      block:
+        - name: Quitter la maintenance
+          ansible.builtin.include_role:
+            name: app
+            tasks_from: setup
+          vars:
+            app_maintenance: false
+
+        - name: Appliquer la configuration de Caddy
+          ansible.builtin.meta: flush_handlers
+
+        - name: Redémarrer l'API et le worker
+          ansible.builtin.command:
+            cmd: docker compose up -d api outbox-worker
+            chdir: "{{ app_root | default('/srv/learnhub') }}"
+          become: true
+          become_user: "{{ deploy_user | default('deploy') }}"
+          changed_when: true
+
+        - name: Contrôler la source par le domaine
+          ansible.builtin.uri:
+            url: "https://{{ app_domain }}/api/v1/health"
+            status_code: 200
+          register: migrate_abort_health
+          until: migrate_abort_health.status == 200
+          retries: 12
+          delay: 5

@@ -1,0 +1,25 @@
+---
+# Nombre exact de lignes de chaque table de l'application, pour comparer la source et la
+# cible d'une bascule (migrate.yml). Résultat : postgres_table_counts (table → lignes).
+
+- name: Compter les lignes de chaque table
+  community.postgresql.postgresql_query:
+    db: "{{ postgres_db }}"
+    query: >-
+      SELECT table_name,
+             (xpath('/row/c/text()',
+                    query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name),
+                                 false, true, '')))[1]::text::bigint AS row_count
+      FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+      ORDER BY table_name
+  become: true
+  become_user: postgres
+  register: postgres_counts_query
+  changed_when: false
+
+- name: Retenir le nombre de lignes par table
+  ansible.builtin.set_fact:
+    postgres_table_counts: >-
+      {{ dict(postgres_counts_query.query_result | map(attribute='table_name')
+              | zip(postgres_counts_query.query_result | map(attribute='row_count'))) }}

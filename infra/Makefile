@@ -6,6 +6,7 @@
 #   make bootstrap ENV=staging PROVIDER=hetzner
 #   make site ENV=staging PROVIDER=hetzner
 #   make deploy ENV=staging PROVIDER=hetzner VERSION=<sha> FRONT=../front.tar.gz
+#   make migrate ENV=rehearsal FROM=hetzner TO=azure PHASE=rehearse   (bascule : README)
 #
 # ENV : staging, production, rehearsal. PROVIDER : hetzner, azure (aws, gcp, digitalocean à venir).
 # ROOT : edge ou le nom d'un fournisseur (par défaut : PROVIDER).
@@ -22,7 +23,7 @@ ANSIBLE_DIR := ansible
 INVENTORY := inventories/$(ENV)/hosts.$(PROVIDER).yml
 GENERATED := \# Généré par Terraform : make inventory ENV=$(ENV) PROVIDER=$(PROVIDER) (ne pas modifier à la main).
 
-.PHONY: help init fmt validate plan apply destroy inventory galaxy bootstrap site deploy test lint check
+.PHONY: help init fmt validate plan apply destroy inventory galaxy bootstrap site deploy migrate test lint check
 
 help: ## Afficher cette aide
 	@sed -n '2,13p' Makefile | sed 's/^# \{0,1\}//'
@@ -68,6 +69,11 @@ deploy: ## Déployer une version : VERSION=<étiquette de l'image> FRONT=<archiv
 	@test -n "$(FRONT)" || (echo "FRONT=<archive du front> est requis" && exit 1)
 	cd $(ANSIBLE_DIR) && ansible-playbook -i $(INVENTORY) playbooks/deploy.yml \
 		-e app_version=$(VERSION) -e app_front_archive=$(abspath $(FRONT))
+
+migrate: ## Bascule FROM → TO : PHASE=rehearse, cutover, finalize ou abort (docs/INFRA.md, section 8)
+	@test -n "$(FROM)" -a -n "$(TO)" -a -n "$(PHASE)" || (echo "FROM=, TO= et PHASE= sont requis" && exit 1)
+	cd $(ANSIBLE_DIR) && ansible-playbook -i inventories/$(ENV)/hosts.$(FROM).yml -i inventories/$(ENV)/hosts.$(TO).yml \
+		playbooks/migrate.yml -e migrate_from=$(FROM) -e migrate_to=$(TO) -e migrate_phase=$(PHASE)
 
 test: ## Tests Terraform (modules, fournisseurs simulés) et contrat des modules de calcul
 	python3 terraform/tests/check_contract.py

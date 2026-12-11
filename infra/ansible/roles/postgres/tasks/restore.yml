@@ -1,0 +1,111 @@
+---
+# Bascule, cible : restaure la base depuis le dépôt pgBackRest d'un autre fournisseur, puis la
+# promeut. Appelé par migrate.yml (include_role tasks_from: restore) avec :
+#   postgres_restore_repo_path  chemin du dépôt de la source (/pgbackrest/<env>/<fournisseur>)
+#   postgres_restore_final      false : répétition (archivage coupé, la cible reste jetable) ;
+#                               true : bascule (dépôt de la cible remis à zéro, puis sauvegarde complète)
+
+- name: Vérifier les paramètres de la restauration
+  ansible.builtin.assert:
+    that:
+      - postgres_restore_repo_path is match('^/pgbackrest/')
+      - postgres_restore_repo_path != postgres_pgbackrest_repo_path
+    fail_msg: "postgres_restore_repo_path doit désigner le dépôt de la source, différent de celui de la cible."
+    quiet: true
+
+- name: Arrêter PostgreSQL
+  ansible.builtin.systemd_service:
+    name: "postgresql@{{ postgres_version }}-main"
+    state: stopped
+
+- name: Remettre à zéro le dépôt de la cible (bascule)
+  when: postgres_restore_final | bool
+  block:
+    - name: Suspendre pgBackRest sur la cible
+      ansible.builtin.command:
+        cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} stop"
+      become: true
+      become_user: postgres
+      register: postgres_pgbackrest_stop
+      changed_when: "'stop file already exists' not in postgres_pgbackrest_stop.stderr"
+
+    # Le dépôt de la cible peut contenir l'historique d'un passage précédent chez ce
+    # fournisseur : il est remplacé par celui de la base restaurée.
+    - name: Supprimer l'ancienne strophe du dépôt de la cible
+      ansible.builtin.command:
+        cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} stanza-delete --force"
+      become: true
+      become_user: postgres
+      register: postgres_stanza_delete
+      failed_when:
+        - postgres_stanza_delete.rc != 0
+        - "'does not exist' not in postgres_stanza_delete.stderr"
+      changed_when: postgres_stanza_delete.rc == 0
+
+    - name: Réactiver pgBackRest sur la cible
+      ansible.builtin.command:
+        cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} start"
+      become: true
+      become_user: postgres
+      changed_when: true
+
+- name: Restaurer depuis le dépôt de la source
+  ansible.builtin.command:
+    argv:
+      - pgbackrest
+      - "--stanza={{ postgres_pgbackrest_stanza }}"
+      - "--repo1-path={{ postgres_restore_repo_path }}"
+      - --delta
+      - "--archive-mode={{ 'preserve' if postgres_restore_final | bool else 'off' }}"
+      # Les journaux à rejouer sont dans le dépôt de la source, pas dans celui de la cible.
+      - >-
+        --recovery-option=restore_command=pgbackrest --stanza={{ postgres_pgbackrest_stanza }}
+        --repo1-path={{ postgres_restore_repo_path }} archive-get %f "%p"
+      - restore
+  become: true
+  become_user: postgres
+  changed_when: true
+
+- name: Démarrer PostgreSQL (rejeu des journaux, puis promotion)
+  ansible.builtin.systemd_service:
+    name: "postgresql@{{ postgres_version }}-main"
+    state: started
+
+- name: Attendre la fin du rejeu et la promotion
+  community.postgresql.postgresql_query:
+    query: SELECT pg_is_in_recovery() AS in_recovery
+  become: true
+  become_user: postgres
+  register: postgres_recovery
+  until: postgres_recovery.query_result is defined and not postgres_recovery.query_result[0].in_recovery
+  retries: 60
+  delay: 5
+
+# La source avait été passée en lecture seule (freeze.yml) : réglage restauré avec la base.
+- name: Lever la lecture seule héritée de la source
+  community.postgresql.postgresql_alter_system:
+    param: default_transaction_read_only
+    value: _RESET
+  become: true
+  become_user: postgres
+  notify: Recharger PostgreSQL
+
+- name: Appliquer les réglages
+  ansible.builtin.meta: flush_handlers
+
+- name: Reprendre les sauvegardes dans le dépôt de la cible (bascule)
+  when: postgres_restore_final | bool
+  block:
+    - name: Créer la strophe dans le dépôt de la cible
+      ansible.builtin.command:
+        cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} stanza-create"
+      become: true
+      become_user: postgres
+      changed_when: true
+
+    - name: Sauvegarde complète de la base restaurée
+      ansible.builtin.command:
+        cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} --type=full backup"
+      become: true
+      become_user: postgres
+      changed_when: true

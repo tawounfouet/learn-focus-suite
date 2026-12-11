@@ -174,7 +174,32 @@ sudo systemctl start pgbackrest-full.service                  # sauvegarde compl
 systemctl list-timers 'pgbackrest-*'                          # prochaines exécutions
 ```
 
-Restauration (serveur arrêté) : `sudo systemctl stop postgresql`, vider `/var/lib/postgresql/16/main`, puis `sudo -u postgres pgbackrest --stanza=learnhub --delta restore` (ajouter `--type=time --target="AAAA-MM-JJ HH:MM:SS+00"` pour un point précis), et `sudo systemctl start postgresql`. La bascule complète entre fournisseurs sera automatisée par `migrate.yml` (étape 7 du plan).
+Restauration (serveur arrêté) : `sudo systemctl stop postgresql`, vider `/var/lib/postgresql/16/main`, puis `sudo -u postgres pgbackrest --stanza=learnhub --delta restore` (ajouter `--type=time --target="AAAA-MM-JJ HH:MM:SS+00"` pour un point précis), et `sudo systemctl start postgresql`.
+
+## Bascule entre fournisseurs
+
+Les deux fournisseurs partagent le coffre de l'environnement : la clé `vault_outbox_encryption_key` doit rester la même, sinon les e-mails encore en file dans la sauvegarde ne pourraient pas être déchiffrés par la cible.
+
+Procédure de `docs/INFRA.md` (section 8), ici de Hetzner (`hetzner`) vers Azure (`azure`). Objectifs : 30 minutes d'interruption au plus, aucune donnée perdue. **À répéter d'abord sur `rehearsal`** (décision D4) ; les commandes sont les mêmes avec `ENV=production`.
+
+| Étape | Commande | Effet |
+| --- | --- | --- |
+| 1. La veille | `dns_ttl = 60` dans `stacks/<env>/edge/terraform.tfvars`, puis `make plan apply ENV=<env> ROOT=edge` | Le changement de DNS se propagera en une minute |
+| 2. Préparer la cible | `make init plan apply ENV=<env> ROOT=azure`, `make inventory ENV=<env> PROVIDER=azure`, `make bootstrap` et `make site` avec `PROVIDER=azure` | VM, PostgreSQL vide, application configurée chez Azure |
+| 3. Répéter | `make migrate ENV=<env> FROM=hetzner TO=azure PHASE=rehearse` | Dernière sauvegarde de la source restaurée sur la cible, même version déployée, tables comparées. La source continue de servir |
+| 4 à 6. Basculer les données | `make migrate ENV=<env> FROM=hetzner TO=azure PHASE=cutover` | Source en maintenance, API arrêtée, base en lecture seule, dernier journal archivé ; restauration finale sur la cible, sauvegarde complète dans son dépôt, déploiement ; **arrêt si une table diffère** |
+| 7. Basculer le DNS | `active_provider = "azure"` dans `stacks/<env>/edge/terraform.tfvars`, puis `make plan apply ENV=<env> ROOT=edge` ; variable GitHub `ACTIVE_PROVIDER` à `azure` | Le domaine pointe vers Azure |
+| Finaliser | `make migrate ENV=<env> FROM=hetzner TO=azure PHASE=finalize` | Certificat TLS obtenu par la cible, contrôles par le domaine |
+| 8. Sept jours plus tard | Remettre `dns_ttl = 1` (racine `edge`) ; détruire la racine de la source (`make destroy ENV=<env> ROOT=hetzner`, après `protect = false` en production) | Fin de la bascule |
+
+**Annuler** un `cutover` tant que le DNS n'a pas basculé : `make migrate ENV=<env> FROM=hetzner TO=azure PHASE=abort` remet la base de la source en écriture, quitte la maintenance et redémarre l'API.
+
+Points d'attention :
+
+- Le dépôt pgBackRest de la cible est remis à zéro pendant le `cutover` (il peut contenir l'historique d'un passage précédent chez ce fournisseur) ; la cible fait aussitôt une sauvegarde complète. Les sauvegardes de la source restent dans son propre dépôt.
+- Tant que le DNS pointe vers la source, la cible ne peut pas obtenir son certificat TLS : `finalize` redémarre Caddy pour qu'il le demande aussitôt.
+- Les migrations Alembic ne sont pas rejouées : la cible reçoit exactement la version et le schéma de la source.
+- **Perte du fournisseur actif** (source injoignable) : étape 2, puis `PHASE=recover` avec la version à remettre en service (`cd ansible && ansible-playbook -i … -i … playbooks/migrate.yml -e migrate_from=hetzner -e migrate_to=azure -e migrate_phase=recover -e app_version=<sha> -e app_front_archive=<archive>`) : la cible restaure la dernière sauvegarde disponible dans R2 et devient la base principale. Puis étape 7 et `finalize`. Perte de données de 5 minutes au plus (`archive_timeout`).
 
 ## Choix et limites
 
