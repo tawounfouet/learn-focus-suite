@@ -140,6 +140,20 @@ class ExportCertificateOut(CamelModel):
     revoked: bool
 
 
+class ExportReviewOut(CamelModel):
+    course_title: str
+    rating: int
+    body: str
+    updated_at: datetime
+
+
+class ExportCommentOut(CamelModel):
+    lesson_title: str
+    body: str
+    created_at: datetime
+    deleted: bool
+
+
 class ExportOut(CamelModel):
     """Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."""
 
@@ -150,3 +164,5 @@ class ExportOut(CamelModel):
     completed_lessons: int = 0
     activity: list["ExportActivityOut"] = []
     certificates: list[ExportCertificateOut] = []
+    reviews: list[ExportReviewOut] = []
+    comments: list[ExportCommentOut] = []

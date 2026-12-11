@@ -248,9 +248,15 @@ describe("erreurs et session", () => {
       "listCertificates",
       "getCertificate",
       "verifyCertificate",
+      "listComments",
+      "addComment",
+      "deleteComment",
+      "listReviews",
+      "saveMyReview",
+      "deleteMyReview",
     ]);
     await expect(httpApi.getLearnerDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.listComments("l")).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.listNotifications("u")).rejects.toBeInstanceOf(NotAvailableError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -411,6 +417,56 @@ describe("apprentissage", () => {
       .mockResolvedValueOnce(json({ tier: "enrolled", url: "/v.mp4", expiresAt: "2026-12-11T12:00:00Z" }));
     await expect(httpApi.getPlayback("l1")).resolves.toEqual({ tier: "public", youtubeId: "abc" });
     await expect(httpApi.getPlayback("l2")).resolves.toEqual({ tier: "enrolled", url: "/v.mp4" });
+  });
+});
+
+describe("avis et discussion", () => {
+  const author = { id: "u2", firstName: "Marie", lastName: "Dupont", role: "learner", bio: "" };
+
+  it("pagine les commentaires et conserve la suppression logique", async () => {
+    const c = (id: string, extra = {}) => ({
+      id,
+      author,
+      body: "Bonjour",
+      createdAt: "2026-12-11T10:00:00Z",
+      parentId: null,
+      deleted: false,
+      ...extra,
+    });
+    fetchMock
+      .mockResolvedValueOnce(json({ items: [c("c1")], nextCursor: "abc" }))
+      .mockResolvedValueOnce(
+        json({ items: [c("c2", { parentId: "c1", body: "", deleted: true })], nextCursor: null }),
+      );
+    const items = await httpApi.listComments("l1");
+    expect(items.map((i) => i.id)).toEqual(["c1", "c2"]);
+    expect(items[1]).toMatchObject({ parentId: "c1", deleted: true, lessonId: "l1" });
+    expect(new URL(fetchMock.mock.calls[1][0].url).searchParams.get("cursor")).toBe("abc");
+  });
+
+  it("résume les avis : note, répartition et avis personnel", async () => {
+    const review = {
+      id: "r1",
+      author,
+      rating: 5,
+      body: "Top",
+      createdAt: "2026-12-10T10:00:00Z",
+      updatedAt: "2026-12-10T10:00:00Z",
+    };
+    fetchMock.mockResolvedValueOnce(
+      json({
+        rating: null,
+        reviewCount: 1,
+        distribution: { "1": 0, "2": 0, "3": 0, "4": 0, "5": 1 },
+        items: [review],
+        nextCursor: null,
+        mine: review,
+      }),
+    );
+    const summary = await httpApi.listReviews("c1", "ignoré");
+    expect(summary.rating).toBeNull();
+    expect(summary.distribution[5]).toBe(1);
+    expect(summary.mine?.userId).toBe("u2");
   });
 });
 

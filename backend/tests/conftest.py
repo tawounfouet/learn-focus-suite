@@ -31,7 +31,8 @@ from app.main import app  # noqa: E402
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 TABLES = (
-    "rate_limit_buckets, notification_outbox, activity_daily, lesson_progress, certificates, enrollments, "
+    "rate_limit_buckets, notification_outbox, comments, course_reviews, activity_daily, lesson_progress, "
+    "certificates, enrollments, "
     "resources, quiz_questions, lessons, modules, videos, media_uploads, courses, "
     "email_tokens, sessions, users"
 )

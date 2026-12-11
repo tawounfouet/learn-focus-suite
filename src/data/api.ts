@@ -17,6 +17,7 @@ import type {
   Playback,
   QuizAnswer,
   QuizAttemptResult,
+  Review,
   Role,
   User,
   UserStatus,
@@ -408,8 +409,107 @@ export function listComments(lessonId: string): Promise<CommentView[]> {
     db.comments
       .filter((c) => c.lessonId === lessonId)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((c) => ({ ...c, author: publicUser(db, c.authorId) })),
+      // Un commentaire supprimé garde sa place, sans son texte.
+      .map((c) => ({ ...c, body: c.deleted ? "" : c.body, author: publicUser(db, c.authorId) })),
   );
+}
+
+/** Suppression logique : par l'auteur, le formateur du cours ou un admin. */
+export function deleteComment(userId: string, commentId: string) {
+  return mutate((db) => {
+    const comment = db.comments.find((c) => c.id === commentId);
+    if (!comment) throw new NotFoundError("Commentaire");
+    const lesson = db.lessons.find((l) => l.id === comment.lessonId);
+    const course = lesson ? db.courses.find((c) => c.id === lesson.courseId) : undefined;
+    const user = db.users.find((u) => u.id === userId);
+    const allowed = comment.authorId === userId || course?.instructorId === userId || user?.role === "admin";
+    if (!allowed) throw new NotFoundError("Commentaire");
+    comment.deleted = true;
+    return true;
+  });
+}
+
+// ---------- Avis (R12) ----------
+
+export interface ReviewView extends Review {
+  author: PublicUser;
+}
+
+export interface ReviewSummary {
+  /** `null` sous 3 avis visibles. */
+  rating: number | null;
+  reviewCount: number;
+  /** Nombre d'avis par note, de 1 à 5. */
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+  items: ReviewView[];
+  /** Avis de l'appelant, pour pré-remplir le formulaire. */
+  mine?: ReviewView;
+}
+
+export interface ReviewInput {
+  rating: number;
+  body: string;
+}
+
+/** Démonstration : note et nombre d'avis du cours (chiffres de la maquette), avis affichés en extraits. */
+export function listReviews(courseId: string, userId: string): Promise<ReviewSummary> {
+  return query((db) => {
+    const course = requireCourse(db, courseId);
+    if (!canView(db, course, userId)) throw new NotFoundError("Cours");
+    const items = db.reviews
+      .filter((r) => r.courseId === course.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((r) => ({ ...r, author: publicUser(db, r.userId) }));
+    const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const r of items) distribution[r.rating as 1 | 2 | 3 | 4 | 5] += 1;
+    return {
+      rating: course.reviewCount >= 3 ? course.rating : null,
+      reviewCount: Math.max(course.reviewCount, items.length),
+      distribution,
+      items,
+      mine: items.find((r) => r.userId === userId),
+    };
+  });
+}
+
+export function saveMyReview(userId: string, courseId: string, input: ReviewInput): Promise<Review> {
+  return mutate((db) => {
+    const course = requireCourse(db, courseId);
+    if (course.instructorId === userId)
+      throw new ValidationError("Vous ne pouvez pas noter votre propre cours.");
+    if (!findEnrollment(db, userId, course.id))
+      throw new ValidationError("Inscrivez-vous au cours pour le noter.");
+    if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5)
+      throw new ValidationError("Choisissez une note de 1 à 5.");
+    const body = input.body.trim();
+    if (body.length > 2000) throw new ValidationError("Votre avis dépasse 2 000 caractères.");
+    const now = new Date().toISOString();
+    const existing = db.reviews.find((r) => r.courseId === course.id && r.userId === userId);
+    if (existing) {
+      Object.assign(existing, { rating: input.rating, body, updatedAt: now });
+      return existing;
+    }
+    const review: Review = {
+      id: newId("r"),
+      courseId: course.id,
+      userId,
+      rating: input.rating,
+      body,
+      createdAt: now,
+      updatedAt: now,
+    };
+    db.reviews.push(review);
+    return review;
+  });
+}
+
+export function deleteMyReview(userId: string, courseId: string) {
+  return mutate((db) => {
+    const before = db.reviews.length;
+    db.reviews = db.reviews.filter((r) => !(r.courseId === courseId && r.userId === userId));
+    if (db.reviews.length === before) throw new NotFoundError("Avis");
+    return true;
+  });
 }
 
 export function addComment(userId: string, lessonId: string, body: string, parentId?: string) {

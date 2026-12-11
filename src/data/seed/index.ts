@@ -11,6 +11,7 @@ import type {
   Notification,
   Payment,
   Resource,
+  Review,
   User,
 } from "@/domain/types";
 import { dayKey } from "@/domain/selectors";
@@ -137,6 +138,22 @@ const COMMENT_BODIES = [
   "Je recommande de refaire l'exercice une deuxième fois sans regarder la correction.",
   "Merci pour les ressources, la documentation officielle est bien choisie.",
 ];
+
+const REVIEW_BODIES: Record<number, string> = {
+  5: "Excellent cours, clair et bien rythmé. Les exercices aident vraiment à progresser.",
+  4: "Très bon cours. Quelques passages mériteraient un peu plus d'exemples.",
+  3: "Cours correct, mais certaines leçons vont trop vite.",
+  2: "Le contenu est intéressant mais trop dense pour un débutant.",
+  1: "Je n'ai pas trouvé ce que j'attendais.",
+};
+
+/** Notes entières dont la moyenne vaut `target` à une décimale près (même calcul que le seed de l'API). */
+export function reviewRatings(target: number, count: number): number[] {
+  const total = Math.max(count, Math.min(5 * count, Math.round(target * count)));
+  const base = Math.floor(total / count);
+  const extra = total % count;
+  return [...Array<number>(extra).fill(Math.min(5, base + 1)), ...Array<number>(count - extra).fill(base)];
+}
 
 function slugify(value: string): string {
   return value
@@ -525,6 +542,23 @@ export function buildSeed(now: Date = new Date()): Db {
     });
   }
 
+  // ---------- Avis (extraits : la note et le nombre d'avis affichés restent ceux du cours) ----------
+  const reviews: Review[] = [];
+  for (const course of courses.filter((c) => c.status === "published")) {
+    reviewRatings(course.rating, 6).forEach((rating, i) => {
+      const at = ago(3 * i + 1, 10).toISOString();
+      reviews.push({
+        id: `r-${course.id}-${i + 1}`,
+        courseId: course.id,
+        userId: synthetic[(i * 7 + course.id.length) % synthetic.length].id,
+        rating,
+        body: REVIEW_BODIES[rating],
+        createdAt: at,
+        updatedAt: at,
+      });
+    });
+  }
+
   // ---------- Notifications ----------
   const marieCert = certificates.find((c) => c.userId === "u-marie" && c.courseId === "cybersecurite-intro");
   const notifications: Notification[] = [
@@ -599,6 +633,7 @@ export function buildSeed(now: Date = new Date()): Db {
     enrollments,
     certificates,
     comments,
+    reviews,
     notifications,
     activity,
     payments,

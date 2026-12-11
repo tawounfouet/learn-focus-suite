@@ -324,10 +324,10 @@ Anonymise le compte (voir `DATA_MODEL.md`) et révoque toutes les sessions. Erre
 | `POST /lessons/{id}/quiz-attempts` | inscrit actif | correction côté client | 200 |
 | `GET /lessons/{id}/comments` | inscrit actif, formateur du cours, admin | `listComments` | 200 |
 | `POST /lessons/{id}/comments` | vérifié, inscrit actif ou formateur du cours | `addComment` | 201 |
-| `DELETE /comments/{id}` | auteur, formateur du cours, admin | — | 204 |
-| `GET /courses/{id}/reviews` | public | — | 200 |
-| `PUT /courses/{id}/reviews/me` | vérifié, inscrit actif | — | 200 |
-| `DELETE /courses/{id}/reviews/me` | auteur | — | 204 |
+| `DELETE /comments/{id}` | auteur, formateur du cours, admin | `deleteComment` | 204 |
+| `GET /courses/{id}/reviews` | public | `listReviews` | 200 |
+| `PUT /courses/{id}/reviews/me` | vérifié, inscrit actif | `saveMyReview` | 200 |
+| `DELETE /courses/{id}/reviews/me` | auteur | `deleteMyReview` | 204 |
 
 ### `GET /courses`
 
@@ -393,11 +393,11 @@ Réponse 200 : `Page<{ id: string; author: PublicUser; body: string; createdAt: 
 // Réponse 201 : le commentaire créé
 ```
 
-Erreurs : `email_not_verified`, `validation_error`.
+Erreurs : `email_not_verified`, `forbidden` (ni inscrit actif ni formateur du cours ; l'admin modère sans publier), `validation_error` (réponse à une réponse, ou parent d'une autre leçon), `rate_limited` (20 commentaires par 10 minutes).
 
 ### `DELETE /comments/{id}`
 
-Suppression logique. Réponse 204.
+Suppression logique, idempotente : le fil des réponses reste lisible. Réponse 204 ; `not_found` pour qui n'a pas le droit de supprimer.
 
 ### `GET /courses/{id}/reviews`
 
@@ -406,10 +406,11 @@ Suppression logique. Réponse 204.
 { rating: number | null; reviewCount: number;
   distribution: { 1: number; 2: number; 3: number; 4: number; 5: number };
   items: { id: string; author: PublicUser; rating: number; body: string; createdAt: string; updatedAt: string }[];
-  nextCursor: string | null }
+  nextCursor: string | null;
+  mine?: Review }   // l'avis de l'utilisateur connecté, s'il existe
 ```
 
-Avis visibles uniquement, les plus récents d'abord.
+Avis visibles uniquement, les plus récents d'abord. `rating` vaut `null` sous 3 avis visibles (R12) ; la note et `reviewCount` sont recalculés à chaque écriture et recopiés sur le cours (`rating_avg`, `review_count`), arrondis au dixième.
 
 ### `PUT /courses/{id}/reviews/me`
 
@@ -418,7 +419,7 @@ Avis visibles uniquement, les plus récents d'abord.
 // Réponse 200 : l'avis créé ou modifié
 ```
 
-Un avis par apprenant et par cours (R12). Erreurs : `email_not_verified`, `forbidden` (formateur de son propre cours).
+Un avis par apprenant et par cours (R12) : un second envoi modifie le premier. Erreurs : `email_not_verified`, `forbidden` (pas inscrit actif, ou formateur de son propre cours), `rate_limited` (20 écritures par 10 minutes).
 
 ### `DELETE /courses/{id}/reviews/me`
 

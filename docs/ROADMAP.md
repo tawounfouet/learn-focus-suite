@@ -113,8 +113,8 @@ gantt
 - [x] Contenu des leçons, ressources, quiz corrigés côté serveur (`answer_index` jamais envoyé au navigateur)
 - [x] Progression (`lesson_progress`), leçon à reprendre, minutes par jour local (`activity_daily`), séries de jours par fuseau (R4, R5, R7) — la série s'affichera avec le tableau de bord
 - [x] Achèvement et certificats : numéro par séquence, code de vérification public, PDF (R6) — rendu à la demande ; génération par le worker et stockage R2 au jalon J4
-- [ ] Commentaires et réponses, suppression logique
-- [ ] Avis et notes : un avis par apprenant et par cours, moyenne affichée à partir de 3 avis (R12)
+- [x] Commentaires et réponses, suppression logique (auteur, formateur du cours ou admin)
+- [x] Avis et notes : un avis par apprenant et par cours, moyenne affichée à partir de 3 avis (R12) — note du cours recalculée à chaque avis ; masquage des avis par l'admin au jalon J3
 - [ ] Notifications in-app et e-mails, qui respectent les préférences (R14)
 - [ ] Tableau de bord apprenant
 - [ ] File de tâches procrastinate et worker en production

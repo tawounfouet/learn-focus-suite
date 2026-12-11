@@ -13,7 +13,8 @@ from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
 from app.core.security import verify_password
 from app.core.tasks import TaskQueue, Tasks
-from app.modules.catalog.models import Course
+from app.modules.catalog.models import Course, Lesson
+from app.modules.community.models import Comment, CourseReview
 from app.modules.identity import service
 from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
@@ -21,8 +22,10 @@ from app.modules.identity.schemas import (
     DeleteMeIn,
     ExportActivityOut,
     ExportCertificateOut,
+    ExportCommentOut,
     ExportEnrollmentOut,
     ExportOut,
+    ExportReviewOut,
     LoginIn,
     MeOut,
     PasswordForgotIn,
@@ -288,6 +291,30 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
                     .join(Course, Course.id == Certificate.course_id)
                     .where(Certificate.user_id == auth.user.id)
                     .order_by(Certificate.issued_at)
+                )
+            ).all()
+        ],
+        reviews=[
+            ExportReviewOut(course_title=title, rating=r.rating, body=r.body, updated_at=r.updated_at)
+            for r, title in (
+                await db.execute(
+                    select(CourseReview, Course.title)
+                    .join(Course, Course.id == CourseReview.course_id)
+                    .where(CourseReview.user_id == auth.user.id)
+                    .order_by(CourseReview.created_at)
+                )
+            ).all()
+        ],
+        comments=[
+            ExportCommentOut(
+                lesson_title=title, body=c.body, created_at=c.created_at, deleted=c.deleted_at is not None
+            )
+            for c, title in (
+                await db.execute(
+                    select(Comment, Lesson.title)
+                    .join(Lesson, Lesson.id == Comment.lesson_id)
+                    .where(Comment.author_id == auth.user.id)
+                    .order_by(Comment.created_at)
                 )
             ).all()
         ],

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
-import type { CourseDraft, NewUserInput, ProfileInput } from "@/data/api";
+import type { CourseDraft, NewUserInput, ProfileInput, ReviewInput } from "@/data/api";
 import type { NotificationPreferences, QuizAnswer, Role, UserStatus } from "@/domain/types";
 import { useDemoSession } from "@/session/DemoSession";
 
@@ -19,6 +19,7 @@ export const keys = {
   certificate: (id: string) => ["certificate", id] as QueryKey,
   certificateCheck: (code: string) => ["certificate-check", code] as QueryKey,
   comments: (lessonId: string) => ["comments", lessonId] as QueryKey,
+  reviews: (courseId: string, userId: string) => ["reviews", courseId, userId] as QueryKey,
   notifications: (userId: string) => ["notifications", userId] as QueryKey,
   user: (id: string) => ["user", id] as QueryKey,
   learnerDashboard: (userId: string) => ["learner-dashboard", userId] as QueryKey,
@@ -147,6 +148,31 @@ export function useCertificateVerification(code: string) {
     queryFn: () => api.verifyCertificate(code),
     retry: false,
   });
+}
+
+export function useDeleteComment() {
+  const { userId } = useDemoSession();
+  return useAppMutation((commentId: string) => api.deleteComment(userId, commentId));
+}
+
+export function useReviews(courseId: string) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.reviews(courseId, userId),
+    queryFn: () => api.listReviews(courseId, userId),
+  });
+}
+
+export function useSaveReview() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { courseId: string } & ReviewInput) =>
+    api.saveMyReview(userId, v.courseId, { rating: v.rating, body: v.body }),
+  );
+}
+
+export function useDeleteReview() {
+  const { userId } = useDemoSession();
+  return useAppMutation((courseId: string) => api.deleteMyReview(userId, courseId));
 }
 
 export function useComments(lessonId: string) {
