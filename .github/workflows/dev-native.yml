@@ -43,7 +43,7 @@ jobs:
       # Mot de passe des comptes de démonstration, généré à chaque passage.
       - name: Mot de passe de démonstration
         run: echo "LH_SEED_PASSWORD=Lh-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')" >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
