@@ -374,7 +374,11 @@ function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: L
                         )}
                       </TabsContent>
                       <TabsContent value="discussion" className="mt-6">
-                        <Discussion lessonId={lesson.id} canPost={enrolled || isOwner} />
+                        <Discussion
+                          lessonId={lesson.id}
+                          canPost={enrolled || isOwner}
+                          canModerate={isOwner || role === "admin"}
+                        />
                       </TabsContent>
                     </Tabs>
                   )}

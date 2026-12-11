@@ -21,6 +21,7 @@ import { ProgressBar } from "@/components/common/ProgressBar";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { useCourse, useEnroll } from "@/hooks/queries";
 import { isLiveApi } from "@/lib/runtime";
+import { CourseReviews } from "./CourseReviews";
 import { useDemoSession } from "@/session/DemoSession";
 import type { CourseDetail as CourseDetailData } from "@/data/api";
 import { LESSON_ICONS } from "@/components/common/lesson-icons";
@@ -271,6 +272,11 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
               </Accordion>
             )}
           </section>
+
+          <CourseReviews
+            courseId={course.id}
+            canReview={Boolean(enrollment) && role === "learner" && !isOwner}
+          />
         </div>
 
         <aside aria-label="Inscription" className="lg:col-span-1">

@@ -7,12 +7,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { ErrorState } from "@/components/common/ErrorState";
 import { Skeleton } from "@/components/common/Skeletons";
-import { useAddComment, useComments } from "@/hooks/queries";
+import { useAddComment, useComments, useDeleteComment } from "@/hooks/queries";
+import { useDemoSession } from "@/session/DemoSession";
 import type { CommentView } from "@/data/api";
 import { fullName } from "@/domain/selectors";
 import { errorMessage } from "@/lib/errors";
 import { formatRelative } from "@/lib/format";
 import { ROLE_LABELS } from "@/domain/labels";
+import { cn } from "@/lib/utils";
 
 function CommentForm({
   lessonId,
@@ -75,14 +77,50 @@ function CommentForm({
   );
 }
 
+function DeleteButton({ comment, canModerate }: { comment: CommentView; canModerate: boolean }) {
+  const { userId } = useDemoSession();
+  const remove = useDeleteComment();
+  if (comment.deleted || !(canModerate || comment.authorId === userId)) return null;
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="h-auto p-0 text-muted-foreground"
+      disabled={remove.isPending}
+      onClick={() =>
+        remove.mutate(comment.id, {
+          onSuccess: () => toast.success("Commentaire supprimé"),
+          onError: (err) => toast.error("Suppression impossible", { description: errorMessage(err) }),
+        })
+      }
+    >
+      Supprimer
+      <span className="sr-only"> le commentaire de {fullName(comment.author)}</span>
+    </Button>
+  );
+}
+
+function CommentBody({ comment, small = false }: { comment: CommentView; small?: boolean }) {
+  if (comment.deleted) {
+    return <p className="mt-1 text-sm italic text-muted-foreground">Commentaire supprimé</p>;
+  }
+  return (
+    <p className={cn("whitespace-pre-line text-sm text-foreground", !small && "mt-1")}>{comment.body}</p>
+  );
+}
+
 function CommentItem({
   comment,
   replies,
   lessonId,
+  canPost,
+  canModerate,
 }: {
   comment: CommentView;
   replies: CommentView[];
   lessonId: string;
+  canPost: boolean;
+  canModerate: boolean;
 }) {
   const [replying, setReplying] = useState(false);
   return (
@@ -99,7 +137,7 @@ function CommentItem({
               {formatRelative(comment.createdAt)}
             </time>
           </header>
-          <p className="mt-1 whitespace-pre-line text-sm text-foreground">{comment.body}</p>
+          <CommentBody comment={comment} />
           {replies.length > 0 && (
             <ul className="mt-3 space-y-3 border-l-2 border-border pl-4">
               {replies.map((r) => (
@@ -112,14 +150,15 @@ function CommentItem({
                         {formatRelative(r.createdAt)}
                       </time>
                     </p>
-                    <p className="whitespace-pre-line text-sm text-foreground">{r.body}</p>
+                    <CommentBody comment={r} small />
+                    <DeleteButton comment={r} canModerate={canModerate} />
                   </div>
                 </li>
               ))}
             </ul>
           )}
-          <div className="mt-2">
-            {replying ? (
+          <div className="mt-2 flex gap-4">
+            {!canPost ? null : replying ? (
               <CommentForm
                 lessonId={lessonId}
                 parentId={comment.id}
@@ -132,6 +171,7 @@ function CommentItem({
                 <span className="sr-only"> à {fullName(comment.author)}</span>
               </Button>
             )}
+            {!replying && <DeleteButton comment={comment} canModerate={canModerate} />}
           </div>
         </div>
       </article>
@@ -139,7 +179,16 @@ function CommentItem({
   );
 }
 
-export function Discussion({ lessonId, canPost }: { lessonId: string; canPost: boolean }) {
+export function Discussion({
+  lessonId,
+  canPost,
+  canModerate = false,
+}: {
+  lessonId: string;
+  canPost: boolean;
+  /** Formateur du cours ou admin : peut supprimer tout commentaire. */
+  canModerate?: boolean;
+}) {
   const comments = useComments(lessonId);
   if (comments.isPending) return <Skeleton className="h-32 w-full" />;
   if (comments.isError) return <ErrorState error={comments.error} onRetry={() => comments.refetch()} />;
@@ -163,7 +212,14 @@ export function Discussion({ lessonId, canPost }: { lessonId: string; canPost: b
       ) : (
         <ul className="space-y-4">
           {roots.map((c) => (
-            <CommentItem key={c.id} comment={c} replies={repliesOf(c.id)} lessonId={lessonId} />
+            <CommentItem
+              key={c.id}
+              comment={c}
+              replies={repliesOf(c.id)}
+              lessonId={lessonId}
+              canPost={canPost}
+              canModerate={canModerate}
+            />
           ))}
         </ul>
       )}

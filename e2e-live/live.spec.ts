@@ -219,6 +219,48 @@ test("certificat : émis à la fin du cours, PDF téléchargeable, vérifiable s
   await expect(page.getByText("Aucun certificat ne correspond à ce code.")).toBeVisible();
 });
 
+test("avis et discussion : note du cours, commentaire publié puis supprimé", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/cybersecurite-intro");
+  const enrollButton = page.getByRole("button", { name: "S'inscrire gratuitement" });
+  const startLink = page.getByRole("link", { name: /Commencer le cours|Reprendre le cours|Revoir le cours/ });
+  await expect(enrollButton.or(startLink)).toBeVisible();
+  if (await enrollButton.isVisible()) await enrollButton.click();
+  await expect(startLink).toBeVisible();
+
+  // Avis : les 10 avis de démonstration, puis celui de l'apprenante (créé ou modifié).
+  const reviews = page.getByRole("region", { name: "Avis des apprenants" });
+  await expect(reviews.getByText(/^\d+\savis$/)).toBeVisible();
+  const text = `Avis e2e ${Date.now()}`;
+  await reviews.getByRole("radio", { name: "4 étoiles" }).click();
+  await reviews.getByLabel("Commentaire (facultatif)").fill(text);
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/reviews/me") && r.request().method() === "PUT" && r.ok(),
+  );
+  await reviews.getByRole("button", { name: /Publier mon avis|Modifier mon avis/ }).click();
+  await saved;
+  const published = reviews.getByRole("paragraph").filter({ hasText: text });
+  await expect(published).toBeVisible();
+  await page.reload();
+  await expect(reviews.getByRole("button", { name: "Modifier mon avis" })).toBeVisible();
+  await expect(published).toBeVisible();
+  await expect(reviews.getByLabel("Commentaire (facultatif)")).toHaveValue(text);
+
+  // Discussion de la première leçon : publication puis suppression logique.
+  await page.getByRole("link", { name: /^Pourquoi la cybersécurité nous concerne tous/ }).click();
+  await page.getByRole("tab", { name: "Discussion" }).click();
+  const comment = `Question e2e ${Date.now()}`;
+  await page.getByLabel("Poser une question ou partager une remarque").fill(comment);
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  const item = page.getByRole("article").filter({ hasText: comment });
+  await expect(item).toBeVisible();
+  const removed = page.waitForResponse((r) => r.request().method() === "DELETE" && r.ok());
+  await item.getByRole("button", { name: /^Supprimer/ }).click();
+  await removed;
+  await expect(page.getByText(comment)).toHaveCount(0);
+});
+
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);

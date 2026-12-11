@@ -242,4 +242,9 @@ async def test_export_and_deletion_of_progress_data(client: httpx.AsyncClient, d
     assert response.status_code == 204, response.text
     assert await db.scalar(select(func.count()).select_from(ActivityDaily)) == 0
     # L'inscription reste (statistiques du cours), rattachée à un compte anonymisé.
-    assert await db.scalar(select(func.count()).select_from(Enrollment)) == 1
+    user = await db.scalar(select(User).where(User.email.like("supprime-%")))
+    assert user is not None
+    assert (
+        await db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.user_id == user.id))
+        == 1
+    )

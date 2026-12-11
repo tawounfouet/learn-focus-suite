@@ -414,6 +414,76 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/lessons/{lesson_id}/comments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Comments */
+    get: operations["list_comments_api_v1_lessons__lesson_id__comments_get"];
+    put?: never;
+    /** Add Comment */
+    post: operations["add_comment_api_v1_lessons__lesson_id__comments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/comments/{comment_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Comment */
+    delete: operations["delete_comment_api_v1_comments__comment_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/courses/{course_ref}/reviews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Reviews */
+    get: operations["list_reviews_api_v1_courses__course_ref__reviews_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/courses/{course_ref}/reviews/me": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Save Review */
+    put: operations["save_review_api_v1_courses__course_ref__reviews_me_put"];
+    post?: never;
+    /** Delete Review */
+    delete: operations["delete_review_api_v1_courses__course_ref__reviews_me_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -494,6 +564,40 @@ export interface components {
        * Format: date-time
        */
       issuedAt: string;
+    };
+    /** CommentIn */
+    CommentIn: {
+      /** Body */
+      body: string;
+      /** Parentid */
+      parentId?: string | null;
+    };
+    /** CommentOut */
+    CommentOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      author: components["schemas"]["PublicUserOut"];
+      /** Body */
+      body: string;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /** Parentid */
+      parentId?: string | null;
+      /** Deleted */
+      deleted: boolean;
+    };
+    /** CommentPage */
+    CommentPage: {
+      /** Items */
+      items: components["schemas"]["CommentOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
     };
     /** CompletionIn */
     CompletionIn: {
@@ -725,6 +829,20 @@ export interface components {
       /** Revoked */
       revoked: boolean;
     };
+    /** ExportCommentOut */
+    ExportCommentOut: {
+      /** Lessontitle */
+      lessonTitle: string;
+      /** Body */
+      body: string;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /** Deleted */
+      deleted: boolean;
+    };
     /** ExportEnrollmentOut */
     ExportEnrollmentOut: {
       /**
@@ -784,6 +902,30 @@ export interface components {
        * @default []
        */
       certificates?: components["schemas"]["ExportCertificateOut"][];
+      /**
+       * Reviews
+       * @default []
+       */
+      reviews?: components["schemas"]["ExportReviewOut"][];
+      /**
+       * Comments
+       * @default []
+       */
+      comments?: components["schemas"]["ExportCommentOut"][];
+    };
+    /** ExportReviewOut */
+    ExportReviewOut: {
+      /** Coursetitle */
+      courseTitle: string;
+      /** Rating */
+      rating: number;
+      /** Body */
+      body: string;
+      /**
+       * Updatedat
+       * Format: date-time
+       */
+      updatedAt: string;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1151,6 +1293,65 @@ export interface components {
       url: string;
       /** Sizebytes */
       sizeBytes?: number | null;
+    };
+    /** ReviewDistribution */
+    ReviewDistribution: {
+      /** 1 */
+      1: number;
+      /** 2 */
+      2: number;
+      /** 3 */
+      3: number;
+      /** 4 */
+      4: number;
+      /** 5 */
+      5: number;
+    };
+    /** ReviewIn */
+    ReviewIn: {
+      /** Rating */
+      rating: number;
+      /**
+       * Body
+       * @default
+       */
+      body?: string;
+    };
+    /** ReviewOut */
+    ReviewOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      author: components["schemas"]["PublicUserOut"];
+      /** Rating */
+      rating: number;
+      /** Body */
+      body: string;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /**
+       * Updatedat
+       * Format: date-time
+       */
+      updatedAt: string;
+    };
+    /** ReviewPage */
+    ReviewPage: {
+      /** Rating */
+      rating: number | null;
+      /** Reviewcount */
+      reviewCount: number;
+      distribution: components["schemas"]["ReviewDistribution"];
+      /** Items */
+      items: components["schemas"]["ReviewOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
+      mine?: components["schemas"]["ReviewOut"] | null;
     };
     /** SessionOut */
     SessionOut: {
@@ -1971,6 +2172,200 @@ export interface operations {
         content: {
           "application/pdf": unknown;
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_comments_api_v1_lessons__lesson_id__comments_get: {
+    parameters: {
+      query?: {
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommentPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_comment_api_v1_lessons__lesson_id__comments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CommentIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommentOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_comment_api_v1_comments__comment_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        comment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_reviews_api_v1_courses__course_ref__reviews_get: {
+    parameters: {
+      query?: {
+        cursor?: string | null;
+      };
+      header?: never;
+      path: {
+        course_ref: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_review_api_v1_courses__course_ref__reviews_me_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_ref: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReviewOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_review_api_v1_courses__course_ref__reviews_me_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_ref: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

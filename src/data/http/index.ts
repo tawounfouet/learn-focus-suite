@@ -1,6 +1,7 @@
 import * as mock from "@/data/api";
 import type {
   CertificateView,
+  CommentView,
   CompletionResult,
   CourseDetail,
   CourseSummary,
@@ -8,10 +9,14 @@ import type {
   MyCourse,
   ProfileInput,
   PublicUser,
+  ReviewInput,
+  ReviewSummary,
+  ReviewView,
 } from "@/data/api";
 import type {
   Category,
   CertificateVerification,
+  Comment,
   Course,
   Enrollment,
   Lesson,
@@ -19,6 +24,7 @@ import type {
   Playback,
   QuizAnswer,
   QuizAttemptResult,
+  Review,
   User,
 } from "@/domain/types";
 import { NotAvailableError } from "@/lib/errors";
@@ -397,6 +403,101 @@ export function certificatePdfUrl(id: string): string {
   return `/api/v1/certificates/${encodeURIComponent(id)}/pdf`;
 }
 
+// ---------- Discussion et avis ----------
+
+function toComment(c: Schemas["CommentOut"], lessonId: string): CommentView {
+  return {
+    id: c.id,
+    lessonId,
+    authorId: c.author.id,
+    author: toPublicUser(c.author),
+    body: c.body,
+    createdAt: c.createdAt,
+    parentId: c.parentId ?? undefined,
+    deleted: c.deleted,
+  };
+}
+
+async function listComments(lessonId: string): Promise<CommentView[]> {
+  const items: CommentView[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await unwrap(
+      client.GET("/api/v1/lessons/{lesson_id}/comments", {
+        params: { path: { lesson_id: lessonId }, query: { cursor } },
+      }),
+    );
+    items.push(...page.items.map((c) => toComment(c, lessonId)));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return items;
+}
+
+async function addComment(
+  _userId: string,
+  lessonId: string,
+  body: string,
+  parentId?: string,
+): Promise<Comment> {
+  const c = await unwrap(
+    client.POST("/api/v1/lessons/{lesson_id}/comments", {
+      params: { path: { lesson_id: lessonId } },
+      body: { body, parentId: parentId ?? null },
+    }),
+  );
+  return toComment(c, lessonId);
+}
+
+async function deleteComment(_userId: string, commentId: string) {
+  await unwrap(
+    client.DELETE("/api/v1/comments/{comment_id}", { params: { path: { comment_id: commentId } } }),
+  );
+  return true;
+}
+
+function toReview(r: Schemas["ReviewOut"], courseId: string): ReviewView {
+  return {
+    id: r.id,
+    courseId,
+    userId: r.author.id,
+    author: toPublicUser(r.author),
+    rating: r.rating,
+    body: r.body,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  };
+}
+
+async function listReviews(courseId: string): Promise<ReviewSummary> {
+  const page = await unwrap(
+    client.GET("/api/v1/courses/{course_ref}/reviews", { params: { path: { course_ref: courseId } } }),
+  );
+  return {
+    rating: page.rating ?? null,
+    reviewCount: page.reviewCount,
+    distribution: page.distribution,
+    items: page.items.map((r) => toReview(r, courseId)),
+    mine: page.mine ? toReview(page.mine, courseId) : undefined,
+  };
+}
+
+async function saveMyReview(_userId: string, courseId: string, input: ReviewInput): Promise<Review> {
+  const r = await unwrap(
+    client.PUT("/api/v1/courses/{course_ref}/reviews/me", {
+      params: { path: { course_ref: courseId } },
+      body: input,
+    }),
+  );
+  return toReview(r, courseId);
+}
+
+async function deleteMyReview(_userId: string, courseId: string) {
+  await unwrap(
+    client.DELETE("/api/v1/courses/{course_ref}/reviews/me", { params: { path: { course_ref: courseId } } }),
+  );
+  return true;
+}
+
 const AVAILABLE = {
   listCatalog,
   getCourseDetail,
@@ -413,6 +514,12 @@ const AVAILABLE = {
   listCertificates,
   getCertificate,
   verifyCertificate,
+  listComments,
+  addComment,
+  deleteComment,
+  listReviews,
+  saveMyReview,
+  deleteMyReview,
 };
 
 // ---------- Fonctions à venir ----------

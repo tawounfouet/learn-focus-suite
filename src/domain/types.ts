@@ -173,6 +173,19 @@ export interface Comment {
   body: string;
   createdAt: string;
   parentId?: string;
+  /** Suppression logique : le commentaire garde sa place, ses réponses restent. */
+  deleted?: boolean;
+}
+
+/** Avis d'un apprenant sur un cours (un par apprenant et par cours, R12). */
+export interface Review {
+  id: string;
+  courseId: string;
+  userId: string;
+  rating: number;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export type NotificationKind = "info" | "success" | "warning";
@@ -212,6 +225,7 @@ export interface Db {
   enrollments: Enrollment[];
   certificates: Certificate[];
   comments: Comment[];
+  reviews: Review[];
   notifications: Notification[];
   activity: ActivityEntry[];
   payments: Payment[];

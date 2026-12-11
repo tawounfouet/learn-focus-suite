@@ -2,6 +2,7 @@
 
 - Les trois comptes de la maquette : Marie Dupont (apprenante), Jean Martin (formateur),
   Camille Laurent (administratrice).
+- Dix apprenants de démonstration, inscrits à chaque cours publié, avec un avis chacun.
 - Le catalogue de la maquette (10 cours, leurs formateurs, modules, leçons, quiz et ressources),
   lu dans `demo_catalog.json`. Ce fichier est produit côté front par
   `npx tsx scripts/export-demo-catalog.ts`.
@@ -40,14 +41,39 @@ from app.modules.catalog.models import (
     VideoStatus,
     VideoTier,
 )
+from app.modules.community.models import CourseReview
+from app.modules.community.service import refresh_course_rating
 from app.modules.identity.models import DEFAULT_PREFERENCES, User, UserRole
 from app.modules.identity.service import utcnow
+from app.modules.learning.models import Enrollment
 
 DEMO_ACCOUNTS = (
     ("Marie", "Dupont", "marie.dupont@example.com", UserRole.LEARNER),
     ("Jean", "Martin", "jean.martin@example.com", UserRole.INSTRUCTOR),
     ("Camille", "Laurent", "camille.laurent@example.com", UserRole.ADMIN),
 )
+
+# Apprenants de démonstration : inscrits à chaque cours publié, ils y laissent un avis. Dix avis par
+# cours suffisent à retrouver exactement la note de la maquette (4,8 = huit 5 et deux 4).
+DEMO_REVIEWERS = (
+    ("Lucas", "Bernard"),
+    ("Emma", "Petit"),
+    ("Hugo", "Robert"),
+    ("Léa", "Richard"),
+    ("Nathan", "Durand"),
+    ("Chloé", "Moreau"),
+    ("Louis", "Simon"),
+    ("Manon", "Laurent"),
+    ("Jules", "Michel"),
+    ("Inès", "Garcia"),
+)
+REVIEW_TEXTS = {
+    5: "Excellent cours, clair et bien rythmé. Les exercices aident vraiment à progresser.",
+    4: "Très bon cours. Quelques passages mériteraient un peu plus d'exemples.",
+    3: "Cours correct, mais certaines leçons vont trop vite.",
+    2: "Le contenu est intéressant mais trop dense pour un débutant.",
+    1: "Je n'ai pas trouvé ce que j'attendais.",
+}
 
 # Vidéo de démonstration servie par le front (une clé qui commence par « / » est un fichier statique).
 DEMO_VIDEO = "/videos/lecon-demo.mp4"
@@ -88,7 +114,7 @@ def _load_catalog() -> dict[str, Any]:
     return data
 
 
-async def _seed_course(db: AsyncSession, data: dict[str, Any], instructor: User) -> None:
+async def _seed_course(db: AsyncSession, data: dict[str, Any], instructor: User) -> Course:
     now = utcnow()
     created = now - timedelta(days=data["createdDaysAgo"])
     published = (
@@ -107,9 +133,9 @@ async def _seed_course(db: AsyncSession, data: dict[str, Any], instructor: User)
         status=CourseStatus(data["status"]),
         instructor_id=instructor.id,
         cover_key=data["cover"],
-        # Notes de la maquette, en attendant les vrais avis (jalon J2).
-        rating_avg=data["rating"],
-        review_count=data["reviewCount"],
+        # Recalculées à partir des avis de démonstration (_seed_reviews).
+        rating_avg=None,
+        review_count=0,
         created_at=created,
         updated_at=published or created,
         published_at=published,
@@ -172,6 +198,35 @@ async def _seed_course(db: AsyncSession, data: dict[str, Any], instructor: User)
                     )
                 )
     await db.flush()
+    return course
+
+
+def review_ratings(target: float, count: int = len(DEMO_REVIEWERS)) -> list[int]:
+    """Notes entières dont la moyenne vaut `target` à une décimale près : 4,8 → [5] * 8 + [4] * 2."""
+    total = max(count, min(5 * count, round(target * count)))
+    base, extra = divmod(total, count)
+    return [min(5, base + 1)] * extra + [base] * (count - extra)
+
+
+async def _seed_reviews(db: AsyncSession, course: Course, reviewers: list[User], target: float) -> None:
+    now = utcnow()
+    for index, (reviewer, rating) in enumerate(zip(reviewers, review_ratings(target), strict=True)):
+        db.add(
+            Enrollment(user_id=reviewer.id, course_id=course.id, enrolled_at=now - timedelta(days=60 + index))
+        )
+        moment = now - timedelta(days=3 * index + 1)
+        db.add(
+            CourseReview(
+                course_id=course.id,
+                user_id=reviewer.id,
+                rating=rating,
+                body=REVIEW_TEXTS[rating],
+                created_at=moment,
+                updated_at=moment,
+            )
+        )
+    await db.flush()
+    await refresh_course_rating(db, course)
 
 
 async def seed_database(db: AsyncSession, password: str) -> list[str]:
@@ -208,10 +263,28 @@ async def seed_database(db: AsyncSession, password: str) -> list[str]:
         if is_new:
             created.append(f"formateur {item['email']}")
 
+    reviewers: list[User] = []
+    for index, (first_name, last_name) in enumerate(DEMO_REVIEWERS, start=1):
+        user, is_new = await _ensure_user(
+            db,
+            first_name=first_name,
+            last_name=last_name,
+            email=f"apprenant.demo{index:02d}@example.com",
+            role=UserRole.LEARNER,
+            password_hash=password_hash,
+        )
+        reviewers.append(user)
+        if is_new:
+            created.append(f"apprenant de démonstration {user.email}")
+
     for course_data in catalog["courses"]:
         if await db.scalar(select(Course.id).where(Course.slug == course_data["key"])):
             continue
-        await _seed_course(db, course_data, instructors[course_data["instructor"]])
+        course = await _seed_course(db, course_data, instructors[course_data["instructor"]])
+        if course.status is CourseStatus.PUBLISHED:
+            await _seed_reviews(db, course, reviewers, course_data["rating"])
+        else:
+            await refresh_course_rating(db, course)
         created.append(f"cours {course_data['key']}")
     return created
 

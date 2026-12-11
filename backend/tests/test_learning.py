@@ -20,6 +20,7 @@ from app.modules.catalog.models import (
     Video,
     VideoTier,
 )
+from app.modules.identity.models import User
 from app.modules.learning.models import Enrollment
 from app.scripts.seed import seed_database
 from tests.helpers import csrf, login, register
@@ -80,7 +81,7 @@ async def test_enroll_in_a_free_course_is_idempotent(client: httpx.AsyncClient) 
     headers = await _login(client, LEARNER)
     course = await _course(client, FREE)
     assert course["enrollment"] is None
-    assert course["learnerCount"] == 0
+    seeded_learners = course["learnerCount"]  # apprenants de démonstration
 
     first = await client.post(f"/api/v1/courses/{course['course']['id']}/enrollments", headers=headers)
     assert first.status_code == 201, first.text
@@ -91,7 +92,7 @@ async def test_enroll_in_a_free_course_is_idempotent(client: httpx.AsyncClient) 
 
     detail = await _course(client, FREE)
     assert detail["enrollment"]["id"] == first.json()["id"]
-    assert detail["learnerCount"] == 1
+    assert detail["learnerCount"] == seeded_learners + 1
     assert detail["progress"] == 0
     assert detail["nextLessonId"] == detail["lessonIds"][0]
 
@@ -102,7 +103,7 @@ async def test_enroll_in_a_free_course_is_idempotent(client: httpx.AsyncClient) 
     catalog = (await client.get("/api/v1/courses", params={"limit": 50})).json()["items"]
     card = next(c for c in catalog if c["course"]["slug"] == FREE)
     assert card["enrollment"]["id"] == first.json()["id"]
-    assert card["learnerCount"] == 1
+    assert card["learnerCount"] == seeded_learners + 1
     assert all(c["enrollment"] is None for c in catalog if c["course"]["slug"] != FREE)
 
 
@@ -116,7 +117,11 @@ async def test_simultaneous_enrollments_create_a_single_row(
         *(client.post(f"/api/v1/courses/{course_id}/enrollments", headers=headers) for _ in range(4))
     )
     assert sorted(r.status_code for r in responses) == [200, 200, 200, 201]
-    assert await db.scalar(select(func.count()).select_from(Enrollment)) == 1
+    user_id = await db.scalar(select(User.id).where(User.email == LEARNER))
+    assert (
+        await db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.user_id == user_id))
+        == 1
+    )
 
 
 @pytest.mark.usefixtures("seeded")
@@ -143,7 +148,11 @@ async def test_enrollment_refusals(client: httpx.AsyncClient, db: AsyncSession) 
     # Sans jeton CSRF.
     response = await client.post(f"/api/v1/courses/{free}/enrollments")
     assert response.status_code == 403
-    assert await db.scalar(select(func.count()).select_from(Enrollment)) == 0
+    user_id = await db.scalar(select(User.id).where(User.email == LEARNER))
+    assert (
+        await db.scalar(select(func.count()).select_from(Enrollment).where(Enrollment.user_id == user_id))
+        == 0
+    )
 
 
 @pytest.mark.usefixtures("seeded")
