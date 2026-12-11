@@ -22,8 +22,9 @@ mock_provider "hcloud" {
 }
 
 variables {
-  environment    = "rehearsal"
-  ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKeyOnlyForContractTests contract@test"
+  environment = "rehearsal"
+  # Clé publique ed25519 aléatoire, sans clé privée : seul son format compte (vérifié par Azure).
+  ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIJV2+aBiGs8PLsM+yhU47Gd96mFOEjT2jmCT6/k2xVl contract@test"
 }
 
 run "avec_vm_postgresql" {
@@ -39,29 +40,45 @@ run "avec_vm_postgresql" {
   }
 
   assert {
+    condition     = join(",", sort(keys(output.inventory.all.vars))) == "infra_env,lh_environment"
+    error_message = "Seules les variables communes à l'environnement vont dans all.vars."
+  }
+
+  assert {
+    condition     = join(",", sort(keys(output.inventory.all.children))) == "app,db,hetzner"
+    error_message = "Groupes attendus : app, db et le groupe du fournisseur."
+  }
+
+  assert {
     condition = (
-      join(",", sort(keys(output.inventory.all.vars))) ==
-      "bootstrap_user,db_private_ip,infra_env,infra_provider,lh_environment,subnet_cidr"
+      join(",", sort(keys(output.inventory.all.children["hetzner"].vars))) ==
+      "bootstrap_user,db_private_ip,infra_provider,subnet_cidr"
     )
-    error_message = "Variables d'inventaire différentes du contrat."
+    error_message = "Variables du groupe du fournisseur différentes du contrat."
   }
 
   assert {
-    condition     = join(",", sort(keys(output.inventory.all.children))) == "app,db"
-    error_message = "Groupes d'inventaire différents du contrat (app, db)."
+    condition = (
+      join(",", keys(output.inventory.all.children.app.children)) == "hetzner_app" &&
+      join(",", keys(output.inventory.all.children.db.children)) == "hetzner_db"
+    )
+    error_message = "Les groupes app et db doivent contenir les groupes du fournisseur."
   }
 
   assert {
-    condition     = length(output.inventory.all.children.app.hosts) == 1 && length(output.inventory.all.children.db.hosts) == 1
-    error_message = "Une VM applicative et une VM PostgreSQL attendues."
+    condition = (
+      join(",", keys(output.inventory.all.children["hetzner"].children["hetzner_app"].hosts)) == "rehearsal-hetzner-app" &&
+      join(",", keys(output.inventory.all.children["hetzner"].children["hetzner_db"].hosts)) == "rehearsal-hetzner-db"
+    )
+    error_message = "Noms d'hôte attendus : <environnement>-<fournisseur>-<rôle>."
   }
 
   assert {
     condition = alltrue([
-      for host in values(output.inventory.all.children.db.hosts) :
-      join(",", sort(keys(host))) == "ansible_host,pg_data_device,private_ip" && startswith(host.pg_data_device, "/dev/disk/")
+      for host in values(output.inventory.all.children["hetzner"].children["hetzner_db"].hosts) :
+      join(",", sort(keys(host))) == "ansible_host,pg_data_device,private_ip,vm_name" && startswith(host.pg_data_device, "/dev/disk/")
     ])
-    error_message = "La VM PostgreSQL doit exposer ansible_host, private_ip et un pg_data_device stable (/dev/disk/…)."
+    error_message = "La VM PostgreSQL doit exposer ansible_host, private_ip, vm_name et un pg_data_device stable (/dev/disk/…)."
   }
 
   assert {
@@ -84,7 +101,10 @@ run "sans_vm_postgresql" {
   }
 
   assert {
-    condition     = length(output.inventory.all.children.db.hosts) == 0 && output.db_private_ip == null && output.db_data_device == null
+    condition = (
+      length(output.inventory.all.children["hetzner"].children["hetzner_db"].hosts) == 0 &&
+      output.db_private_ip == null && output.db_data_device == null
+    )
     error_message = "Sans VM PostgreSQL, le groupe db est vide et les sorties PostgreSQL sont nulles."
   }
 

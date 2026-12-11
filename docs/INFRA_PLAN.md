@@ -167,12 +167,12 @@ Le critère de sortie du jalon J1 (« restauration de sauvegarde réussie ») es
 | --- | --- |
 | 1. Mode local natif | Fait (workflow « Local natif » vert sur Ubuntu et macOS) |
 | 2. Terraform par fournisseur | Fait (Hetzner ; tests de contrat avec fournisseur simulé) |
-| 3. Module Azure | À faire |
+| 3. Module Azure | Code écrit, validé en CI (tests de contrat, fournisseur simulé) ; premier `apply` réel à faire (chemin du disque à confirmer) |
 | 4. AWS, GCP, DigitalOcean | À faire |
 | 5. Racines `edge` | Fait pour Hetzner ; bascule entre fournisseurs vérifiée à l'étape 7 |
 | 6. Ansible indépendant du fournisseur | Fait (vérifié par lint et CI ; premier passage réel à la création des environnements) |
 | 7. `migrate.yml` et première bascule | À faire |
-| 8. Workflows *Infra* et *Déploiement* | En partie : racines, `destroy` de `rehearsal`, `ACTIVE_PROVIDER` ; à compléter avec Azure |
+| 8. Workflows *Infra* et *Déploiement* | Fait : racines `hetzner`, `azure`, `edge`, OIDC Azure, `destroy` de `rehearsal`, `ACTIVE_PROVIDER` |
 | 9. Environnement `preview` | À faire |
 | 10. Variantes d'exécution | À faire |
 | 11. Documentation | Au fil de l'eau |

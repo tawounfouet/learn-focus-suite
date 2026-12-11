@@ -7,7 +7,7 @@
 #   make site ENV=staging PROVIDER=hetzner
 #   make deploy ENV=staging PROVIDER=hetzner VERSION=<sha> FRONT=../front.tar.gz
 #
-# ENV : staging, production, rehearsal. PROVIDER : hetzner (azure, aws, gcp, digitalocean à venir).
+# ENV : staging, production, rehearsal. PROVIDER : hetzner, azure (aws, gcp, digitalocean à venir).
 # ROOT : edge ou le nom d'un fournisseur (par défaut : PROVIDER).
 # Terraform ou OpenTofu : TF=terraform pour utiliser Terraform.
 

@@ -16,7 +16,7 @@
 
 - name: Nommer le serveur
   ansible.builtin.hostname:
-    name: "{{ inventory_hostname }}"
+    name: "{{ vm_name | default(inventory_hostname) }}"
 
 - name: Créer le dossier de configuration de journald
   ansible.builtin.file:

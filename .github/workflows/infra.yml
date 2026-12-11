@@ -19,7 +19,7 @@ on:
       root:
         description: "Racine : fournisseur de calcul, ou edge (DNS, R2, Neon) à appliquer après lui"
         type: choice
-        options: [hetzner, edge]
+        options: [hetzner, azure, edge]
         default: hetzner
       action:
         description: "plan : afficher ; apply : appliquer ; destroy : détruire (rehearsal uniquement)"
@@ -104,6 +104,10 @@ jobs:
     runs-on: ubuntu-latest
     # Les secrets et l'approbation (production) sont portés par l'environnement GitHub.
     environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      # Jeton OIDC pour Azure (identité fédérée, sans secret stocké).
+      id-token: write
     concurrency:
       group: terraform-${{ inputs.environment }}-${{ inputs.root }}
       cancel-in-progress: false
@@ -112,6 +116,10 @@ jobs:
         working-directory: infra/terraform/stacks/${{ inputs.environment }}/${{ inputs.root }}
     env:
       HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}

@@ -1,0 +1,21 @@
+# Généré par Terraform : make inventory ENV=rehearsal PROVIDER=azure (ne pas modifier à la main).
+# Vide tant que l'environnement n'est pas créé chez ce fournisseur.
+all:
+  vars:
+    lh_environment: staging
+    infra_env: rehearsal
+  children:
+    azure:
+      vars:
+        infra_provider: azure
+      children:
+        azure_app:
+          hosts: {}
+        azure_db:
+          hosts: {}
+    app:
+      children:
+        azure_app: {}
+    db:
+      children:
+        azure_db: {}
