@@ -75,7 +75,7 @@ jobs:
             # shellcheck disable=SC2016 # $ANSIBLE_VAULT est l'en-tête littéral d'un coffre chiffré.
             head -c 14 "$f" | grep -q '^\$ANSIBLE_VAULT' || { echo "::error file=$f::Coffre non chiffré"; exit 1; }
           done
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Installer Ansible
