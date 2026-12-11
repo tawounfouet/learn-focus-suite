@@ -1,7 +1,7 @@
 # {{ ansible_managed }}
 [global]
 repo1-type=s3
-repo1-path=/pgbackrest/{{ lh_environment }}
+repo1-path={{ postgres_pgbackrest_repo_path }}
 repo1-s3-bucket={{ postgres_pgbackrest_bucket }}
 repo1-s3-endpoint={{ postgres_pgbackrest_endpoint }}
 repo1-s3-region=auto

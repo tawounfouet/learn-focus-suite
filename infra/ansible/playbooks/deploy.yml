@@ -1,6 +1,6 @@
 ---
 # Déploiement d'une version (appelé par la CI) :
-#   ansible-playbook -i inventories/<env>/hosts.yml playbooks/deploy.yml \
+#   ansible-playbook -i inventories/<env>/hosts.<fournisseur>.yml playbooks/deploy.yml \
 #     -e app_version=<sha> -e app_front_archive=<chemin de l'archive du front>
 - name: Déployer LearnHub
   hosts: app

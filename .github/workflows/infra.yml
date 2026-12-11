@@ -1,7 +1,8 @@
 name: Infra
 
-# Contrôles de l'infrastructure (format, validation, lint) à chaque modification
-# de infra/ ; plan et application Terraform à la demande, par environnement.
+# Contrôles de l'infrastructure (format, validation, tests de contrat, lint) à chaque
+# modification de infra/ ; plan, application ou destruction Terraform à la demande, par
+# environnement et par racine (couche commune « edge » ou fournisseur de calcul).
 on:
   pull_request:
     paths: ["infra/**", ".github/workflows/infra.yml", ".github/workflows/deploy.yml"]
@@ -13,12 +14,17 @@ on:
       environment:
         description: Environnement
         type: choice
-        options: [staging, production]
+        options: [staging, production, rehearsal]
         default: staging
-      action:
-        description: "plan : afficher les changements ; apply : les appliquer"
+      root:
+        description: "Racine : fournisseur de calcul, ou edge (DNS, R2, Neon) à appliquer après lui"
         type: choice
-        options: [plan, apply]
+        options: [hetzner, edge]
+        default: hetzner
+      action:
+        description: "plan : afficher ; apply : appliquer ; destroy : détruire (rehearsal uniquement)"
+        type: choice
+        options: [plan, apply, destroy]
         default: plan
 
 permissions:
@@ -29,7 +35,7 @@ env:
 
 jobs:
   checks:
-    name: Terraform et Ansible (format, validation, lint)
+    name: Terraform et Ansible (format, validation, contrat, lint)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,16 +45,30 @@ jobs:
           tofu_wrapper: false
       - name: Format Terraform
         run: tofu fmt -check -recursive -diff infra/terraform
-      - name: Validation Terraform
+      - name: Validation de toutes les racines
         run: |
-          for env in staging production; do
-            tofu -chdir=infra/terraform/envs/$env init -backend=false -input=false
-            tofu -chdir=infra/terraform/envs/$env validate
+          for root in infra/terraform/stacks/*/*/; do
+            echo "::group::$root"
+            tofu -chdir="$root" init -backend=false -input=false
+            tofu -chdir="$root" validate
+            echo "::endgroup::"
+          done
+      - name: Contrat des modules de calcul
+        run: python3 infra/terraform/tests/check_contract.py
+      - name: Tests des modules (fournisseurs simulés)
+        run: |
+          for module in infra/terraform/modules/*/; do
+            [ -d "$module/tests" ] || continue
+            echo "::group::$module"
+            tofu -chdir="$module" init -backend=false -input=false
+            tofu -chdir="$module" test
+            echo "::endgroup::"
           done
       - name: Coffres Ansible chiffrés
         run: |
           for f in infra/ansible/inventories/*/group_vars/all/vault.yml; do
             [ -e "$f" ] || continue
+            # shellcheck disable=SC2016 # $ANSIBLE_VAULT est l'en-tête littéral d'un coffre chiffré.
             head -c 14 "$f" | grep -q '^\$ANSIBLE_VAULT' || { echo "::error file=$f::Coffre non chiffré"; exit 1; }
           done
       - uses: actions/setup-python@v5
@@ -62,77 +82,104 @@ jobs:
       - name: Lint Ansible
         working-directory: infra/ansible
         run: ansible-lint
-      - name: Syntaxe des playbooks
+      - name: Syntaxe des playbooks, pour chaque inventaire
         working-directory: infra/ansible
         run: |
-          for env in staging production; do
-            for p in playbooks/*.yml; do
-              ansible-playbook -i inventories/$env/hosts.yml "$p" --syntax-check
+          for inventory in inventories/*/hosts.*.yml; do
+            for playbook in playbooks/*.yml; do
+              ansible-playbook -i "$inventory" "$playbook" --syntax-check
             done
           done
+      - name: Aucun fournisseur dans les rôles Ansible
+        run: |
+          if grep -rniE 'hetzner|azure|\baws\b|\bgcp\b|digitalocean' infra/ansible/roles; then
+            echo "::error::Les rôles Ansible ne doivent mentionner aucun fournisseur (INFRA.md, section 7)."
+            exit 1
+          fi
 
   terraform:
-    name: Terraform ${{ inputs.action }} (${{ inputs.environment }})
+    name: Terraform ${{ inputs.action }} (${{ inputs.environment }}/${{ inputs.root }})
     if: github.event_name == 'workflow_dispatch'
     needs: checks
     runs-on: ubuntu-latest
     # Les secrets et l'approbation (production) sont portés par l'environnement GitHub.
     environment: ${{ inputs.environment }}
     concurrency:
-      group: terraform-${{ inputs.environment }}
+      group: terraform-${{ inputs.environment }}-${{ inputs.root }}
       cancel-in-progress: false
     defaults:
       run:
-        working-directory: infra/terraform/envs/${{ inputs.environment }}
+        working-directory: infra/terraform/stacks/${{ inputs.environment }}/${{ inputs.root }}
     env:
       HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       AWS_ACCESS_KEY_ID: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+      # Les racines ignorent les variables qu'elles ne déclarent pas.
       TF_VAR_domain: ${{ vars.DOMAIN }}
       TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
       TF_VAR_ssh_public_key: ${{ vars.DEPLOY_SSH_PUBLIC_KEY }}
+      TF_VAR_active_provider: ${{ vars.ACTIVE_PROVIDER || 'hetzner' }}
     steps:
+      - name: Destruction réservée à rehearsal
+        if: inputs.action == 'destroy' && inputs.environment != 'rehearsal'
+        working-directory: .
+        run: |
+          echo "::error::destroy n'est autorisé que pour l'environnement temporaire rehearsal."
+          exit 1
       - uses: actions/checkout@v4
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
       - name: Variables facultatives
+        env:
+          SSH_ALLOWED_CIDRS: ${{ vars.SSH_ALLOWED_CIDRS }}
+          NEON_ORG_ID: ${{ vars.NEON_ORG_ID }}
         run: |
-          if [ -n "${{ vars.SSH_ALLOWED_CIDRS }}" ]; then
-            echo 'TF_VAR_ssh_allowed_cidrs=${{ vars.SSH_ALLOWED_CIDRS }}' >> "$GITHUB_ENV"
-          fi
-          if [ "${{ inputs.environment }}" = staging ] && [ -n "${{ vars.NEON_ORG_ID }}" ]; then
-            echo 'TF_VAR_neon_org_id=${{ vars.NEON_ORG_ID }}' >> "$GITHUB_ENV"
-          fi
+          if [ -n "$SSH_ALLOWED_CIDRS" ]; then echo "TF_VAR_ssh_allowed_cidrs=$SSH_ALLOWED_CIDRS" >> "$GITHUB_ENV"; fi
+          if [ -n "$NEON_ORG_ID" ]; then echo "TF_VAR_neon_org_id=$NEON_ORG_ID" >> "$GITHUB_ENV"; fi
       - name: Initialisation (état dans R2)
+        env:
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          cat > backend.hcl <<EOF
+          cat > "$GITHUB_WORKSPACE/infra/terraform/backend.hcl" <<EOF
           bucket    = "learnhub-tfstate"
-          endpoints = { s3 = "https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.eu.r2.cloudflarestorage.com" }
+          endpoints = { s3 = "https://${ACCOUNT_ID}.eu.r2.cloudflarestorage.com" }
           EOF
-          tofu init -input=false -backend-config=backend.hcl
+          tofu init -input=false -backend-config="$GITHUB_WORKSPACE/infra/terraform/backend.hcl"
       - name: Plan
+        if: inputs.action != 'destroy'
         run: tofu plan -input=false -out=tfplan
       - name: Application
         if: inputs.action == 'apply'
         run: tofu apply -input=false tfplan
-      - name: Inventaire Ansible
+      - name: Destruction
+        if: inputs.action == 'destroy'
+        run: tofu destroy -input=false -auto-approve
+      - name: Fichier Ansible généré
         if: inputs.action == 'apply'
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          ROOT: ${{ inputs.root }}
         run: |
-          {
-            echo "# Généré par Terraform : make inventory ENV=${{ inputs.environment }} (ne pas modifier à la main)."
-            tofu output -raw ansible_inventory
-          } > "$RUNNER_TEMP/hosts.yml"
-          if ! diff -q "$RUNNER_TEMP/hosts.yml" "$GITHUB_WORKSPACE/infra/ansible/inventories/${{ inputs.environment }}/hosts.yml" >/dev/null; then
-            echo "::warning::L'inventaire a changé : lancer « make inventory ENV=${{ inputs.environment }} » et committer infra/ansible/inventories/${{ inputs.environment }}/hosts.yml."
+          header="# Généré par Terraform : make inventory ENV=$ENVIRONMENT PROVIDER=$ROOT (ne pas modifier à la main)."
+          if [ "$ROOT" = edge ]; then
+            header="# Généré par Terraform : make inventory ENV=$ENVIRONMENT (ne pas modifier à la main)."
+            target="infra/ansible/inventories/$ENVIRONMENT/group_vars/all/edge.yml"
+            { echo "$header"; echo "---"; tofu output -raw ansible_vars; } > "$RUNNER_TEMP/generated.yml"
+          else
+            target="infra/ansible/inventories/$ENVIRONMENT/hosts.$ROOT.yml"
+            { echo "$header"; tofu output -raw ansible_inventory; } > "$RUNNER_TEMP/generated.yml"
+          fi
+          if ! diff -q "$RUNNER_TEMP/generated.yml" "$GITHUB_WORKSPACE/$target" >/dev/null 2>&1; then
+            echo "::warning::$target a changé : lancer make inventory ENV=$ENVIRONMENT et committer le fichier."
           fi
       - uses: actions/upload-artifact@v4
         if: inputs.action == 'apply'
         with:
-          name: inventory-${{ inputs.environment }}
-          path: ${{ runner.temp }}/hosts.yml
+          name: ansible-${{ inputs.environment }}-${{ inputs.root }}
+          path: ${{ runner.temp }}/generated.yml
           retention-days: 7

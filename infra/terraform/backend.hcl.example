@@ -1,0 +1,6 @@
+# Copier en backend.hcl (ignoré par Git) : partagé par toutes les racines de stacks/.
+# Identifiants dans AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (jeton R2 « Object Read & Write »
+# limité au compartiment learnhub-tfstate). Compartiment créé à la main, en juridiction UE,
+# d'où le point d'accès « .eu. ».
+bucket    = "learnhub-tfstate"
+endpoints = { s3 = "https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com" }

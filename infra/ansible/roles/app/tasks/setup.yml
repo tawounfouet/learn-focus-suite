@@ -23,6 +23,22 @@
     - "{{ app_root }}/web"
     - "{{ app_root }}/web/releases"
 
+- name: Créer le dossier de la page de maintenance
+  ansible.builtin.file:
+    path: "{{ app_root }}/web/maintenance"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0755"
+
+- name: Écrire la page de maintenance
+  ansible.builtin.template:
+    src: maintenance.html.j2
+    dest: "{{ app_root }}/web/maintenance/index.html"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0644"
+
 - name: Écrire la configuration de Caddy
   ansible.builtin.template:
     src: Caddyfile.j2

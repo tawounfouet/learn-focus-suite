@@ -1,5 +1,5 @@
 ---
-# Recette. Adresses et compartiments viennent de hosts.yml (Terraform) ;
+# Recette. VM : hosts.<fournisseur>.yml ; domaine et compartiments : edge.yml (générés par Terraform) ;
 # les secrets de vault.yml (chiffré avec ansible-vault, voir ../../vault.example.yml).
 deploy_user: deploy
 acme_email: "{{ vault_acme_email }}"
@@ -10,8 +10,9 @@ app_secret_key: "{{ vault_secret_key }}"
 app_outbox_encryption_key: "{{ vault_outbox_encryption_key }}"
 app_resend_api_key: "{{ vault_resend_api_key }}"
 app_mail_from: "{{ vault_mail_from }}"
-app_captcha_api_key: "{{ vault_captcha_api_key | default('') }}"
-app_captcha_sitekey: "{{ vault_captcha_sitekey | default('') }}"
+# CAPTCHA obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
+app_captcha_api_key: "{{ vault_captcha_api_key }}"
+app_captcha_sitekey: "{{ vault_captcha_sitekey }}"
 app_registry_username: "{{ vault_registry_username | default('') }}"
 app_registry_token: "{{ vault_registry_token | default('') }}"
 

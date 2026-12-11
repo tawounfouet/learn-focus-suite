@@ -1,11 +1,13 @@
 ---
-# Premier passage sur des serveurs neufs : connexion en root (clé posée par
-# Hetzner), création de l'utilisateur de déploiement, puis SSH fermé à root.
-#   ansible-playbook -i inventories/<env>/hosts.yml playbooks/bootstrap.yml
-- name: Préparer les serveurs neufs
+# Premier passage sur des VM neuves : connexion avec l'utilisateur initial du fournisseur
+# (bootstrap_user, fourni par l'inventaire : root, ubuntu, lhadmin…), création de
+# l'utilisateur de déploiement, puis SSH réservé à cet utilisateur.
+#   ansible-playbook -i inventories/<env>/hosts.<fournisseur>.yml playbooks/bootstrap.yml
+- name: Préparer les VM neuves
   hosts: all
-  remote_user: root
-  become: false
+  become: true
   gather_facts: true
+  vars:
+    ansible_user: "{{ bootstrap_user | default('root') }}"
   roles:
     - common

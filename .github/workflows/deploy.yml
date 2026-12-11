@@ -142,6 +142,10 @@ jobs:
     defaults:
       run:
         working-directory: infra/ansible
+    env:
+      # Fournisseur de calcul actif de l'environnement (même valeur que active_provider de la
+      # racine edge, INFRA.md principe P6).
+      INVENTORY: inventories/${{ needs.target.outputs.environment }}/hosts.${{ vars.ACTIVE_PROVIDER || 'hetzner' }}.yml
     steps:
       - uses: actions/checkout@v4
         with:
@@ -149,8 +153,13 @@ jobs:
       - id: hosts
         name: Vérifier l'inventaire
         run: |
-          if ! grep -Eq '^[[:space:]]+ansible_host:' "inventories/${{ needs.target.outputs.environment }}/hosts.yml"; then
-            echo "::error::Déploiement refusé : inventaire Ansible vide ou non provisionné."
+          # Un déploiement vers un environnement non créé échoue (LFS-RM-004) : jamais de faux succès.
+          if ! grep -Eq '^[[:space:]]+ansible_host:' "$INVENTORY" 2>/dev/null; then
+            echo "::error::Déploiement refusé : $INVENTORY vide ou absent (environnement non provisionné chez ${{ vars.ACTIVE_PROVIDER || 'hetzner' }})."
+            exit 1
+          fi
+          if [ ! -f "inventories/${{ needs.target.outputs.environment }}/group_vars/all/edge.yml" ]; then
+            echo "::error::Déploiement refusé : edge.yml absent (racine edge non appliquée)."
             exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -184,13 +193,13 @@ jobs:
         env:
           ANSIBLE_VAULT_PASSWORD_FILE: ${{ runner.temp }}/vault-pass
         run: |
-          ansible-playbook -i "inventories/${{ needs.target.outputs.environment }}/hosts.yml" playbooks/deploy.yml \
+          ansible-playbook -i "$INVENTORY" playbooks/deploy.yml \
             -e app_version=${{ needs.target.outputs.sha }} \
             -e app_front_archive="$RUNNER_TEMP/front.tar.gz"
       - id: url
         if: steps.hosts.outputs.ready == 'true'
         run: |
-          domain=$(ansible-inventory -i "inventories/${{ needs.target.outputs.environment }}/hosts.yml" --list \
+          domain=$(ansible-inventory -i "$INVENTORY" --list \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["_meta"]["hostvars"].popitem()[1]["app_domain"])')
           echo "url=https://$domain" >> "$GITHUB_OUTPUT"
       - name: Nettoyer

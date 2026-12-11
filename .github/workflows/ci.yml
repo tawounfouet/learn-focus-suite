@@ -157,7 +157,7 @@ jobs:
           uv run alembic upgrade head
           uv run python -m app.scripts.seed
           nohup uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:8000/api/v1/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://localhost:8000/api/v1/health && break; sleep 1; done
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e:live

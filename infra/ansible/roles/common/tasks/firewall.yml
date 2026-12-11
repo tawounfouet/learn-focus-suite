@@ -1,5 +1,5 @@
 ---
-# Deuxième barrière derrière le pare-feu Hetzner. Les ports publiés par Docker
+# Deuxième barrière derrière le pare-feu du fournisseur. Les ports publiés par Docker
 # (80 et 443 pour Caddy) contournent ufw ; l'API n'en publie aucun.
 - name: Autoriser SSH
   community.general.ufw:
