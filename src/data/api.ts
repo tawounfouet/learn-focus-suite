@@ -1,6 +1,7 @@
 import type {
   Category,
   Certificate,
+  CertificateVerification,
   Comment,
   ContentBlock,
   Course,
@@ -377,6 +378,22 @@ export function getCertificate(id: string) {
     const cert = db.certificates.find((c) => c.id === id);
     if (!cert) throw new NotFoundError("Certificat");
     return certificateView(db, cert);
+  });
+}
+
+/** Vérification publique : seulement le nom du titulaire, le cours et la date. */
+export function verifyCertificate(code: string): Promise<CertificateVerification> {
+  return query((db) => {
+    const cert = db.certificates.find((c) => c.code.toUpperCase() === code.trim().toUpperCase());
+    if (!cert) throw new NotFoundError("Certificat");
+    const learner = publicUser(db, cert.userId);
+    return {
+      valid: !cert.revoked,
+      revoked: Boolean(cert.revoked),
+      holderName: fullName(learner),
+      courseTitle: requireCourse(db, cert.courseId).title,
+      issuedAt: cert.issuedAt,
+    };
   });
 }
 

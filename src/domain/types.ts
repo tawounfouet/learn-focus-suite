@@ -153,6 +153,17 @@ export interface Certificate {
   courseId: string;
   issuedAt: string;
   code: string;
+  /** Après un remboursement : le certificat reste vérifiable mais n'est plus valide. */
+  revoked?: boolean;
+}
+
+/** Vérification publique d'un certificat par son code. */
+export interface CertificateVerification {
+  valid: boolean;
+  revoked: boolean;
+  holderName: string;
+  courseTitle: string;
+  issuedAt: string;
 }
 
 export interface Comment {

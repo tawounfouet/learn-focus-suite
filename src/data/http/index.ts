@@ -1,5 +1,6 @@
 import * as mock from "@/data/api";
 import type {
+  CertificateView,
   CompletionResult,
   CourseDetail,
   CourseSummary,
@@ -10,6 +11,7 @@ import type {
 } from "@/data/api";
 import type {
   Category,
+  CertificateVerification,
   Course,
   Enrollment,
   Lesson,
@@ -333,6 +335,68 @@ async function setLessonCompleted(
   return { enrollment, courseCompleted: r.courseCompleted, certificateId: r.certificateId ?? undefined };
 }
 
+/** Cours réduit à ce que l'API renvoie avec un certificat (identifiant et titre). */
+function courseStub(id: string, title: string): Course {
+  return {
+    id,
+    title,
+    subtitle: "",
+    description: "",
+    category: "Business",
+    level: "beginner",
+    tags: [],
+    priceEur: null,
+    status: "published",
+    instructorId: "",
+    moduleIds: [],
+    objectives: [],
+    coverUrl: "",
+    rating: 0,
+    reviewCount: 0,
+    createdAt: "",
+    updatedAt: "",
+  };
+}
+
+function toCertificateView(c: Schemas["CertificateOut"], holder?: Schemas["PublicUserOut"]): CertificateView {
+  return {
+    certificate: {
+      id: c.id,
+      userId: holder?.id ?? "",
+      courseId: c.course.id,
+      issuedAt: c.issuedAt,
+      code: c.code,
+      revoked: c.revoked,
+    },
+    course: courseStub(c.course.id, c.course.title),
+    instructor: toPublicUser(c.instructor),
+    learner: holder
+      ? toPublicUser(holder)
+      : { id: "", firstName: "", lastName: "", role: "learner", bio: "" },
+    durationMin: c.durationMin,
+  };
+}
+
+async function listCertificates(): Promise<CertificateView[]> {
+  return (await unwrap(client.GET("/api/v1/me/certificates"))).map((c) => toCertificateView(c));
+}
+
+async function getCertificate(id: string): Promise<CertificateView> {
+  const c = await unwrap(
+    client.GET("/api/v1/certificates/{certificate_id}", { params: { path: { certificate_id: id } } }),
+  );
+  return toCertificateView(c, c.holder);
+}
+
+async function verifyCertificate(code: string): Promise<CertificateVerification> {
+  return unwrap(client.GET("/api/v1/certificates/verify/{code}", { params: { path: { code } } }));
+}
+
+/** PDF officiel (API réelle) : même origine, la session suffit. */
+export function certificatePdfUrl(id: string): string {
+  return `/api/v1/certificates/${encodeURIComponent(id)}/pdf`;
+}
+
 const AVAILABLE = {
   listCatalog,
   getCourseDetail,
@@ -346,6 +410,9 @@ const AVAILABLE = {
   getPlayback,
   submitQuizAttempt,
   setLessonCompleted,
+  listCertificates,
+  getCertificate,
+  verifyCertificate,
 };
 
 // ---------- Fonctions à venir ----------

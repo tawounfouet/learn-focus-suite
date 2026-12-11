@@ -1,11 +1,13 @@
-import { useParams } from "react-router";
-import { Award, Printer } from "lucide-react";
+import { Link, useParams } from "react-router";
+import { Award, Download, Printer, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/PageHeader";
 import { QueryState } from "@/components/common/QueryState";
 import { useCertificate } from "@/hooks/queries";
 import { fullName } from "@/domain/selectors";
 import { formatDate, formatHours } from "@/lib/format";
+import { isLiveApi } from "@/lib/runtime";
+import { certificatePdfUrl } from "@/data/http";
 
 export default function CertificateView() {
   const { certificateId = "" } = useParams();
@@ -19,12 +21,30 @@ export default function CertificateView() {
               title={`Certificat : ${course.title}`}
               breadcrumbs={[{ label: "Mes certificats", to: "/certificates" }, { label: course.title }]}
               actions={
-                <Button onClick={() => window.print()}>
-                  <Printer aria-hidden="true" />
-                  Imprimer ou enregistrer en PDF
-                </Button>
+                isLiveApi ? (
+                  <Button asChild>
+                    <a href={certificatePdfUrl(certificate.id)} download>
+                      <Download aria-hidden="true" />
+                      Télécharger le PDF
+                    </a>
+                  </Button>
+                ) : (
+                  <Button onClick={() => window.print()}>
+                    <Printer aria-hidden="true" />
+                    Imprimer ou enregistrer en PDF
+                  </Button>
+                )
               }
             />
+            {certificate.revoked && (
+              <p
+                role="alert"
+                className="mx-auto mb-6 flex max-w-3xl gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive-strong"
+              >
+                <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
+                Ce certificat a été révoqué après le remboursement du cours : il n'est plus valide.
+              </p>
+            )}
           </div>
           <article
             aria-label="Certificat de réussite"
@@ -57,7 +77,15 @@ export default function CertificateView() {
               </div>
             </dl>
             <p className="mt-8 text-xs text-muted-foreground">
-              Certificat de démonstration, sans valeur officielle.
+              {isLiveApi
+                ? "Vérification publique : "
+                : "Certificat de démonstration, sans valeur officielle. "}
+              <Link
+                to={`/verify/${certificate.code}`}
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                {isLiveApi ? `/verify/${certificate.code}` : "vérifier ce certificat"}
+              </Link>
             </p>
           </article>
         </>

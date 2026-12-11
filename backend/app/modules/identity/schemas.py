@@ -133,6 +133,13 @@ class ExportActivityOut(CamelModel):
     minutes: int
 
 
+class ExportCertificateOut(CamelModel):
+    code: str
+    course_title: str
+    issued_at: datetime
+    revoked: bool
+
+
 class ExportOut(CamelModel):
     """Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."""
 
@@ -142,3 +149,4 @@ class ExportOut(CamelModel):
     enrollments: list[ExportEnrollmentOut] = []
     completed_lessons: int = 0
     activity: list["ExportActivityOut"] = []
+    certificates: list[ExportCertificateOut] = []

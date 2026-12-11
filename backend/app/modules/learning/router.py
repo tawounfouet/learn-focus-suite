@@ -2,13 +2,17 @@
 
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 
 from app.core.db import DbSession
+from app.core.rate_limit import client_ip, limiter
 from app.modules.catalog.schemas import CourseCardOut
 from app.modules.identity.deps import CurrentAuth, OptionalAuth, VerifiedAuth
-from app.modules.learning import service
+from app.modules.learning import certificates, service
 from app.modules.learning.schemas import (
+    CertificateDetailOut,
+    CertificateOut,
+    CertificateVerificationOut,
     CompletionIn,
     CompletionOut,
     EnrollmentCreatedOut,
@@ -74,3 +78,39 @@ async def set_completion(
     course_ref: str, lesson_id: uuid.UUID, body: CompletionIn, auth: CurrentAuth, db: DbSession
 ) -> CompletionOut:
     return await service.set_completion(db, auth.user, course_ref, lesson_id, body.completed)
+
+
+# ---------- Certificats ----------
+
+
+@router.get("/me/certificates", response_model=list[CertificateOut])
+async def my_certificates(auth: CurrentAuth, db: DbSession) -> list[CertificateOut]:
+    return await certificates.list_certificates(db, auth.user)
+
+
+@router.get("/certificates/verify/{code}", response_model=CertificateVerificationOut)
+async def verify_certificate(code: str, request: Request, db: DbSession) -> CertificateVerificationOut:
+    # Codes séquentiels (LH-AAAA-NNNNN) : la limite empêche de parcourir les numéros pour lister des noms.
+    await limiter.hit(f"verify:{client_ip(request)}", limit=30, window_s=60)
+    return await certificates.verify(db, code)
+
+
+@router.get("/certificates/{certificate_id}", response_model=CertificateDetailOut)
+async def get_certificate(
+    certificate_id: uuid.UUID, auth: CurrentAuth, db: DbSession
+) -> CertificateDetailOut:
+    return await certificates.get_certificate(db, certificate_id, auth.user)
+
+
+@router.get(
+    "/certificates/{certificate_id}/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "Certificat au format PDF"}},
+)
+async def certificate_pdf(certificate_id: uuid.UUID, auth: CurrentAuth, db: DbSession) -> Response:
+    content, filename = await certificates.certificate_pdf(db, certificate_id, auth.user)
+    return Response(
+        content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

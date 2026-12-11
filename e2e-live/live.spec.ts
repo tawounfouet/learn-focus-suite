@@ -72,8 +72,9 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
 test("fonctions des prochains jalons : message clair au lieu d'une erreur", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
-  await page.goto("/certificates");
-  await expect(page.getByRole("heading", { name: "Bientôt disponible" })).toBeVisible();
+  // Tableau de bord apprenant : jalon J2, lot 6.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Bientôt disponible" }).first()).toBeVisible();
 });
 
 test("apprenant : inscription gratuite, leçon, quiz corrigé par le serveur, mes cours", async ({ page }) => {
@@ -168,6 +169,54 @@ test("progression : leçon terminée, enregistrée par le serveur, puis décoch�
   await unchecked;
   await expect(markDone).toBeVisible();
   await expect(page.getByText(`${before}/9 leçons`, { exact: true })).toBeVisible();
+});
+
+test("certificat : émis à la fin du cours, PDF téléchargeable, vérifiable sans compte", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+
+  // Terminer le cours par l'API (12 leçons) : l'interface de chaque leçon est couverte ailleurs.
+  const me = (await (await page.request.get("/api/v1/me")).json()) as { csrfToken: string };
+  const headers = { "X-CSRF-Token": me.csrfToken };
+  const detail = (await (await page.request.get("/api/v1/courses/ux-ui-moderne")).json()) as {
+    course: { id: string };
+    lessonIds: string[];
+  };
+  await page.request.post(`/api/v1/courses/${detail.course.id}/enrollments`, { headers });
+  for (const lessonId of detail.lessonIds) {
+    const response = await page.request.put(
+      `/api/v1/me/courses/${detail.course.id}/lessons/${lessonId}/completion`,
+      {
+        headers,
+        data: { completed: true },
+      },
+    );
+    expect(response.ok()).toBe(true);
+  }
+
+  await page.goto("/certificates");
+  await page
+    .getByRole("link", { name: /Design UX\/UI moderne/ })
+    .first()
+    .click();
+  await expect(page.getByRole("article", { name: "Certificat de réussite" })).toContainText("Marie Dupont");
+  const code = (await page.getByText(/^LH-\d{4}-\d{5,}$/).textContent()) ?? "";
+  expect(code).toMatch(/^LH-/);
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Télécharger le PDF" }).click();
+  expect((await download).suggestedFilename()).toBe(`certificat-${code}.pdf`);
+
+  // Vérification publique, après déconnexion.
+  await page.getByRole("button", { name: /Menu du compte/ }).click();
+  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto(`/verify/${code}`);
+  await expect(page.getByText("Certificat authentique et valide")).toBeVisible();
+  await expect(page.getByText("Marie Dupont")).toBeVisible();
+  await page.getByLabel("Vérifier un autre certificat").fill("LH-1999-00000");
+  await page.getByRole("button", { name: "Vérifier" }).click();
+  await expect(page.getByText("Aucun certificat ne correspond à ce code.")).toBeVisible();
 });
 
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {

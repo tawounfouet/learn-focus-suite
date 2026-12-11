@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from app.modules.catalog.models import ResourceKind, VideoTier
-from app.modules.catalog.schemas import LessonOutlineOut
+from app.modules.catalog.schemas import LessonOutlineOut, PublicUserOut
 from app.modules.identity.schemas import CamelModel
 
 
@@ -104,5 +104,37 @@ class CompletionOut(CamelModel):
     next_lesson_id: uuid.UUID | None = None
     # Vrai seulement à l'instant où le cours vient d'être terminé.
     course_completed: bool
-    # Certificat émis à l'achèvement : jalon J2, lot 4.
+    # Certificat émis (ou retrouvé) à l'instant de l'achèvement.
     certificate_id: uuid.UUID | None = None
+
+
+class CertificateCourseOut(CamelModel):
+    id: uuid.UUID
+    title: str
+
+
+class CertificateOut(CamelModel):
+    """`GET /me/certificates` (liste) et base de `GET /certificates/{id}`."""
+
+    id: uuid.UUID
+    code: str
+    issued_at: datetime
+    revoked: bool
+    course: CertificateCourseOut
+    instructor: PublicUserOut
+    duration_min: int
+
+
+class CertificateDetailOut(CertificateOut):
+    holder: PublicUserOut
+    verify_url: str
+
+
+class CertificateVerificationOut(CamelModel):
+    """Vérification publique : aucune autre donnée personnelle que le nom du titulaire."""
+
+    valid: bool
+    revoked: bool
+    holder_name: str
+    course_title: str
+    issued_at: datetime

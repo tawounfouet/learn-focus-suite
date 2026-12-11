@@ -346,10 +346,155 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/me/certificates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** My Certificates */
+    get: operations["my_certificates_api_v1_me_certificates_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/certificates/verify/{code}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Verify Certificate */
+    get: operations["verify_certificate_api_v1_certificates_verify__code__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/certificates/{certificate_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Certificate */
+    get: operations["get_certificate_api_v1_certificates__certificate_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/certificates/{certificate_id}/pdf": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Certificate Pdf */
+    get: operations["certificate_pdf_api_v1_certificates__certificate_id__pdf_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** CertificateCourseOut */
+    CertificateCourseOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+    };
+    /** CertificateDetailOut */
+    CertificateDetailOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Code */
+      code: string;
+      /**
+       * Issuedat
+       * Format: date-time
+       */
+      issuedAt: string;
+      /** Revoked */
+      revoked: boolean;
+      course: components["schemas"]["CertificateCourseOut"];
+      instructor: components["schemas"]["PublicUserOut"];
+      /** Durationmin */
+      durationMin: number;
+      holder: components["schemas"]["PublicUserOut"];
+      /** Verifyurl */
+      verifyUrl: string;
+    };
+    /**
+     * CertificateOut
+     * @description `GET /me/certificates` (liste) et base de `GET /certificates/{id}`.
+     */
+    CertificateOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Code */
+      code: string;
+      /**
+       * Issuedat
+       * Format: date-time
+       */
+      issuedAt: string;
+      /** Revoked */
+      revoked: boolean;
+      course: components["schemas"]["CertificateCourseOut"];
+      instructor: components["schemas"]["PublicUserOut"];
+      /** Durationmin */
+      durationMin: number;
+    };
+    /**
+     * CertificateVerificationOut
+     * @description Vérification publique : aucune autre donnée personnelle que le nom du titulaire.
+     */
+    CertificateVerificationOut: {
+      /** Valid */
+      valid: boolean;
+      /** Revoked */
+      revoked: boolean;
+      /** Holdername */
+      holderName: string;
+      /** Coursetitle */
+      courseTitle: string;
+      /**
+       * Issuedat
+       * Format: date-time
+       */
+      issuedAt: string;
+    };
     /** CompletionIn */
     CompletionIn: {
       /** Completed */
@@ -566,6 +711,20 @@ export interface components {
       /** Minutes */
       minutes: number;
     };
+    /** ExportCertificateOut */
+    ExportCertificateOut: {
+      /** Code */
+      code: string;
+      /** Coursetitle */
+      courseTitle: string;
+      /**
+       * Issuedat
+       * Format: date-time
+       */
+      issuedAt: string;
+      /** Revoked */
+      revoked: boolean;
+    };
     /** ExportEnrollmentOut */
     ExportEnrollmentOut: {
       /**
@@ -620,6 +779,11 @@ export interface components {
        * @default []
        */
       activity?: components["schemas"]["ExportActivityOut"][];
+      /**
+       * Certificates
+       * @default []
+       */
+      certificates?: components["schemas"]["ExportCertificateOut"][];
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1693,6 +1857,119 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CompletionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  my_certificates_api_v1_me_certificates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CertificateOut"][];
+        };
+      };
+    };
+  };
+  verify_certificate_api_v1_certificates_verify__code__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        code: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CertificateVerificationOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_certificate_api_v1_certificates__certificate_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        certificate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CertificateDetailOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  certificate_pdf_api_v1_certificates__certificate_id__pdf_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        certificate_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Certificat au format PDF */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/pdf": unknown;
         };
       };
       /** @description Validation Error */

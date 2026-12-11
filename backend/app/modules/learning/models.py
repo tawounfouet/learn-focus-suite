@@ -1,11 +1,21 @@
 """Tables de l'apprentissage (docs/DATA_MODEL.md, section « Apprentissage ») : enrollments,
-lesson_progress, activity_daily. `certificates` arrive au lot 4 du jalon J2."""
+lesson_progress, activity_daily, certificates."""
 
 import uuid
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    Sequence,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -66,3 +76,27 @@ class ActivityDaily(Base):
     minutes: Mapped[int] = mapped_column(Integer)
 
     __table_args__ = (CheckConstraint("minutes >= 0", name="minutes_positive"),)
+
+
+# Numéros de certificat : une séquence, jamais `count + 1` (deux demandes simultanées donneraient le
+# même numéro). La numérotation ne repart pas à zéro chaque année.
+certificate_number_seq = Sequence("certificate_number_seq", metadata=Base.metadata)
+
+
+class Certificate(Base):
+    __tablename__ = "certificates"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="RESTRICT"))
+    number: Mapped[int] = mapped_column(BigInteger, unique=True)
+    # LH-AAAA-NNNNN : année d'émission et numéro, vérifiable publiquement.
+    code: Mapped[str] = mapped_column(Text, unique=True)
+    issued_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    revoked_at: Mapped[datetime | None]  # après un remboursement (R3, jalon J4)
+    pdf_key: Mapped[str | None] = mapped_column(Text)  # PDF dans R2 (jalon J4)
+
+    __table_args__ = (
+        # Un seul certificat par cours, même après un décochage (R6).
+        UniqueConstraint("user_id", "course_id"),
+    )

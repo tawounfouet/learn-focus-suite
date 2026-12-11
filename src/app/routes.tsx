@@ -33,6 +33,7 @@ const Register = lazy(() => import("@/pages/auth/Register"));
 const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
+const VerifyCertificate = lazy(() => import("@/pages/VerifyCertificate"));
 
 const guard = (role: Role, page: ReactNode) => <RequireRole role={role}>{page}</RequireRole>;
 
@@ -64,6 +65,8 @@ const authRoutes: RouteObject[] = isLiveApi
 
 export const routes: RouteObject[] = [
   ...authRoutes,
+  // Vérification publique d'un certificat : sans compte, dans les deux modes.
+  { path: "/verify/:code", element: standalone(<VerifyCertificate />) },
   {
     // Le lecteur de leçon a sa propre mise en page plein écran.
     path: "/courses/:courseId/learn/:lessonId",

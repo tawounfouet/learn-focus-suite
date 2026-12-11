@@ -34,6 +34,7 @@ from app.modules.catalog.service import (
 )
 from app.modules.identity.models import User, UserRole
 from app.modules.identity.service import utcnow
+from app.modules.learning.certificates import issue_certificate
 from app.modules.learning.models import ActivityDaily, Enrollment, EnrollmentStatus, LessonProgress
 from app.modules.learning.schemas import (
     CompletionOut,
@@ -348,9 +349,12 @@ async def set_completion(
     done = (await completed_lessons(db, [enrollment.id])).get(enrollment.id, set())
     all_done = bool(order) and all(i in done for i in order)
     course_completed = False
+    certificate_id: uuid.UUID | None = None
     if all_done and enrollment.completed_at is None:
         enrollment.completed_at = now
         course_completed = True
+        # Émis une seule fois ; après un décochage puis un nouvel achèvement, le même certificat (R6).
+        certificate_id = (await issue_certificate(db, user, course, now)).id
     elif not all_done:
         enrollment.completed_at = None
     enrollment.last_lesson_id = lesson.id
@@ -362,6 +366,7 @@ async def set_completion(
         completed=finished,
         next_lesson_id=next((i for i in order if i not in done), None),
         course_completed=course_completed,
+        certificate_id=certificate_id,
     )
 
 

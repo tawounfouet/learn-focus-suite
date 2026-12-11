@@ -961,10 +961,313 @@
           }
         }
       }
+    },
+    "/api/v1/me/certificates": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "My Certificates",
+        "operationId": "my_certificates_api_v1_me_certificates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CertificateOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Certificates Api V1 Me Certificates Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/certificates/verify/{code}": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Verify Certificate",
+        "operationId": "verify_certificate_api_v1_certificates_verify__code__get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificateVerificationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/certificates/{certificate_id}": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Get Certificate",
+        "operationId": "get_certificate_api_v1_certificates__certificate_id__get",
+        "parameters": [
+          {
+            "name": "certificate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Certificate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificateDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/certificates/{certificate_id}/pdf": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Certificate Pdf",
+        "operationId": "certificate_pdf_api_v1_certificates__certificate_id__pdf_get",
+        "parameters": [
+          {
+            "name": "certificate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Certificate Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certificat au format PDF",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CertificateCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "CertificateCourseOut"
+      },
+      "CertificateDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issuedat"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          },
+          "course": {
+            "$ref": "#/components/schemas/CertificateCourseOut"
+          },
+          "instructor": {
+            "$ref": "#/components/schemas/PublicUserOut"
+          },
+          "durationMin": {
+            "type": "integer",
+            "title": "Durationmin"
+          },
+          "holder": {
+            "$ref": "#/components/schemas/PublicUserOut"
+          },
+          "verifyUrl": {
+            "type": "string",
+            "title": "Verifyurl"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "issuedAt",
+          "revoked",
+          "course",
+          "instructor",
+          "durationMin",
+          "holder",
+          "verifyUrl"
+        ],
+        "title": "CertificateDetailOut"
+      },
+      "CertificateOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issuedat"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          },
+          "course": {
+            "$ref": "#/components/schemas/CertificateCourseOut"
+          },
+          "instructor": {
+            "$ref": "#/components/schemas/PublicUserOut"
+          },
+          "durationMin": {
+            "type": "integer",
+            "title": "Durationmin"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "issuedAt",
+          "revoked",
+          "course",
+          "instructor",
+          "durationMin"
+        ],
+        "title": "CertificateOut",
+        "description": "`GET /me/certificates` (liste) et base de `GET /certificates/{id}`."
+      },
+      "CertificateVerificationOut": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          },
+          "holderName": {
+            "type": "string",
+            "title": "Holdername"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issuedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "valid",
+          "revoked",
+          "holderName",
+          "courseTitle",
+          "issuedAt"
+        ],
+        "title": "CertificateVerificationOut",
+        "description": "Vérification publique : aucune autre donnée personnelle que le nom du titulaire."
+      },
       "CompletionIn": {
         "properties": {
           "completed": {
@@ -1506,6 +1809,36 @@
         ],
         "title": "ExportActivityOut"
       },
+      "ExportCertificateOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issuedat"
+          },
+          "revoked": {
+            "type": "boolean",
+            "title": "Revoked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "courseTitle",
+          "issuedAt",
+          "revoked"
+        ],
+        "title": "ExportCertificateOut"
+      },
       "ExportEnrollmentOut": {
         "properties": {
           "courseId": {
@@ -1603,6 +1936,14 @@
             },
             "type": "array",
             "title": "Activity",
+            "default": []
+          },
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/ExportCertificateOut"
+            },
+            "type": "array",
+            "title": "Certificates",
             "default": []
           }
         },

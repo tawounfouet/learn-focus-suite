@@ -13,6 +13,7 @@ dependencies = [
     "httpx>=0.28",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "reportlab>=4.2",
     "sqlalchemy[asyncio]>=2.0.36",
     "tzdata>=2026.6",
     "uuid-utils>=0.9",
@@ -26,6 +27,7 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
+    "types-reportlab>=5.1.0.20261204",
 ]
 
 [tool.ruff]
