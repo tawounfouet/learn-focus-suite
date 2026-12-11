@@ -167,7 +167,7 @@ jobs:
             exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.hosts.outputs.ready == 'true'
         with:
           name: front
