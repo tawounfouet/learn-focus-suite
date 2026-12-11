@@ -138,3 +138,30 @@ class CertificateVerificationOut(CamelModel):
     holder_name: str
     course_title: str
     issued_at: datetime
+
+
+# ---------- Tableau de bord apprenant ----------
+
+
+class DashboardOverviewOut(CamelModel):
+    in_progress: int
+    completed: int
+    # Moyenne arrondie des pourcentages des cours en cours.
+    average_progress: int
+    minutes_this_month: int
+    # Évolution en % par rapport à la même période du mois précédent ; null si rien à comparer.
+    minutes_trend: int | None
+    # Jours consécutifs d'activité, dans le fuseau de l'utilisateur (R7).
+    streak: int
+    certificates: int
+
+
+class MonthlyHoursOut(CamelModel):
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    hours: float
+
+
+class DashboardOut(CamelModel):
+    overview: DashboardOverviewOut
+    # Six derniers mois, du plus ancien au mois en cours (fuseau de l'utilisateur).
+    monthly_hours: list[MonthlyHoursOut]

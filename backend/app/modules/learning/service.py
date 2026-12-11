@@ -1,7 +1,9 @@
 """Inscriptions, accès aux leçons et lecture des vidéos (docs/API.md, sections 2 et 3)."""
 
 import uuid
+from calendar import monthrange
 from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import delete, func, select
@@ -35,12 +37,21 @@ from app.modules.catalog.service import (
 from app.modules.identity.models import User, UserRole
 from app.modules.identity.service import utcnow
 from app.modules.learning.certificates import issue_certificate
-from app.modules.learning.models import ActivityDaily, Enrollment, EnrollmentStatus, LessonProgress
+from app.modules.learning.models import (
+    ActivityDaily,
+    Certificate,
+    Enrollment,
+    EnrollmentStatus,
+    LessonProgress,
+)
 from app.modules.learning.schemas import (
     CompletionOut,
+    DashboardOut,
+    DashboardOverviewOut,
     EnrolledPlaybackOut,
     LessonOut,
     LessonVideoOut,
+    MonthlyHoursOut,
     PublicPlaybackOut,
     QuizAttemptIn,
     QuizAttemptOut,
@@ -48,6 +59,8 @@ from app.modules.learning.schemas import (
     QuizResultOut,
     ResourceOut,
 )
+from app.modules.notifications.models import NotificationKind
+from app.modules.notifications.service import Notifier
 
 PLAYBACK_TTL = timedelta(hours=2)
 
@@ -303,7 +316,13 @@ def local_day(user: User, moment: datetime) -> date:
 
 
 async def set_completion(
-    db: AsyncSession, user: User, course_ref: str, lesson_id: uuid.UUID, completed: bool
+    db: AsyncSession,
+    user: User,
+    course_ref: str,
+    lesson_id: uuid.UUID,
+    completed: bool,
+    *,
+    notifier: Notifier,
 ) -> CompletionOut:
     """Coche ou décoche une leçon (R4 à R6).
 
@@ -354,7 +373,18 @@ async def set_completion(
         enrollment.completed_at = now
         course_completed = True
         # Émis une seule fois ; après un décochage puis un nouvel achèvement, le même certificat (R6).
-        certificate_id = (await issue_certificate(db, user, course, now)).id
+        certificate = await issue_certificate(db, user, course, now)
+        certificate_id = certificate.id
+        if certificate.issued_at == now:  # nouveau certificat : une seule notification (R14)
+            await notifier.send(
+                user,
+                kind=NotificationKind.SUCCESS,
+                title="Certificat obtenu",
+                message=f"Félicitations, vous avez terminé le cours « {course.title} ». "
+                "Votre certificat est prêt.",
+                link=f"/certificates/{certificate.id}",
+                email="courseUpdates",
+            )
     elif not all_done:
         enrollment.completed_at = None
     enrollment.last_lesson_id = lesson.id
@@ -390,3 +420,81 @@ async def streak_days(db: AsyncSession, user: User, now: datetime | None = None)
         streak += 1
         cursor -= timedelta(days=1)
     return streak
+
+
+# ---------- Tableau de bord apprenant ----------
+
+
+def _round_half_up(value: Decimal, places: str = "1") -> Decimal:
+    return value.quantize(Decimal(places), rounding=ROUND_HALF_UP)
+
+
+def _month_start(day: date, back: int = 0) -> date:
+    index = day.year * 12 + day.month - 1 - back
+    return date(index // 12, index % 12 + 1, 1)
+
+
+async def _minutes_between(db: AsyncSession, user: User, start: date, end: date) -> int:
+    total = await db.scalar(
+        select(func.coalesce(func.sum(ActivityDaily.minutes), 0)).where(
+            ActivityDaily.user_id == user.id, ActivityDaily.day >= start, ActivityDaily.day <= end
+        )
+    )
+    return int(total or 0)
+
+
+async def learner_dashboard(db: AsyncSession, user: User, now: datetime | None = None) -> DashboardOut:
+    """Indicateurs de l'apprenant, calculés sur les jours locaux enregistrés (R5, R7)."""
+    now = now or utcnow()
+    today = local_day(user, now)
+    enrollments = list(
+        await db.scalars(
+            select(Enrollment).where(
+                Enrollment.user_id == user.id, Enrollment.status == EnrollmentStatus.ACTIVE
+            )
+        )
+    )
+    running = [e for e in enrollments if e.completed_at is None]
+    progress = await progress_by_course(db, running)
+    percents = [int(str(progress[e.course_id]["progress"])) for e in running if e.course_id in progress]
+    average = int(_round_half_up(Decimal(sum(percents)) / len(percents), "1")) if percents else 0
+
+    # Mois en cours jusqu'à aujourd'hui, comparé à la même période du mois précédent.
+    month_start = today.replace(day=1)
+    prev_start = _month_start(today, 1)
+    prev_end = prev_start.replace(day=min(today.day, monthrange(prev_start.year, prev_start.month)[1]))
+    minutes = await _minutes_between(db, user, month_start, today)
+    previous = await _minutes_between(db, user, prev_start, prev_end)
+    trend = int(_round_half_up(Decimal(minutes - previous) * 100 / previous, "1")) if previous else None
+
+    first = _month_start(today, 5)
+    rows = await db.execute(
+        select(ActivityDaily.day, ActivityDaily.minutes).where(
+            ActivityDaily.user_id == user.id, ActivityDaily.day >= first, ActivityDaily.day <= today
+        )
+    )
+    by_month: dict[str, int] = {}
+    for day, day_minutes in rows.all():  # au plus ~183 lignes
+        key = day.strftime("%Y-%m")
+        by_month[key] = by_month.get(key, 0) + day_minutes
+    monthly = []
+    for back in range(5, -1, -1):
+        key = _month_start(today, back).strftime("%Y-%m")
+        hours = _round_half_up(Decimal(by_month.get(key, 0)) / 60, "0.1")
+        monthly.append(MonthlyHoursOut(month=key, hours=float(hours)))
+
+    certificates = await db.scalar(
+        select(func.count()).where(Certificate.user_id == user.id, Certificate.revoked_at.is_(None))
+    )
+    return DashboardOut(
+        overview=DashboardOverviewOut(
+            in_progress=len(running),
+            completed=sum(1 for e in enrollments if e.completed_at is not None),
+            average_progress=average,
+            minutes_this_month=minutes,
+            minutes_trend=trend,
+            streak=await streak_days(db, user, now),
+            certificates=certificates or 0,
+        ),
+        monthly_hours=monthly,
+    )

@@ -1,13 +1,43 @@
-"""Outbox transactionnelle des emails critiques, avec contenu chiffré côté PostgreSQL."""
+"""Notifications in-app et outbox transactionnelle des e-mails (contenu chiffré côté PostgreSQL)."""
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Index, Integer, LargeBinary, Text, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, LargeBinary, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 from app.core.ids import new_id
+from app.core.types import pg_enum
+
+
+class NotificationKind(StrEnum):
+    INFO = "info"
+    SUCCESS = "success"
+    WARNING = "warning"
+
+
+class Notification(Base):
+    """Notification in-app (R14). Les e-mails, eux, passent par l'outbox ci-dessous."""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[NotificationKind] = mapped_column(pg_enum(NotificationKind, "notification_kind"))
+    title: Mapped[str] = mapped_column(Text)
+    message: Mapped[str] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    read_at: Mapped[datetime | None]
+
+    __table_args__ = (
+        CheckConstraint("char_length(message) <= 300", name="message_length"),
+        CheckConstraint("link IS NULL OR link LIKE '/%'", name="link_internal"),
+        Index("ix_notifications_user_recent", "user_id", text("created_at DESC")),
+        Index("ix_notifications_unread", "user_id", postgresql_where=text("read_at IS NULL")),
+    )
 
 
 class EmailOutbox(Base):

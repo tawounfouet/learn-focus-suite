@@ -14,6 +14,7 @@ from app.modules.catalog.router import router as catalog_router
 from app.modules.community.router import router as community_router
 from app.modules.identity.router import router as identity_router
 from app.modules.learning.router import router as learning_router
+from app.modules.notifications.router import router as notifications_router
 
 API_PREFIX = "/api/v1"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -63,6 +64,7 @@ def create_app() -> FastAPI:
     app.include_router(catalog_router, prefix=API_PREFIX)
     app.include_router(learning_router, prefix=API_PREFIX)
     app.include_router(community_router, prefix=API_PREFIX)
+    app.include_router(notifications_router, prefix=API_PREFIX)
     return app
 
 

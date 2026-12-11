@@ -346,6 +346,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/me/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Dashboard */
+    get: operations["dashboard_api_v1_me_dashboard_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/me/certificates": {
     parameters: {
       query?: never;
@@ -479,6 +496,57 @@ export interface paths {
     post?: never;
     /** Delete Review */
     delete: operations["delete_review_api_v1_courses__course_ref__reviews_me_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Notifications */
+    get: operations["list_notifications_api_v1_me_notifications_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/notifications/{notification_id}/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark Read */
+    post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/notifications/read-all": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark All Read */
+    post: operations["mark_all_read_api_v1_me_notifications_read_all_post"];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -740,6 +808,29 @@ export interface components {
      * @enum {string}
      */
     CourseStatus: "draft" | "review" | "published" | "archived";
+    /** DashboardOut */
+    DashboardOut: {
+      overview: components["schemas"]["DashboardOverviewOut"];
+      /** Monthlyhours */
+      monthlyHours: components["schemas"]["MonthlyHoursOut"][];
+    };
+    /** DashboardOverviewOut */
+    DashboardOverviewOut: {
+      /** Inprogress */
+      inProgress: number;
+      /** Completed */
+      completed: number;
+      /** Averageprogress */
+      averageProgress: number;
+      /** Minutesthismonth */
+      minutesThisMonth: number;
+      /** Minutestrend */
+      minutesTrend: number | null;
+      /** Streak */
+      streak: number;
+      /** Certificates */
+      certificates: number;
+    };
     /** DeleteMeIn */
     DeleteMeIn: {
       /** Password */
@@ -869,9 +960,23 @@ export interface components {
       /** Completedat */
       completedAt?: string | null;
     };
+    /** ExportNotificationOut */
+    ExportNotificationOut: {
+      /** Title */
+      title: string;
+      /** Message */
+      message: string;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /** Read */
+      read: boolean;
+    };
     /**
      * ExportOut
-     * @description Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants.
+     * @description Droit d'accès RGPD. S'enrichira des paiements au jalon J4.
      */
     ExportOut: {
       /**
@@ -912,6 +1017,11 @@ export interface components {
        * @default []
        */
       comments?: components["schemas"]["ExportCommentOut"][];
+      /**
+       * Notifications
+       * @default []
+       */
+      notifications?: components["schemas"]["ExportNotificationOut"][];
     };
     /** ExportReviewOut */
     ExportReviewOut: {
@@ -1083,6 +1193,48 @@ export interface components {
       durationMin: number;
       /** Lessons */
       lessons: components["schemas"]["LessonOutlineOut"][];
+    };
+    /** MonthlyHoursOut */
+    MonthlyHoursOut: {
+      /** Month */
+      month: string;
+      /** Hours */
+      hours: number;
+    };
+    /** NotificationOut */
+    NotificationOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "info" | "success" | "warning";
+      /** Title */
+      title: string;
+      /** Message */
+      message: string;
+      /** Link */
+      link?: string | null;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /** Read */
+      read: boolean;
+    };
+    /** NotificationPage */
+    NotificationPage: {
+      /** Items */
+      items: components["schemas"]["NotificationOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
+      /** Unreadcount */
+      unreadCount: number;
     };
     /** PasswordForgotIn */
     PasswordForgotIn: {
@@ -2071,6 +2223,26 @@ export interface operations {
       };
     };
   };
+  dashboard_api_v1_me_dashboard_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DashboardOut"];
+        };
+      };
+    };
+  };
   my_certificates_api_v1_me_certificates_get: {
     parameters: {
       query?: never;
@@ -2375,6 +2547,84 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
         };
+      };
+    };
+  };
+  list_notifications_api_v1_me_notifications_get: {
+    parameters: {
+      query?: {
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  mark_read_api_v1_notifications__notification_id__read_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        notification_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  mark_all_read_api_v1_me_notifications_read_all_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };

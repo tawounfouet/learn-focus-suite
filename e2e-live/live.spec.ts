@@ -71,9 +71,9 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
 
 test("fonctions des prochains jalons : message clair au lieu d'une erreur", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
-  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
-  // Tableau de bord apprenant : jalon J2, lot 6.
-  await page.goto("/");
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  // Espace formateur : jalon J3.
+  await page.goto("/instructor");
   await expect(page.getByRole("heading", { name: "Bientôt disponible" }).first()).toBeVisible();
 });
 
@@ -259,6 +259,50 @@ test("avis et discussion : note du cours, commentaire publié puis supprimé", a
   await item.getByRole("button", { name: /^Supprimer/ }).click();
   await removed;
   await expect(page.getByText(comment)).toHaveCount(0);
+});
+
+test("tableau de bord et notifications : le formateur est prévenu d'une question et la modère", async ({
+  page,
+}) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/cybersecurite-intro");
+  const enrollButton = page.getByRole("button", { name: "S'inscrire gratuitement" });
+  const startLink = page.getByRole("link", { name: /Commencer le cours|Reprendre le cours|Revoir le cours/ });
+  await expect(enrollButton.or(startLink)).toBeVisible();
+  if (await enrollButton.isVisible()) await enrollButton.click();
+  await expect(startLink).toBeVisible();
+
+  // Une question sur la première leçon.
+  await page.getByRole("link", { name: /^Pourquoi la cybersécurité nous concerne tous/ }).click();
+  await page.getByRole("tab", { name: "Discussion" }).click();
+  const question = `Question pour la formatrice ${Date.now()}`;
+  await page.getByLabel("Poser une question ou partager une remarque").fill(question);
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  await expect(page.getByRole("article").filter({ hasText: question })).toBeVisible();
+
+  // Tableau de bord réel : indicateurs et graphique, plus de « Bientôt disponible ».
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /^Bonjour, Marie/ })).toBeVisible();
+  await expect(page.getByText("Série en cours")).toBeVisible();
+  await expect(page.getByText("Bientôt disponible")).toHaveCount(0);
+
+  // La formatrice du cours voit la notification, l'ouvre et modère le commentaire.
+  await page.context().clearCookies();
+  await login(page, "anne.richard@example.com", SEED_PASSWORD);
+  await page.getByRole("button", { name: /^Notifications \(\d+ non lues?\)$/ }).click();
+  await page
+    .getByRole("button", { name: /Nouveau commentaire sur votre cours/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/courses\/cybersecurite-intro\/learn\//);
+  await page.getByRole("tab", { name: "Discussion" }).click();
+  const item = page.getByRole("article").filter({ hasText: question });
+  await expect(item).toBeVisible();
+  const removed = page.waitForResponse((r) => r.request().method() === "DELETE" && r.ok());
+  await item.getByRole("button", { name: /^Supprimer/ }).click();
+  await removed;
+  await expect(page.getByText(question)).toHaveCount(0);
 });
 
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {

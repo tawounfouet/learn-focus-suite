@@ -513,9 +513,10 @@ Réponse 204. Gardé pour compatibilité ; `GET /courses/{id}/lessons/{lessonId}
               minutesThisMonth: number; minutesTrend: number | null;
               streak: number;            // jours consécutifs, dans le fuseau de l'utilisateur (R7)
               certificates: number };
-  monthlyHours: { month: string; hours: number }[];   // 6 derniers mois
-  resume?: CourseSummary & LearnerProgress }          // cours à reprendre
+  monthlyHours: { month: string; hours: number }[] }  // "AAAA-MM", 6 derniers mois, le plus ancien d'abord
 ```
+
+Tout est calculé dans le fuseau de l'utilisateur, sur les jours locaux enregistrés (R5, R7). `minutesThisMonth` va du 1er du mois à aujourd'hui ; `minutesTrend` la compare, en %, à la même période du mois précédent (`null` si celle-ci est vide). `averageProgress` porte sur les cours en cours ; `certificates` ne compte pas les certificats révoqués. Le cours à reprendre vient de `GET /me/courses`.
 
 ### `GET /me/certificates`
 
@@ -542,11 +543,24 @@ Aucune autre donnée personnelle. `not_found` si le code n'existe pas. Le code e
 
 ### `GET /me/notifications`
 
-Réponse 200 : `Page<{ id: string; kind: "info" | "success" | "warning"; title: string; message: string; link?: string; createdAt: string; read: boolean }>`, plus `unreadCount: number`.
+Réponse 200 : `Page<{ id: string; kind: "info" | "success" | "warning"; title: string; message: string; link?: string; createdAt: string; read: boolean }>`, plus `unreadCount: number` (toutes les non lues). Les plus récentes d'abord, 50 par page ; `link` est un chemin interne du front.
+
+Événements notifiés (R14) — toujours in-app, par e-mail seulement si la préférence indiquée est active, l'adresse vérifiée et le compte actif :
+
+| Événement | Destinataire | E-mail |
+| --- | --- | --- |
+| Inscription créée | l'apprenant | non |
+| Certificat émis (une seule fois, même après décochage) | l'apprenant | `courseUpdates` |
+| Réponse à un commentaire (sauf à soi-même) | l'auteur du commentaire | `courseUpdates` |
+| Nouveau commentaire racine | le formateur du cours | non |
+| Nouvel avis (pas une modification) | le formateur du cours | non |
+| Inscription sur la plateforme | le nouvel utilisateur | non |
+
+Les e-mails passent par l'outbox, dans la transaction de l'action. Les rappels d'apprentissage (`learningReminders`) attendent le worker planifié ; les notifications lues depuis plus de 6 mois seront purgées par lui (`purge_old`).
 
 ### `POST /notifications/{id}/read` et `POST /me/notifications/read-all`
 
-Réponse 204.
+Réponse 204. `not_found` pour la notification d'un autre utilisateur.
 
 ---
 
