@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { loginPath } from "@/session/LiveSession";
 import { toast } from "sonner";
 import {
   Award,
@@ -100,7 +101,8 @@ function isTypingTarget(target: EventTarget | null) {
 function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: Lesson }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { role, userId } = useDemoSession();
+  const { role, userId, visitor = false } = useDemoSession();
+  const location = useLocation();
   const [outlineOpen, setOutlineOpen] = useState(() => !isMobile);
   const [mobileOutline, setMobileOutline] = useState(false);
   const [finished, setFinished] = useState<{ certificateId?: string } | null>(null);
@@ -168,6 +170,9 @@ function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: L
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Visiteur sans compte : seules les leçons publiques s'ouvrent ; les autres demandent une connexion.
+  if (visitor && !canView) return <Navigate to={loginPath(location.pathname)} replace />;
+
   const outline = (
     <CourseOutline data={data} currentLessonId={lesson.id} onNavigate={() => setMobileOutline(false)} />
   );
@@ -231,13 +236,33 @@ function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: L
             </div>
           ) : (
             <>
-              {!enrolled && (
-                <p
+              {visitor ? (
+                <div
                   role="note"
-                  className="border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-foreground"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-foreground"
                 >
-                  Mode aperçu : votre progression n'est pas enregistrée.
-                </p>
+                  <p className="flex-1">
+                    Leçon gratuite en accès libre. Créez un compte pour suivre le cours et enregistrer votre
+                    progression.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button asChild size="sm">
+                      <Link to={loginPath(location.pathname, "/register")}>Créer un compte</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link to={loginPath(location.pathname)}>Se connecter</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                !enrolled && (
+                  <p
+                    role="note"
+                    className="border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-foreground"
+                  >
+                    Mode aperçu : votre progression n'est pas enregistrée.
+                  </p>
+                )
               )}
 
               {lesson.type === "video" && (
@@ -311,7 +336,7 @@ function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: L
                           {lesson.type === "video" ? "Description" : "Contenu"}
                         </TabsTrigger>
                         <TabsTrigger value="resources">Ressources ({lesson.resources.length})</TabsTrigger>
-                        <TabsTrigger value="discussion">Discussion</TabsTrigger>
+                        {!visitor && <TabsTrigger value="discussion">Discussion</TabsTrigger>}
                       </TabsList>
                       <TabsContent value="overview" className="mt-6 space-y-6">
                         <p className="text-foreground">{lesson.summary}</p>
@@ -374,11 +399,13 @@ function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: L
                         )}
                       </TabsContent>
                       <TabsContent value="discussion" className="mt-6">
-                        <Discussion
-                          lessonId={lesson.id}
-                          canPost={enrolled || isOwner}
-                          canModerate={isOwner || role === "admin"}
-                        />
+                        {!visitor && (
+                          <Discussion
+                            lessonId={lesson.id}
+                            canPost={enrolled || isOwner}
+                            canModerate={isOwner || role === "admin"}
+                          />
+                        )}
                       </TabsContent>
                     </Tabs>
                   )}

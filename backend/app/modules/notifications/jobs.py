@@ -1,0 +1,45 @@
+"""Tâches planifiées des notifications, exécutées par le worker (`python -m app.scripts.worker`)."""
+
+import logging
+from datetime import UTC, datetime
+
+from app.core.db import get_sessionmaker
+from app.core.jobs import jobs
+from app.core.mail import get_mailer
+from app.core.rate_limit import cleanup_expired_buckets
+from app.core.tasks import TaskQueue
+from app.modules.notifications.reminders import send_learning_reminders
+from app.modules.notifications.service import Notifier, purge_old
+
+log = logging.getLogger(__name__)
+
+
+async def run_learning_reminders(now: datetime) -> int:
+    """Une transaction ; les e-mails, enregistrés dans l'outbox, partent après la validation."""
+    queue = TaskQueue()
+    async with get_sessionmaker()() as db, db.begin():
+        sent = await send_learning_reminders(db, Notifier(db, queue, get_mailer()), now)
+    for func, args, kwargs in queue.take():
+        try:
+            await func(*args, **kwargs)
+        except Exception:
+            log.error("Envoi immédiat d'un rappel en échec : le worker de l'outbox le reprendra.")
+    return sent
+
+
+# Chaque heure (minute 2) : les rappels partent à 18 h dans le fuseau de chaque apprenant.
+@jobs.periodic(cron="2 * * * *")
+@jobs.task(name="learning_reminders", queue="periodic", queueing_lock="learning_reminders")
+async def learning_reminders(timestamp: int) -> None:
+    sent = await run_learning_reminders(datetime.fromtimestamp(timestamp, UTC))
+    log.info("Rappels d'apprentissage envoyés : %s", sent)
+
+
+# Chaque nuit : notifications lues depuis plus de 6 mois, compteurs de limite de débit expirés.
+@jobs.periodic(cron="17 3 * * *")
+@jobs.task(name="nightly_cleanup", queue="periodic", queueing_lock="nightly_cleanup")
+async def nightly_cleanup(timestamp: int) -> None:
+    async with get_sessionmaker()() as db, db.begin():
+        purged = await purge_old(db, datetime.fromtimestamp(timestamp, UTC))
+    await cleanup_expired_buckets()
+    log.info("Notifications purgées : %s", purged)

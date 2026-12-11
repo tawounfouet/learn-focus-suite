@@ -49,6 +49,43 @@ test("visiteur non connecté : redirigé vers la connexion, puis ramené à la p
   await expect(page.getByRole("heading", { name: "Python pour la data science", level: 1 })).toBeVisible();
 });
 
+test("visiteur : leçon gratuite sans compte, les autres demandent une connexion", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  const detail = (await (await page.request.get("/api/v1/courses/cybersecurite-intro")).json()) as {
+    modules: { lessons: { id: string; access: string }[] }[];
+  };
+  const lessons = detail.modules.flatMap((m) => m.lessons);
+  const open = lessons.find((l) => l.access === "public");
+  const locked = lessons.find((l) => l.access !== "public");
+  expect(open && locked).toBeTruthy();
+
+  // Leçon publique : contenu et invitation à créer un compte.
+  await page.goto(`/courses/cybersecurite-intro/learn/${open!.id}`);
+  await expect(
+    page.getByRole("heading", { name: "Pourquoi la cybersécurité nous concerne tous" }),
+  ).toBeVisible();
+  await expect(page.getByText("Leçon gratuite en accès libre")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Description" })).toBeVisible(); // leçon complète chargée
+  await expect(page.getByRole("tab", { name: "Discussion" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Marquer comme terminée" })).toHaveCount(0);
+  // Vidéos de démonstration réservées aux inscrits : la leçon reste lisible, la vidéo l'explique.
+  await expect(page.getByText(/Connectez-vous pour voir cette vidéo/)).toBeVisible();
+  await expect(page.getByText("Pourquoi la cybersécurité nous concerne tous").first()).toBeVisible();
+
+  // Leçon réservée aux inscrits : connexion, puis retour à la leçon.
+  await page.goto(`/courses/cybersecurite-intro/learn/${locked!.id}`);
+  await expect(page).toHaveURL(/\/login\?next=/);
+
+  // « Se connecter » depuis la leçon publique ramène à celle-ci.
+  await page.goto(`/courses/cybersecurite-intro/learn/${open!.id}`);
+  await page.getByRole("link", { name: "Se connecter" }).click();
+  await page.getByLabel("Adresse e-mail").fill("marie.dupont@example.com");
+  await page.getByLabel("Mot de passe", { exact: true }).fill(SEED_PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(new RegExp(`/courses/cybersecurite-intro/learn/${open!.id}$`));
+  await expect(page.getByText("Leçon gratuite en accès libre")).toHaveCount(0);
+});
+
 test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);

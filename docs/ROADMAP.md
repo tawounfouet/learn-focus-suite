@@ -108,16 +108,16 @@ gantt
 
 **Objectif** : un apprenant peut tout faire sur un cours gratuit.
 
-- [ ] Leçons publiques consultables sans compte, avec vidéo YouTube chargée au clic (`youtube-nocookie.com`) — API et lecteur prêts (aperçu gratuit pour un utilisateur connecté) ; reste l'accès visiteur dans le front
+- [x] Leçons publiques consultables sans compte, avec vidéo YouTube chargée au clic (`youtube-nocookie.com`) — le visiteur lit la leçon et est invité à créer un compte ; les autres leçons demandent une connexion
 - [x] Inscription aux cours gratuits (R2), statut d'inscription actif ou révoqué
 - [x] Contenu des leçons, ressources, quiz corrigés côté serveur (`answer_index` jamais envoyé au navigateur)
 - [x] Progression (`lesson_progress`), leçon à reprendre, minutes par jour local (`activity_daily`), séries de jours par fuseau (R4, R5, R7) — la série s'affichera avec le tableau de bord
 - [x] Achèvement et certificats : numéro par séquence, code de vérification public, PDF (R6) — rendu à la demande ; génération par le worker et stockage R2 au jalon J4
 - [x] Commentaires et réponses, suppression logique (auteur, formateur du cours ou admin)
 - [x] Avis et notes : un avis par apprenant et par cours, moyenne affichée à partir de 3 avis (R12) — note du cours recalculée à chaque avis ; masquage des avis par l'admin au jalon J3
-- [x] Notifications in-app et e-mails, qui respectent les préférences (R14) — inscription, certificat, réponses, questions et avis pour le formateur ; rappels d'apprentissage avec le worker planifié
+- [x] Notifications in-app et e-mails, qui respectent les préférences (R14) — inscription, certificat, réponses, questions et avis pour le formateur ; rappels d'apprentissage à 18 h locales (série en jeu, inactivité)
 - [x] Tableau de bord apprenant : indicateurs, série de jours (R7), heures des 6 derniers mois
-- [ ] File de tâches procrastinate et worker en production
+- [x] File de tâches procrastinate et worker (`python -m app.scripts.worker`) : outbox des e-mails, rappels chaque heure, nettoyage chaque nuit — à valider en recette avec l'infrastructure
 
 **Critère de sortie** : le parcours apprenant de bout en bout passe (tests Playwright de la maquette rejoués contre l'API).
 

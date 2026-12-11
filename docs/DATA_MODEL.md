@@ -397,7 +397,18 @@ La séquence remplace le `count + 1` de la maquette, qui pouvait produire deux f
 | `created_at` | `timestamptz` | non | |
 | `read_at` | `timestamptz` | oui | |
 
-**Index** : `(user_id, created_at desc)` ; partiel `(user_id) WHERE read_at IS NULL` pour le compteur de non lues. Les notifications lues de plus de 6 mois sont purgées.
+**Index** : `(user_id, created_at desc)` ; partiel `(user_id) WHERE read_at IS NULL` pour le compteur de non lues. Les notifications lues de plus de 6 mois sont purgées chaque nuit par le worker.
+
+### `learning_reminders`
+
+Rappels d'apprentissage envoyés, pour n'en envoyer qu'un par jour local.
+
+| Colonne | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `user_id` | `uuid` | non | → `users.id`, `ON DELETE CASCADE` ; clé primaire avec `local_day` |
+| `local_day` | `date` | non | Jour dans le fuseau de l'utilisateur |
+| `kind` | `text` | non | `streak` ou `inactive` |
+| `sent_at` | `timestamptz` | non | |
 
 ---
 
@@ -475,9 +486,9 @@ Une tâche quotidienne supprime de R2 et de la table les dépôts restés `pendi
 1. Extensions `citext` et `unaccent`, types énumérés, séquence `certificate_number_seq`
 2. `users`, `sessions`, `email_tokens` (jalon J1)
 3. `courses`, `modules`, `videos`, `lessons`, `quiz_questions`, `resources`, `media_uploads`, trigger de recherche (jalon J1)
-4. `enrollments`, `lesson_progress`, `activity_daily`, `certificates`, `course_reviews`, `comments`, `notifications` (jalon J2)
+4. `enrollments`, `lesson_progress`, `activity_daily`, `certificates`, `course_reviews`, `comments`, `notifications`, `learning_reminders` (jalon J2)
 5. `audit_log` (jalon J3)
 6. `payments` (jalon J4)
-7. Tables de procrastinate, créées par la bibliothèque
+7. Tables de procrastinate : schéma du paquet installé, appliqué par la migration `0010_procrastinate`
 
 Chaque migration est testée en CI par `alembic upgrade` puis `downgrade` sur une base peuplée, et appliquée sur la branche Neon de la pull request.

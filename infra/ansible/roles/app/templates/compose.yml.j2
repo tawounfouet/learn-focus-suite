@@ -48,7 +48,7 @@ services:
   # File des e-mails (LFS-RM-002) : envoi, nouvelles tentatives, reprise après arrêt.
   outbox-worker:
     image: ${LH_API_IMAGE:?}:${LH_API_TAG:?}
-    command: ["python", "-m", "app.scripts.outbox_worker"]
+    command: ["python", "-m", "app.scripts.worker"]
     restart: unless-stopped
     env_file: [api.env]
     read_only: true
