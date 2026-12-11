@@ -47,7 +47,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.sha }}
           fetch-depth: 0
@@ -81,7 +81,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.sha }}
       - uses: docker/setup-buildx-action@v3
@@ -103,7 +103,7 @@ jobs:
     needs: [target, eligibility]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.sha }}
       - uses: actions/setup-node@v4
@@ -151,7 +151,7 @@ jobs:
       # racine edge, INFRA.md principe P6).
       INVENTORY: inventories/${{ needs.target.outputs.environment }}/hosts.${{ vars.ACTIVE_PROVIDER || 'hetzner' }}.yml
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.target.outputs.sha }}
       - id: hosts
