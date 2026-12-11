@@ -23,7 +23,7 @@ app_uv_spec: uv
 app_backend_archive: ""
 # Mode systemd : commande du worker de la file des e-mails (LFS-RM-002), relative à .venv/bin ;
 # vide : pas de service worker.
-app_worker_command: "python -m app.scripts.outbox_worker"
+app_worker_command: "python -m app.scripts.worker"
 
 # Image de l'API construite par la CI ; l'étiquette est le SHA du commit.
 app_image: ghcr.io/tawounfouet/learn-focus-suite-api

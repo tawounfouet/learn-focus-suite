@@ -1,7 +1,7 @@
 """Notifications in-app et outbox transactionnelle des e-mails (contenu chiffré côté PostgreSQL)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, LargeBinary, Text, func, text
@@ -38,6 +38,19 @@ class Notification(Base):
         Index("ix_notifications_user_recent", "user_id", text("created_at DESC")),
         Index("ix_notifications_unread", "user_id", postgresql_where=text("read_at IS NULL")),
     )
+
+
+class LearningReminder(Base):
+    """Rappels d'apprentissage envoyés : au plus un par jour local et par utilisateur."""
+
+    __tablename__ = "learning_reminders"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    local_day: Mapped[date] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (CheckConstraint("kind IN ('streak', 'inactive')", name="kind_known"),)
 
 
 class EmailOutbox(Base):

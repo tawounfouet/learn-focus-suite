@@ -85,4 +85,4 @@
         that:
           - "'--host 127.0.0.1 --port 8000' in render_unit"
           - "'EnvironmentFile=/srv/learnhub/api.env' in render_unit"
-          - "'.venv/bin/python -m app.scripts.outbox_worker' in lookup('ansible.builtin.file', render_dir ~ '/learnhub-worker.service')"
+          - "'.venv/bin/python -m app.scripts.worker' in lookup('ansible.builtin.file', render_dir ~ '/learnhub-worker.service')"

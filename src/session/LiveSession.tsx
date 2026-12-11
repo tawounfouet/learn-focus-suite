@@ -46,8 +46,15 @@ export function LiveAuthProvider({ children }: { children: ReactNode }) {
     qc.setQueryData(ME_KEY, null);
   }, [qc]);
 
-  // Session expirée ou révoquée pendant la navigation : retour à l'écran de connexion.
-  useEffect(() => onUnauthenticated(forget), [forget]);
+  // Session expirée ou révoquée pendant la navigation : retour à l'écran de connexion. Un visiteur
+  // (leçon publique) n'a pas de session à effacer : un 401 ne doit pas vider le cache de la page.
+  useEffect(
+    () =>
+      onUnauthenticated(() => {
+        if (qc.getQueryData(ME_KEY)) forget();
+      }),
+    [forget, qc],
+  );
 
   const value = useMemo<LiveAuthValue>(
     () => ({
@@ -124,6 +131,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return <Navigate to={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
   }
   return <DemoSessionContext.Provider value={session}>{children}</DemoSessionContext.Provider>;
+}
+
+const VISITOR: DemoSessionValue = { mode: "live", role: "learner", userId: "", setRole: noop, visitor: true };
+
+/** Pages ouvertes aux visiteurs (leçons publiques) : la session du compte s'il y en a un, sinon un
+ * visiteur. La page décide elle-même de renvoyer vers la connexion. */
+export function VisitorAllowed({ children }: { children: ReactNode }) {
+  const { me } = useLiveAuth();
+  const session = useMemo<DemoSessionValue>(
+    () => (me ? { mode: "live", role: me.role, userId: me.id, setRole: noop } : VISITOR),
+    [me],
+  );
+  if (me === undefined) return <FullPageSpinner />;
+  return <DemoSessionContext.Provider value={session}>{children}</DemoSessionContext.Provider>;
+}
+
+/** Destination de connexion qui ramène à la page courante. */
+export function loginPath(next: string, page: "/login" | "/register" = "/login"): string {
+  return `${page}?next=${encodeURIComponent(next)}`;
 }
 
 /** Pages d'authentification : un visiteur déjà connecté est renvoyé vers l'application. */

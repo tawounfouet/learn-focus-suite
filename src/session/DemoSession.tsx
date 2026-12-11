@@ -24,6 +24,8 @@ export interface DemoSessionValue {
   role: Role;
   userId: string;
   setRole: (role: Role) => void;
+  /** API réelle sans compte : seules les leçons publiques sont ouvertes (aperçu). */
+  visitor?: boolean;
 }
 
 export const DemoSessionContext = createContext<DemoSessionValue | null>(null);

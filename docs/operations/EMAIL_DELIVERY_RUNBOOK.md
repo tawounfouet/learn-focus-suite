@@ -7,7 +7,7 @@
 - Domaine Resend vérifié et expéditeur autorisé ; SPF, DKIM et DMARC contrôlés.
 - Identifiants récupérés depuis le coffre, jamais en clair dans le rapport.
 - Environnement recette isolé, clé de chiffrement d'outbox conservée et sauvegardée selon la politique de secrets.
-- Worker `outbox_worker` opérationnel et migrations à jour.
+- Worker `python -m app.scripts.worker` (outbox et tâches planifiées) opérationnel et migrations à jour.
 
 ## Recette fonctionnelle
 

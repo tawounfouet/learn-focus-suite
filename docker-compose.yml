@@ -65,7 +65,7 @@ services:
       LH_DATABASE_URL: postgresql+asyncpg://learnhub:learnhub@db:5432/learnhub
       LH_SMTP_HOST: mailpit
       LH_SMTP_PORT: "1025"
-    command: python -m app.scripts.outbox_worker
+    command: python -m app.scripts.worker
     volumes:
       - ./backend/app:/app/app
 

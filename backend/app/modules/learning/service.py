@@ -306,13 +306,17 @@ async def grade_quiz(
 # ---------- Progression (R4 à R7) ----------
 
 
-def local_day(user: User, moment: datetime) -> date:
-    """Date locale de l'utilisateur à cet instant (R5). Fuseau inconnu : Europe/Paris."""
+def user_zone(user: User) -> ZoneInfo:
+    """Fuseau de l'utilisateur ; Europe/Paris s'il est inconnu."""
     try:
-        zone = ZoneInfo(user.timezone)
+        return ZoneInfo(user.timezone)
     except (ZoneInfoNotFoundError, ValueError):
-        zone = ZoneInfo("Europe/Paris")
-    return moment.astimezone(zone).date()
+        return ZoneInfo("Europe/Paris")
+
+
+def local_day(user: User, moment: datetime) -> date:
+    """Date locale de l'utilisateur à cet instant (R5)."""
+    return moment.astimezone(user_zone(user)).date()
 
 
 async def set_completion(

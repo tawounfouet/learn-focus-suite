@@ -172,7 +172,9 @@ tests/
 - Les e-mails sont enregistrés **dans la même transaction** que l'action d'identité, avec leur
   contenu chiffré par `pgcrypto` ; seuls un hachage du destinataire et des métadonnées
   techniques sont visibles en clair. L'envoi immédiat par tâche de fond est une optimisation :
-  le worker `python -m app.scripts.outbox_worker` reprend les entrées après crash.
+  le worker `python -m app.scripts.worker` reprend les entrées après crash. Le même processus
+  exécute les tâches planifiées de procrastinate (rappels d'apprentissage chaque heure, nettoyage
+  chaque nuit) ; `app.scripts.outbox_worker` reste un alias pour les déploiements existants.
 - Une confirmation d'envoi purge le contenu chiffré. Une expiration empêche l'envoi d'un lien
   désormais invalide. Après 8 tentatives infructueuses, le message passe en `failed`.
 - En staging et production, définir `LH_OUTBOX_ENCRYPTION_KEY` (au moins 32 caractères)

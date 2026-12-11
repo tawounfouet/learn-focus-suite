@@ -4,7 +4,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RequireRole } from "@/components/layout/RequireRole";
 import type { Role } from "@/domain/types";
 import { isLiveApi } from "@/lib/runtime";
-import { AuthGate, FullPageSpinner, GuestOnly } from "@/session/LiveSession";
+import { AuthGate, FullPageSpinner, GuestOnly, VisitorAllowed } from "@/session/LiveSession";
 
 // Pages chargées à la demande : le bundle initial ne contient que la coquille.
 const LearnerDashboard = lazy(() => import("@/pages/learner/Dashboard"));
@@ -52,6 +52,8 @@ function LegacyLessonRedirect() {
 const standalone = (page: ReactNode) => <Suspense fallback={<FullPageSpinner />}>{page}</Suspense>;
 const signedIn = (page: ReactNode) => (isLiveApi ? <AuthGate>{page}</AuthGate> : page);
 const guest = (page: ReactNode) => standalone(<GuestOnly>{page}</GuestOnly>);
+// Leçons publiques : consultables sans compte avec l'API réelle (aperçu).
+const visitorAllowed = (page: ReactNode) => (isLiveApi ? <VisitorAllowed>{page}</VisitorAllowed> : page);
 
 const authRoutes: RouteObject[] = isLiveApi
   ? [
@@ -68,9 +70,9 @@ export const routes: RouteObject[] = [
   // Vérification publique d'un certificat : sans compte, dans les deux modes.
   { path: "/verify/:code", element: standalone(<VerifyCertificate />) },
   {
-    // Le lecteur de leçon a sa propre mise en page plein écran.
+    // Le lecteur de leçon a sa propre mise en page plein écran ; ouvert aux visiteurs.
     path: "/courses/:courseId/learn/:lessonId",
-    element: standalone(signedIn(<LessonPlayer />)),
+    element: standalone(visitorAllowed(<LessonPlayer />)),
   },
   {
     element: signedIn(<AppShell />),

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Play } from "lucide-react";
 import { usePlayback } from "@/hooks/queries";
 import { assetUrl } from "@/lib/asset";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage, UnauthenticatedError } from "@/lib/errors";
 
 const DEMO_VIDEO = "/videos/lecon-demo.mp4";
 
@@ -29,7 +29,9 @@ export function LessonVideo({ lessonId, title, onEnded }: Props) {
     return (
       <Frame>
         <p className="max-w-md px-4 text-center text-sm text-white/90">
-          Vidéo indisponible : {errorMessage(playback.error)}
+          {playback.error instanceof UnauthenticatedError
+            ? `${errorMessage(playback.error)} Elle est réservée aux inscrits du cours.`
+            : `Vidéo indisponible : ${errorMessage(playback.error)}`}
         </p>
       </Frame>
     );
