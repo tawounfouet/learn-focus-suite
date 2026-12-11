@@ -172,7 +172,7 @@ jobs:
         with:
           name: front
           path: ${{ runner.temp }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.hosts.outputs.ready == 'true'
         with:
           python-version: "3.12"
