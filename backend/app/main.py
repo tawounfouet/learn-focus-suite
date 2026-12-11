@@ -12,6 +12,7 @@ from app.core.db import DbSession, dispose_engine, get_engine
 from app.core.errors import install_error_handlers, problem
 from app.modules.catalog.router import router as catalog_router
 from app.modules.identity.router import router as identity_router
+from app.modules.learning.router import router as learning_router
 
 API_PREFIX = "/api/v1"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
 
     app.include_router(identity_router, prefix=API_PREFIX)
     app.include_router(catalog_router, prefix=API_PREFIX)
+    app.include_router(learning_router, prefix=API_PREFIX)
     return app
 
 

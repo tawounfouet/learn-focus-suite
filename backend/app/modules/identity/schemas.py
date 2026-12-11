@@ -118,9 +118,20 @@ class SessionOut(CamelModel):
     current: bool
 
 
+class ExportEnrollmentOut(CamelModel):
+    course_id: uuid.UUID
+    course_title: str
+    status: str
+    enrolled_at: datetime
+    revoked_at: datetime | None = None
+    last_activity_at: datetime
+    completed_at: datetime | None = None
+
+
 class ExportOut(CamelModel):
-    """Droit d'accès RGPD. S'enrichira des inscriptions, avis et paiements aux jalons suivants."""
+    """Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."""
 
     exported_at: datetime
     profile: ProfileOut
     sessions: list[SessionOut]
+    enrollments: list[ExportEnrollmentOut] = []
