@@ -6,21 +6,20 @@ const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025";
 const SEED_PASSWORD = process.env.LH_SEED_PASSWORD ?? "";
 const PASSWORD = "Une phrase de passe pour les tests";
 
-async function lastLinkSentTo(email: string): Promise<string> {
-  // Mailpit : dernier message reçu pour cette adresse, puis le lien qu'il contient.
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+async function lastLinkSentTo(email: string, path: "/verify-email" | "/reset-password"): Promise<string> {
+  // Mailpit : lien le plus récent vers `path` reçu à cette adresse. Les e-mails partent de la file
+  // (outbox) après la réponse : le lien attendu peut arriver après un autre (vérification d'adresse).
+  for (let attempt = 0; attempt < 40; attempt += 1) {
     const search = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
     const { messages } = (await search.json()) as { messages: { ID: string }[] };
-    if (messages.length) {
-      const message = (await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json()) as {
-        Text: string;
-      };
+    for (const { ID } of messages) {
+      const message = (await (await fetch(`${MAILPIT}/api/v1/message/${ID}`)).json()) as { Text: string };
       const link = message.Text.match(/https?:\/\/\S+token=[\w-]+/)?.[0];
-      if (link) return link;
+      if (link && new URL(link).pathname === path) return link;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`Aucun e-mail reçu pour ${email}`);
+  throw new Error(`Aucun lien ${path} reçu pour ${email}`);
 }
 
 async function login(page: Page, email: string, password: string) {
@@ -97,12 +96,13 @@ test("apprenant : inscription gratuite, leçon, quiz corrigé par le serveur, me
   await expect(page.getByText("Mode aperçu")).toHaveCount(0);
   await expect(page.locator("video source")).toHaveAttribute("src", /lecon-demo\.mp4$/);
 
-  // Jusqu'au premier quiz, par « Leçon suivante ».
+  // Premier quiz du cours, par le sommaire (libellé « Quiz · durée »).
   const submit = page.getByRole("button", { name: "Valider mes réponses" });
-  for (let step = 0; step < 6 && !(await submit.isVisible()); step += 1) {
-    await page.getByRole("link", { name: /Leçon suivante/ }).click();
-    await expect(page.getByText("Chargement de la leçon…")).toHaveCount(0);
-  }
+  await page
+    .getByRole("complementary", { name: "Sommaire" })
+    .getByRole("link", { name: /Quiz · / })
+    .first()
+    .click();
   await expect(submit).toBeVisible();
 
   // Le navigateur ne connaît pas les réponses : la correction vient du serveur.
@@ -142,7 +142,7 @@ test("inscription, confirmation de l'e-mail, profil, préférences et déconnexi
   await expect(banner).toBeVisible();
 
   // Lien reçu par e-mail (Mailpit), ouvert dans le même navigateur.
-  const link = new URL(await lastLinkSentTo(email));
+  const link = new URL(await lastLinkSentTo(email, "/verify-email"));
   await page.goto(link.pathname + link.search);
   await expect(page.getByRole("heading", { name: "Adresse e-mail confirmée" })).toBeVisible();
   await page.getByRole("link", { name: "Parcourir le catalogue" }).click();
@@ -198,7 +198,7 @@ test("mot de passe oublié : lien par e-mail, nouveau mot de passe, reconnexion"
   await page.getByRole("button", { name: "Envoyer le lien" }).click();
   await expect(page.getByRole("heading", { name: "Vérifiez votre boîte de réception" })).toBeVisible();
 
-  const link = new URL(await lastLinkSentTo(email));
+  const link = new URL(await lastLinkSentTo(email, "/reset-password"));
   await page.goto(link.pathname + link.search);
   await expect(page.getByRole("heading", { name: "Nouveau mot de passe" })).toBeVisible();
   const newPassword = "Un tout nouveau mot de passe";
