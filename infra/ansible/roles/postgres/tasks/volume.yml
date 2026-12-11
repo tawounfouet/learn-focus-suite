@@ -1,0 +1,33 @@
+---
+# Le volume est monté sur /var/lib/postgresql AVANT l'installation du paquet :
+# le cluster est ainsi créé directement sur le volume, qui survit à une
+# reconstruction du serveur.
+- name: Vérifier que l'inventaire fournit le volume
+  ansible.builtin.assert:
+    that: pg_volume_id is defined and pg_volume_id | string | length > 0
+    fail_msg: "pg_volume_id manquant : régénérer l'inventaire (make inventory ENV=…)."
+
+- name: Lister les paquets installés
+  ansible.builtin.package_facts:
+
+- name: Refuser de monter le volume sur une installation existante
+  ansible.builtin.assert:
+    that: >-
+      'postgresql-' ~ postgres_version not in ansible_facts.packages
+      or (ansible_facts.mounts | selectattr('mount', 'equalto', postgres_mount_point) | list | length > 0)
+    fail_msg: >-
+      PostgreSQL est déjà installé hors du volume. Déplacer les données à la main
+      avant de relancer le rôle.
+
+- name: Vérifier le système de fichiers du volume
+  community.general.filesystem:
+    dev: "{{ postgres_volume_device }}"
+    fstype: ext4
+
+- name: Monter le volume
+  ansible.posix.mount:
+    path: "{{ postgres_mount_point }}"
+    src: "{{ postgres_volume_device }}"
+    fstype: ext4
+    opts: defaults,nofail,discard
+    state: mounted

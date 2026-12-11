@@ -1,0 +1,125 @@
+name: Local natif
+
+# Vérifie le mode « local natif » (sans Docker) sur un poste neuf, Ubuntu et macOS :
+# installation de PostgreSQL 16 et Mailpit, make db-native, make dev, puis test de fumée.
+on:
+  pull_request:
+    paths:
+      - "scripts/dev-native.sh"
+      - "scripts/setup-native-db.sh"
+      - "scripts/smoke-dev-native.sh"
+      - "Makefile"
+      - "backend/.env.example"
+      - "backend/pyproject.toml"
+      - "backend/uv.lock"
+      - "package.json"
+      - ".github/workflows/dev-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/dev-native.sh"
+      - "scripts/setup-native-db.sh"
+      - "scripts/smoke-dev-native.sh"
+      - "Makefile"
+      - ".github/workflows/dev-native.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Local natif (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # Mot de passe des comptes de démonstration, généré à chaque passage.
+      - name: Mot de passe de démonstration
+        run: echo "LH_SEED_PASSWORD=Lh-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+
+      - name: PostgreSQL 16 et Mailpit (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16
+          sudo systemctl start postgresql
+          curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh | sudo bash
+
+      - name: PostgreSQL 16 et Mailpit (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql@16 mailpit
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+          brew services start postgresql@16
+          for _ in $(seq 1 30); do "$(brew --prefix postgresql@16)/bin/pg_isready" -q -h localhost && break; sleep 1; done
+
+      - name: make db-native
+        run: make db-native
+
+      # Équivalent de « make dev SEED=1 », lancé directement pour pouvoir l'arrêter proprement.
+      - name: Lancement (en arrière-plan)
+        run: |
+          ./scripts/dev-native.sh --seed > "$RUNNER_TEMP/dev.log" 2>&1 &
+          echo "DEV_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Test de fumée
+        run: ./scripts/smoke-dev-native.sh
+
+      - name: Tests du backend sur le PostgreSQL du poste
+        run: make test-api
+
+      - name: Diagnostic de l'envoi d'e-mails
+        if: failure()
+        run: |
+          echo "--- Mailpit"
+          curl -sS http://127.0.0.1:8025/api/v1/messages | head -c 600; echo
+          echo "--- envoi SMTP direct vers 127.0.0.1:1025"
+          python3 - <<'PY'
+          import smtplib
+          from email.message import EmailMessage
+          m = EmailMessage(); m["From"] = "ci@example.com"; m["To"] = "diag@example.com"; m["Subject"] = "diagnostic"
+          m.set_content("test")
+          with smtplib.SMTP("127.0.0.1", 1025, timeout=10) as s:
+              s.send_message(m)
+          print("envoyé")
+          PY
+          sleep 2
+          curl -sS http://127.0.0.1:8025/api/v1/messages | head -c 300; echo
+          echo "--- backend/.env (sans secrets)"
+          grep -E '^LH_(MAIL|SMTP)' backend/.env || true
+          echo "--- envoi par l'application"
+          cd backend && uv run --frozen python - <<'PY'
+          import asyncio, logging
+          logging.basicConfig(level=logging.DEBUG)
+          from app.core.mail import Mail, get_mailer
+          async def main() -> None:
+              mailer = get_mailer()
+              print(type(mailer).__name__)
+              await mailer.send(Mail(to="diag2@example.com", subject="diag app", text="x"))
+          asyncio.run(main())
+          PY
+          sleep 2
+          curl -sS http://127.0.0.1:8025/api/v1/messages | head -c 300; echo
+
+      - name: Journaux
+        if: always()
+        run: cat "$RUNNER_TEMP/dev.log" || true
+
+      # TERM et non INT : un processus lancé en arrière-plan par un shell non interactif ignore SIGINT.
+      - name: Arrêt
+        if: always()
+        run: |
+          kill -TERM "$DEV_PID" 2>/dev/null || true
+          for _ in $(seq 1 15); do kill -0 "$DEV_PID" 2>/dev/null || break; sleep 1; done

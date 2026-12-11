@@ -1,0 +1,67 @@
+---
+- name: Créer les dossiers de pgBackRest
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+  loop:
+    - /var/log/pgbackrest
+    - /var/spool/pgbackrest
+
+- name: Écrire la configuration de pgBackRest
+  ansible.builtin.template:
+    src: pgbackrest.conf.j2
+    dest: /etc/pgbackrest.conf
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  no_log: true
+
+- name: Créer la strophe pgBackRest
+  ansible.builtin.command:
+    cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} stanza-create"
+  become: true
+  become_user: postgres
+  register: postgres_stanza
+  changed_when: "'completed successfully' in postgres_stanza.stdout and 'already exists' not in postgres_stanza.stdout"
+
+- name: Vérifier l'archivage continu
+  ansible.builtin.command:
+    cmd: "pgbackrest --stanza={{ postgres_pgbackrest_stanza }} check"
+  become: true
+  become_user: postgres
+  changed_when: false
+
+- name: Installer les services de sauvegarde
+  ansible.builtin.template:
+    src: pgbackrest-backup.service.j2
+    dest: "/etc/systemd/system/pgbackrest-{{ item }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [full, diff]
+  notify: Recharger systemd
+
+- name: Installer les minuteries de sauvegarde
+  ansible.builtin.template:
+    src: pgbackrest-backup.timer.j2
+    dest: "/etc/systemd/system/pgbackrest-{{ item.type }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - { type: full, schedule: "{{ postgres_pgbackrest_full_schedule }}" }
+    - { type: diff, schedule: "{{ postgres_pgbackrest_diff_schedule }}" }
+  notify: Recharger systemd
+
+- name: Recharger systemd avant d'activer les minuteries
+  ansible.builtin.meta: flush_handlers
+
+- name: Activer les minuteries de sauvegarde
+  ansible.builtin.systemd_service:
+    name: "pgbackrest-{{ item }}.timer"
+    enabled: true
+    state: started
+  loop: [full, diff]

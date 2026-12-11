@@ -1,6 +1,6 @@
-import { AlertTriangle, RotateCw } from "lucide-react";
+import { AlertTriangle, Clock, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage, NotAvailableError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -16,6 +16,27 @@ export function ErrorState({
   title = "Impossible de charger ces données",
   className,
 }: Props) {
+  // Fonction pas encore branchée sur l'API réelle : ce n'est pas une panne, inutile de réessayer.
+  if (error instanceof NotAvailableError) {
+    return (
+      <div
+        role="status"
+        className={cn(
+          "card-flat flex flex-col items-center justify-center px-4 py-10 text-center",
+          className,
+        )}
+      >
+        <div
+          className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10"
+          aria-hidden="true"
+        >
+          <Clock className="h-6 w-6 text-primary" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">Bientôt disponible</h2>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{error.message}</p>
+      </div>
+    );
+  }
   return (
     <div
       role="alert"

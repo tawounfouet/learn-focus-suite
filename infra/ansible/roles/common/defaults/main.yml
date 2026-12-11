@@ -1,0 +1,31 @@
+---
+# Utilisateur de déploiement, créé au premier passage (playbook bootstrap).
+common_deploy_user: "{{ deploy_user | default('deploy') }}"
+# Clés supplémentaires autorisées pour cet utilisateur, en plus de celle posée
+# par Hetzner à la création du serveur.
+common_extra_authorized_keys: []
+
+common_timezone: Etc/UTC
+common_swap_size_mb: 2048
+
+common_packages:
+  - acl
+  - ca-certificates
+  - curl
+  - fail2ban
+  - gnupg
+  - htop
+  - jq
+  - python3-debian
+  - python3-requests
+  - rsync
+  - ufw
+  - unattended-upgrades
+
+# Règles ufw ouvertes en plus de SSH : liste de { port, proto, from }.
+common_ufw_rules: []
+
+# Mises à jour de sécurité automatiques ; pas de redémarrage automatique
+# (un redémarrage du serveur PostgreSQL doit rester une décision humaine).
+common_unattended_reboot: false
+common_journald_max_use: 500M

@@ -1,0 +1,24 @@
+---
+- name: Créer et activer le fichier d'échange
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      fallocate -l {{ common_swap_size_mb }}M /swapfile
+      chmod 600 /swapfile
+      mkswap /swapfile
+      swapon /swapfile
+    creates: /swapfile
+
+- name: Monter le fichier d'échange au démarrage
+  ansible.posix.mount:
+    path: none
+    src: /swapfile
+    fstype: swap
+    opts: sw
+    state: present
+
+- name: Limiter le recours à l'échange
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "10"
+    sysctl_file: /etc/sysctl.d/60-learnhub.conf

@@ -1,0 +1,22 @@
+---
+# Deuxième barrière derrière le pare-feu Hetzner. Les ports publiés par Docker
+# (80 et 443 pour Caddy) contournent ufw ; l'API n'en publie aucun.
+- name: Autoriser SSH
+  community.general.ufw:
+    rule: limit
+    port: "22"
+    proto: tcp
+
+- name: Ouvrir les ports propres au rôle du serveur
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port | string }}"
+    proto: "{{ item.proto | default('tcp') }}"
+    from_ip: "{{ item.from | default('any') }}"
+  loop: "{{ common_ufw_rules }}"
+
+- name: Refuser le reste du trafic entrant
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

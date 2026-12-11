@@ -1,0 +1,58 @@
+# {{ ansible_managed }}
+# L'image de l'API est désignée par .env (LH_API_IMAGE, LH_API_TAG), écrit à
+# chaque déploiement.
+name: learnhub
+
+services:
+  caddy:
+    image: {{ app_caddy_image }}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: "{{ app_acme_email }}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web:/srv/web:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    image: ${LH_API_IMAGE:?}:${LH_API_TAG:?}
+    restart: unless-stopped
+    env_file: [api.env]
+    # Aucun port publié : l'API n'est joignable que par Caddy.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+  outbox-worker:
+    image: ${LH_API_IMAGE:?}:${LH_API_TAG:?}
+    command: ["python", "-m", "app.scripts.outbox_worker"]
+    restart: unless-stopped
+    env_file: [api.env]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

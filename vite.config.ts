@@ -11,16 +11,22 @@ const artifactHead = `
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" />`;
 
+// Mode API réelle (VITE_API=http) : /api est relayé vers le backend, sur la même origine que le front
+// (cookie de session SameSite=Lax, pas de CORS à configurer).
+const apiProxy = { "/api": { target: process.env.VITE_API_PROXY ?? "http://localhost:8000" } };
+
 export default defineConfig(({ mode }) => ({
   base: mode === "artifact" ? "./" : "/",
   server: {
     // Écoute locale par défaut : définir VITE_HOST=0.0.0.0 pour exposer le serveur au réseau.
     host: process.env.VITE_HOST ?? "localhost",
     port: 8080,
+    proxy: apiProxy,
   },
   preview: {
     host: process.env.VITE_HOST ?? "localhost",
     port: 4173,
+    proxy: apiProxy,
   },
   plugins: [
     react(),

@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { QueryState } from "@/components/common/QueryState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ResetDemoDialog, resetDemoAndReload } from "@/components/layout/ResetDemoDialog";
+import { DeleteAccountDialog } from "@/components/layout/DeleteAccountDialog";
+import { isLiveApi } from "@/lib/runtime";
 import { useCurrentUser, useUpdatePreferences } from "@/hooks/queries";
 import type { NotificationPreferences, User as UserT } from "@/domain/types";
 import { errorMessage } from "@/lib/errors";
@@ -21,7 +23,8 @@ const SECTIONS = [
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "apparence", label: "Apparence", icon: Palette },
   { id: "langue", label: "Langue et région", icon: Globe },
-  { id: "donnees", label: "Données de démonstration", icon: Database },
+  // Avec l'API réelle, il n'y a pas de données de démonstration à réinitialiser.
+  ...(isLiveApi ? [] : [{ id: "donnees", label: "Données de démonstration", icon: Database }]),
   { id: "danger", label: "Zone de danger", icon: ShieldAlert },
 ];
 
@@ -145,7 +148,14 @@ export default function Settings() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Paramètres" description="Gérez vos préférences et les options de la démo." />
+      <PageHeader
+        title="Paramètres"
+        description={
+          isLiveApi
+            ? "Gérez votre compte et vos préférences."
+            : "Gérez vos préférences et les options de la démo."
+        }
+      />
 
       <nav aria-label="Sections des paramètres" className="mb-6">
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -219,36 +229,40 @@ export default function Settings() {
           </p>
         </Section>
 
-        <Section id="donnees" title="Données de démonstration" icon={Database}>
-          <div className="flex items-center justify-between gap-4 rounded-lg bg-secondary/50 p-4">
-            <div>
-              <Label htmlFor="simulate-errors" className="font-medium">
-                Simuler des erreurs réseau
-              </Label>
-              <p id="simulate-errors-desc" className="text-sm text-muted-foreground">
-                Une requête sur deux échoue, pour tester les écrans d'erreur. Limité à cet onglet.
-              </p>
+        {!isLiveApi && (
+          <Section id="donnees" title="Données de démonstration" icon={Database}>
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-secondary/50 p-4">
+              <div>
+                <Label htmlFor="simulate-errors" className="font-medium">
+                  Simuler des erreurs réseau
+                </Label>
+                <p id="simulate-errors-desc" className="text-sm text-muted-foreground">
+                  Une requête sur deux échoue, pour tester les écrans d'erreur. Limité à cet onglet.
+                </p>
+              </div>
+              <Switch
+                id="simulate-errors"
+                aria-describedby="simulate-errors-desc"
+                checked={simulateErrors}
+                onCheckedChange={toggleErrors}
+              />
             </div>
-            <Switch
-              id="simulate-errors"
-              aria-describedby="simulate-errors-desc"
-              checked={simulateErrors}
-              onCheckedChange={toggleErrors}
-            />
-          </div>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">
-              Remet tous les cours, inscriptions et comptes dans leur état initial.
-            </p>
-            <Button variant="outline" onClick={() => setResetOpen(true)}>
-              Réinitialiser la démo
-            </Button>
-          </div>
-        </Section>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                Remet tous les cours, inscriptions et comptes dans leur état initial.
+              </p>
+              <Button variant="outline" onClick={() => setResetOpen(true)}>
+                Réinitialiser la démo
+              </Button>
+            </div>
+          </Section>
+        )}
 
         <Section id="danger" title="Zone de danger" icon={ShieldAlert} tone="danger">
           <p className="mb-4 text-sm text-muted-foreground">
-            Dans la démo, supprimer le compte efface vos données locales et vous ramène au début.
+            {isLiveApi
+              ? "Vos informations personnelles seront effacées. Les paiements restent conservés 10 ans, comme la loi l'exige."
+              : "Dans la démo, supprimer le compte efface vos données locales et vous ramène au début."}
           </p>
           <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
             Supprimer mon compte
@@ -256,16 +270,22 @@ export default function Settings() {
         </Section>
       </div>
 
-      <ResetDemoDialog open={resetOpen} onOpenChange={setResetOpen} />
-      <ConfirmDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title="Supprimer votre compte ?"
-        description="Cette action est irréversible. Dans la démo, toutes les données enregistrées dans ce navigateur seront effacées."
-        confirmLabel="Supprimer définitivement"
-        destructive
-        onConfirm={resetDemoAndReload}
-      />
+      {isLiveApi ? (
+        <DeleteAccountDialog open={deleteOpen} onOpenChange={setDeleteOpen} />
+      ) : (
+        <>
+          <ResetDemoDialog open={resetOpen} onOpenChange={setResetOpen} />
+          <ConfirmDialog
+            open={deleteOpen}
+            onOpenChange={setDeleteOpen}
+            title="Supprimer votre compte ?"
+            description="Cette action est irréversible. Dans la démo, toutes les données enregistrées dans ce navigateur seront effacées."
+            confirmLabel="Supprimer définitivement"
+            destructive
+            onConfirm={resetDemoAndReload}
+          />
+        </>
+      )}
     </div>
   );
 }

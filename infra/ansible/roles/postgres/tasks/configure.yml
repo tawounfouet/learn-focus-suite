@@ -1,0 +1,51 @@
+---
+- name: Appliquer la configuration LearnHub
+  ansible.builtin.template:
+    src: learnhub.conf.j2
+    dest: "{{ postgres_conf_dir }}/conf.d/60-learnhub.conf"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Redémarrer PostgreSQL
+
+- name: N'autoriser que l'API, depuis le réseau privé
+  community.postgresql.postgresql_pg_hba:
+    dest: "{{ postgres_conf_dir }}/pg_hba.conf"
+    contype: host
+    databases: "{{ postgres_db }}"
+    users: "{{ postgres_user }}"
+    source: "{{ postgres_allowed_cidr }}"
+    method: scram-sha-256
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: Recharger PostgreSQL
+
+- name: Démarrer PostgreSQL
+  ansible.builtin.systemd_service:
+    name: postgresql
+    enabled: true
+    state: started
+
+- name: Appliquer les changements de configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Créer le rôle de l'application
+  community.postgresql.postgresql_user:
+    name: "{{ postgres_user }}"
+    password: "{{ postgres_password }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: Créer la base de l'application
+  community.postgresql.postgresql_db:
+    name: "{{ postgres_db }}"
+    owner: "{{ postgres_user }}"
+    encoding: UTF8
+    lc_collate: C.UTF-8
+    lc_ctype: C.UTF-8
+    template: template0
+  become: true
+  become_user: postgres

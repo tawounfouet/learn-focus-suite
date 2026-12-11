@@ -1,0 +1,7 @@
+---
+- name: Préparer le serveur applicatif
+  ansible.builtin.import_tasks: setup.yml
+
+- name: Déployer une version
+  ansible.builtin.include_tasks: deploy.yml
+  when: app_version | length > 0

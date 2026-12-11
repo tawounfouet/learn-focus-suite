@@ -1,8 +1,10 @@
-import { lazy, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, useParams, type RouteObject } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { RequireRole } from "@/components/layout/RequireRole";
 import type { Role } from "@/domain/types";
+import { isLiveApi } from "@/lib/runtime";
+import { AuthGate, FullPageSpinner, GuestOnly } from "@/session/LiveSession";
 
 // Pages chargées à la demande : le bundle initial ne contient que la coquille.
 const LearnerDashboard = lazy(() => import("@/pages/learner/Dashboard"));
@@ -26,6 +28,11 @@ const AdminDashboard = lazy(() => import("@/pages/admin/Dashboard"));
 const AdminUsers = lazy(() => import("@/pages/admin/Users"));
 const Moderation = lazy(() => import("@/pages/admin/Moderation"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
+const Login = lazy(() => import("@/pages/auth/Login"));
+const Register = lazy(() => import("@/pages/auth/Register"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
+const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
 
 const guard = (role: Role, page: ReactNode) => <RequireRole role={role}>{page}</RequireRole>;
 
@@ -39,14 +46,31 @@ function LegacyLessonRedirect() {
   return <Navigate to={`/courses/${id}/learn`} replace />;
 }
 
+// Avec l'API réelle, l'application exige une session ; la démo n'a pas d'écran de connexion.
+// Pages hors de la coquille : leur propre Suspense (chargement à la demande).
+const standalone = (page: ReactNode) => <Suspense fallback={<FullPageSpinner />}>{page}</Suspense>;
+const signedIn = (page: ReactNode) => (isLiveApi ? <AuthGate>{page}</AuthGate> : page);
+const guest = (page: ReactNode) => standalone(<GuestOnly>{page}</GuestOnly>);
+
+const authRoutes: RouteObject[] = isLiveApi
+  ? [
+      { path: "/login", element: guest(<Login />) },
+      { path: "/register", element: guest(<Register />) },
+      { path: "/forgot-password", element: guest(<ForgotPassword />) },
+      { path: "/reset-password", element: standalone(<ResetPassword />) },
+      { path: "/verify-email", element: standalone(<VerifyEmail />) },
+    ]
+  : [];
+
 export const routes: RouteObject[] = [
+  ...authRoutes,
   {
     // Le lecteur de leçon a sa propre mise en page plein écran.
     path: "/courses/:courseId/learn/:lessonId",
-    element: <LessonPlayer />,
+    element: standalone(signedIn(<LessonPlayer />)),
   },
   {
-    element: <AppShell />,
+    element: signedIn(<AppShell />),
     children: [
       { index: true, element: guard("learner", <LearnerDashboard />) },
       { path: "my-courses", element: guard("learner", <MyCourses />) },

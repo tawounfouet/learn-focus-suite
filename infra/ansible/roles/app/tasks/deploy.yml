@@ -1,0 +1,175 @@
+---
+# Déploiement d'une version : front statique et image de l'API.
+# En cas d'échec après la bascule, la version précédente est remise en
+# service. Les migrations ne sont pas annulées : elles doivent rester
+# compatibles avec la version précédente (ajouts d'abord, suppressions à la
+# version suivante).
+
+- name: Vérifier les paramètres du déploiement
+  ansible.builtin.assert:
+    that:
+      - app_version is match('^[A-Za-z0-9._-]+$')
+      - app_front_archive | length > 0
+    fail_msg: "Indiquer -e app_version=<étiquette> -e app_front_archive=<archive du front>."
+    quiet: true
+
+- name: Lire la version en service
+  ansible.builtin.slurp:
+    src: "{{ app_root }}/.env"
+  register: app_current_env
+  failed_when: false
+
+- name: Retenir la version précédente
+  ansible.builtin.set_fact:
+    app_previous_version: >-
+      {{ (app_current_env.content | default('') | b64decode
+          | regex_search('LH_API_TAG=(\S+)', '\1') | default([''], true))[0] }}
+
+- name: Créer le dossier de la version du front
+  ansible.builtin.file:
+    path: "{{ app_root }}/web/releases/{{ app_version }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0755"
+
+- name: Décompresser le front
+  ansible.builtin.unarchive:
+    src: "{{ app_front_archive }}"
+    dest: "{{ app_root }}/web/releases/{{ app_version }}"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+
+- name: Télécharger l'image de l'API
+  community.docker.docker_image_pull:
+    name: "{{ app_image }}"
+    tag: "{{ app_version }}"
+  become: true
+  become_user: "{{ app_user }}"
+
+- name: Basculer vers la nouvelle version
+  block:
+    - name: Désigner la nouvelle image de l'API
+      ansible.builtin.template:
+        src: release.env.j2
+        dest: "{{ app_root }}/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0640"
+      vars:
+        app_release_tag: "{{ app_version }}"
+
+    - name: Appliquer les migrations de la base
+      community.docker.docker_compose_v2_run:
+        project_src: "{{ app_root }}"
+        service: api
+        command: alembic upgrade head
+        no_deps: true
+        cleanup: true
+      become: true
+      become_user: "{{ app_user }}"
+      register: app_migrations
+      changed_when: "'Running upgrade' in (app_migrations.stderr | default(''))"
+
+    - name: Charger les données de démonstration
+      community.docker.docker_compose_v2_run:
+        project_src: "{{ app_root }}"
+        service: api
+        command: python -m app.scripts.seed
+        env:
+          LH_SEED_PASSWORD: "{{ app_seed_password }}"
+        no_deps: true
+        cleanup: true
+      become: true
+      become_user: "{{ app_user }}"
+      when: app_seed_demo | bool
+      changed_when: false
+      no_log: true
+
+    - name: Démarrer l'API et Caddy
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_root }}"
+        state: present
+        remove_orphans: true
+        wait: true
+        wait_timeout: 120
+      become: true
+      become_user: "{{ app_user }}"
+
+    - name: Publier le front
+      ansible.builtin.file:
+        src: "releases/{{ app_version }}"
+        dest: "{{ app_root }}/web/current"
+        state: link
+        force: true
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+
+    - name: Contrôler l'API depuis l'extérieur
+      ansible.builtin.uri:
+        url: "https://{{ app_domain_name }}/api/v1/health"
+        status_code: 200
+      register: app_health
+      until: app_health.status == 200
+      retries: 12
+      delay: 5
+
+    - name: Contrôler le front
+      ansible.builtin.uri:
+        url: "https://{{ app_domain_name }}/"
+        return_content: true
+      register: app_index
+      failed_when: app_index.status != 200 or '<div id="root">' not in app_index.content
+
+    - name: Vérifier l'identité de la release exposée
+      ansible.builtin.uri:
+        url: "https://{{ app_domain_name }}/version.json"
+        return_content: true
+        status_code: 200
+      register: app_release_metadata
+      failed_when: >-
+        app_release_metadata.status != 200 or
+        app_release_metadata.json.commit_sha | default('') != app_version or
+        app_release_metadata.json.build_mode | default('') != 'http'
+
+  rescue:
+    - name: Remettre la version précédente en service
+      when: app_previous_version | length > 0
+      block:
+        - name: Désigner l'image précédente de l'API
+          ansible.builtin.template:
+            src: release.env.j2
+            dest: "{{ app_root }}/.env"
+            owner: "{{ app_user }}"
+            group: "{{ app_user }}"
+            mode: "0640"
+          vars:
+            app_release_tag: "{{ app_previous_version }}"
+
+        - name: Redémarrer l'API précédente
+          community.docker.docker_compose_v2:
+            project_src: "{{ app_root }}"
+            state: present
+            wait: true
+            wait_timeout: 120
+          become: true
+          become_user: "{{ app_user }}"
+
+        - name: Republier le front précédent
+          ansible.builtin.file:
+            src: "releases/{{ app_previous_version }}"
+            dest: "{{ app_root }}/web/current"
+            state: link
+            force: true
+            owner: "{{ app_user }}"
+            group: "{{ app_user }}"
+
+    - name: Signaler l'échec du déploiement
+      ansible.builtin.fail:
+        msg: >-
+          Échec du déploiement de {{ app_version }}.
+          {{ 'Version ' ~ app_previous_version ~ ' remise en service.' if app_previous_version | length > 0 else 'Aucune version précédente.' }}
+          Tâche en échec : {{ ansible_failed_task.name | default('?') }}.
+
+- name: Nettoyer les anciennes versions
+  ansible.builtin.import_tasks: cleanup.yml

@@ -1,0 +1,37 @@
+---
+app_user: "{{ deploy_user | default('deploy') }}"
+app_root: /srv/learnhub
+app_domain_name: "{{ app_domain }}"
+app_acme_email: "{{ acme_email }}"
+app_caddy_image: caddy:2.10-alpine
+
+# Image de l'API construite par la CI ; l'étiquette est le SHA du commit.
+app_image: ghcr.io/tawounfouet/learn-focus-suite-api
+# Identifiants du registre, si le paquet GHCR est privé.
+app_registry: ghcr.io
+app_registry_username: ""
+app_registry_token: ""
+
+# Fournis au déploiement : -e app_version=<sha> -e app_front_archive=<chemin>.
+app_version: ""
+app_front_archive: ""
+app_keep_releases: 5
+
+# Recette : ne pas laisser les moteurs de recherche indexer le site.
+app_noindex: false
+# Recette : données de démonstration (seed idempotent).
+app_seed_demo: false
+app_seed_password: ""
+
+# Variables d'environnement de l'API (préfixe LH_).
+app_database_url: ""
+app_secret_key: ""
+app_outbox_encryption_key: ""
+app_mail_provider: resend
+app_mail_from: "LearnHub <no-reply@{{ app_domain }}>"
+app_mail_reply_to: ""
+app_resend_api_key: ""
+app_captcha_api_key: ""
+app_captcha_sitekey: ""
+# Variables supplémentaires, ajoutées telles quelles.
+app_extra_env: {}

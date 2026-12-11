@@ -1,0 +1,38 @@
+---
+postgres_version: 16
+postgres_cluster_dir: "/var/lib/postgresql/{{ postgres_version }}/main"
+postgres_conf_dir: "/etc/postgresql/{{ postgres_version }}/main"
+
+# Volume Hetzner des données (identifiant fourni par l'inventaire Terraform).
+postgres_volume_device: "/dev/disk/by-id/scsi-0HC_Volume_{{ pg_volume_id }}"
+postgres_mount_point: /var/lib/postgresql
+
+# Écoute sur toutes les interfaces : au démarrage, l'interface privée peut
+# arriver après PostgreSQL, qui échouerait à s'y attacher. L'accès reste
+# limité au sous-réseau privé par trois barrières : pare-feu Hetzner (5432
+# fermé), ufw (5432 ouvert au seul sous-réseau) et pg_hba.
+postgres_listen_addresses: "*"
+postgres_allowed_cidr: "{{ subnet_cidr }}"
+
+postgres_db: learnhub
+postgres_user: learnhub
+postgres_password: "{{ vault_postgres_app_password }}"
+postgres_max_connections: 100
+
+# Réglages mémoire calculés d'après la RAM du serveur.
+postgres_shared_buffers_mb: "{{ (ansible_facts['memtotal_mb'] * 0.25) | int }}"
+postgres_effective_cache_size_mb: "{{ (ansible_facts['memtotal_mb'] * 0.70) | int }}"
+
+# Sauvegardes continues pgBackRest vers R2 (juridiction UE).
+postgres_backup_enabled: true
+postgres_pgbackrest_stanza: learnhub
+postgres_pgbackrest_bucket: "{{ r2_backups_bucket }}"
+postgres_pgbackrest_endpoint: "{{ r2_endpoint | regex_replace('^https://', '') }}"
+postgres_pgbackrest_key: "{{ vault_r2_backups_access_key_id }}"
+postgres_pgbackrest_key_secret: "{{ vault_r2_backups_secret_access_key }}"
+postgres_pgbackrest_cipher_pass: "{{ vault_pgbackrest_cipher_pass }}"
+# Une sauvegarde complète par semaine, différentielle les autres jours ;
+# 5 complètes conservées, soit au moins 30 jours de restauration possible.
+postgres_pgbackrest_retention_full: 5
+postgres_pgbackrest_full_schedule: "Sun *-*-* 02:30:00"
+postgres_pgbackrest_diff_schedule: "Mon..Sat *-*-* 02:30:00"

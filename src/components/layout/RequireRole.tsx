@@ -28,11 +28,17 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
       icon={ShieldAlert}
       titleAs="h1"
       title="Accès réservé"
-      description={`Cette page est réservée ${AUDIENCE[role]}. Vous êtes actuellement en vue ${ROLE_LABELS[session.role].toLowerCase()}.`}
+      description={
+        session.mode === "demo"
+          ? `Cette page est réservée ${AUDIENCE[role]}. Vous êtes actuellement en vue ${ROLE_LABELS[session.role].toLowerCase()}.`
+          : `Cette page est réservée ${AUDIENCE[role]}. Votre compte a le rôle ${ROLE_LABELS[session.role].toLowerCase()}.`
+      }
       action={
-        <Button onClick={() => switchRole(role, location.pathname + location.search)}>
-          Passer en vue {ROLE_LABELS[role].toLowerCase()} (démo)
-        </Button>
+        session.mode === "demo" ? (
+          <Button onClick={() => switchRole(role, location.pathname + location.search)}>
+            Passer en vue {ROLE_LABELS[role].toLowerCase()} (démo)
+          </Button>
+        ) : undefined
       }
     />
   );

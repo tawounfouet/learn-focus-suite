@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import * as api from "@/data/api";
+import { api } from "@/data/backend";
+import type { CourseDraft, NewUserInput, ProfileInput } from "@/data/api";
 import type { NotificationPreferences, Role, UserStatus } from "@/domain/types";
 import { useDemoSession } from "@/session/DemoSession";
 
@@ -48,9 +49,9 @@ export function useCurrentUser() {
 
 // ---------- Apprenant ----------
 
-export function useCatalog() {
+export function useCatalog(enabled = true) {
   const { userId } = useDemoSession();
-  return useQuery({ queryKey: keys.catalog(userId), queryFn: () => api.listCatalog(userId) });
+  return useQuery({ queryKey: keys.catalog(userId), queryFn: () => api.listCatalog(userId), enabled });
 }
 
 export function useCourse(courseId: string) {
@@ -134,7 +135,7 @@ export function useMarkAllNotificationsRead() {
 
 export function useUpdateProfile() {
   const { userId } = useDemoSession();
-  return useAppMutation((input: api.ProfileInput) => api.updateProfile(userId, input));
+  return useAppMutation((input: ProfileInput) => api.updateProfile(userId, input));
 }
 
 export function useUpdatePreferences() {
@@ -196,7 +197,7 @@ export function useCourseDraft(courseId: string | undefined) {
 
 export function useSaveCourse() {
   const { userId } = useDemoSession();
-  return useAppMutation((draft: api.CourseDraft) => api.saveCourse(userId, draft));
+  return useAppMutation((draft: CourseDraft) => api.saveCourse(userId, draft));
 }
 
 export function useDuplicateCourse() {
@@ -222,7 +223,7 @@ export function useAdminUsers() {
 }
 
 export function useCreateUser() {
-  return useAppMutation((input: api.NewUserInput) => api.createUser(input));
+  return useAppMutation((input: NewUserInput) => api.createUser(input));
 }
 
 export function useSetUserRole() {

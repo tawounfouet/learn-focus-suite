@@ -1,0 +1,11 @@
+---
+# Déploiement d'une version (appelé par la CI) :
+#   ansible-playbook -i inventories/<env>/hosts.yml playbooks/deploy.yml \
+#     -e app_version=<sha> -e app_front_archive=<chemin de l'archive du front>
+- name: Déployer LearnHub
+  hosts: app
+  serial: 1
+  tasks:
+    - name: Déployer la version demandée
+      ansible.builtin.import_role:
+        name: app

@@ -28,6 +28,29 @@ npm run dev     # http://localhost:8080
 
 Pour exposer le serveur de développement au réseau local : `VITE_HOST=0.0.0.0 npm run dev`.
 
+### Avec l'API réelle
+
+Le même front peut aussi fonctionner avec le backend (`backend/`, FastAPI et PostgreSQL) : comptes,
+connexion, inscription avec vérification d'e-mail, catalogue en base. La variable `VITE_API` choisit
+la source des données : `mock` (défaut, la démo locale) ou `http` (l'API).
+
+```sh
+docker compose up   # API sur :8000, PostgreSQL, Mailpit sur :8025 (e-mails envoyés)
+npm run dev:api     # front sur http://localhost:8080, /api relayé vers l'API
+```
+
+Sans Docker, avec PostgreSQL 16 et Mailpit installés sur le poste : `make db-native` une fois, puis
+`make dev` (API, front et Mailpit ensemble). Détails : [`backend/README.md`](backend/README.md),
+section « Local natif ».
+
+Les comptes de démonstration (Marie, Jean, Camille et les autres formateurs) sont créés au démarrage
+de l'API, avec le mot de passe défini par `LH_SEED_PASSWORD` (sinon affiché dans les journaux de
+l'API). Les fonctions que l'API ne propose pas encore (inscription aux cours, progression,
+tableaux de bord…) affichent « Bientôt disponible » ; elles restent utilisables dans la démo.
+
+Après une modification de l'API, `npm run api:generate` régénère son contrat (`src/api/openapi.json`)
+et les types TypeScript du client (`src/api/schema.d.ts`). La CI vérifie qu'ils sont à jour.
+
 Ajouter `?simulateErrors=1` à l'URL (ou activer l'option dans **Paramètres → Données de démonstration**) fait échouer une requête sur deux, pour vérifier les écrans d'erreur.
 
 ## Scripts
@@ -43,6 +66,9 @@ Ajouter `?simulateErrors=1` à l'URL (ou activer l'option dans **Paramètres →
 | `npm test` | Tests unitaires et de composants (Vitest) |
 | `npm run test:coverage` | Idem avec couverture (seuil : 80 % sur `domain/`, `data/`, `lib/`) |
 | `npm run test:e2e` | Tests Playwright : parcours, routes à 5 largeurs, audit axe en thème clair et sombre |
+| `npm run dev:api` / `build:api` | Front branché sur l'API réelle (`VITE_API=http`) |
+| `npm run test:e2e:live` | Parcours réels contre l'API (connexion, inscription et e-mail, catalogue, profil) ; API et Mailpit démarrés |
+| `npm run api:generate` | Régénère le contrat OpenAPI et les types du client à partir du backend |
 
 Pour les tests de bout en bout, installer d'abord le navigateur : `npx playwright install chromium` (ou indiquer un Chrome existant avec `PW_CHROMIUM_PATH`). Les tests s'exécutent sur le build : lancer `npm run build` avant.
 

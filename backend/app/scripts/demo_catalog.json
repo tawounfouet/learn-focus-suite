@@ -1,0 +1,5833 @@
+{
+ "instructors": [
+  {
+   "key": "u-jean",
+   "firstName": "Jean",
+   "lastName": "Martin",
+   "email": "jean.martin@example.com",
+   "bio": "Docteur en statistique, formateur en data science et en IA depuis dix ans."
+  },
+  {
+   "key": "u-sophie",
+   "firstName": "Sophie",
+   "lastName": "Bernard",
+   "email": "sophie.bernard@example.com",
+   "bio": "Designer UX, ancienne responsable design produit."
+  },
+  {
+   "key": "u-pierre",
+   "firstName": "Pierre",
+   "lastName": "Leclerc",
+   "email": "pierre.leclerc@example.com",
+   "bio": "Développeur front-end et contributeur open source."
+  },
+  {
+   "key": "u-claire",
+   "firstName": "Claire",
+   "lastName": "Moreau",
+   "email": "claire.moreau@example.com",
+   "bio": "Consultante en marketing digital."
+  },
+  {
+   "key": "u-antoine",
+   "firstName": "Antoine",
+   "lastName": "Dubois",
+   "email": "antoine.dubois@example.com",
+   "bio": "Architecte cloud certifié AWS."
+  },
+  {
+   "key": "u-marc",
+   "firstName": "Marc",
+   "lastName": "Lefebvre",
+   "email": "marc.lefebvre@example.com",
+   "bio": "Développeur JavaScript depuis 2008."
+  },
+  {
+   "key": "u-anne",
+   "firstName": "Anne",
+   "lastName": "Richard",
+   "email": "anne.richard@example.com",
+   "bio": "Docteure en sécurité informatique."
+  }
+ ],
+ "courses": [
+  {
+   "key": "python-data-science",
+   "title": "Python pour la data science",
+   "subtitle": "NumPy, Pandas et Matplotlib, de zéro à votre première analyse",
+   "description": "Apprenez Python et les bibliothèques essentielles de l'analyse de données. Vous installerez votre environnement, maîtriserez les bases du langage, manipulerez des tableaux avec NumPy et des jeux de données réels avec Pandas, puis produirez vos premiers graphiques.",
+   "category": "Data Science",
+   "level": "intermediate",
+   "tags": [
+    "Python",
+    "NumPy",
+    "Pandas",
+    "Analyse de données"
+   ],
+   "objectives": [
+    "Écrire des scripts Python lisibles et structurés",
+    "Manipuler des tableaux numériques avec NumPy",
+    "Nettoyer et explorer un jeu de données avec Pandas",
+    "Produire des graphiques clairs avec Matplotlib"
+   ],
+   "priceEur": null,
+   "status": "published",
+   "instructor": "u-jean",
+   "cover": "/images/courses/python-data-science.svg",
+   "rating": 4.8,
+   "reviewCount": 2341,
+   "createdDaysAgo": 440,
+   "publishedDaysAgo": 422,
+   "modules": [
+    {
+     "title": "Introduction à Python",
+     "lessons": [
+      {
+       "title": "Bienvenue dans le cours",
+       "type": "video",
+       "durationMin": 5,
+       "summary": "Un code lisible vaut mieux qu'un code astucieux. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un code lisible vaut mieux qu'un code astucieux",
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Installer Python et Jupyter",
+       "type": "video",
+       "durationMin": 15,
+       "summary": "La vectorisation NumPy évite les boucles lentes. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser",
+          "Un graphique doit répondre à une seule question"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Votre premier programme",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Toujours inspecter les données avant de les analyser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Toujours inspecter les données avant de les analyser",
+          "Un graphique doit répondre à une seule question",
+          "Les fonctions rendent le code réutilisable et testable"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Variables et types de données",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "Un graphique doit répondre à une seule question. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Un graphique doit répondre à une seule question. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Les fonctions rendent le code réutilisable et testable",
+          "Un code lisible vaut mieux qu'un code astucieux",
+          "La vectorisation NumPy évite les boucles lentes"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "import pandas as pd\n\nventes = pd.read_csv(\"ventes.csv\", parse_dates=[\"date\"])\npar_mois = ventes.groupby(ventes[\"date\"].dt.to_period(\"M\"))[\"montant\"].sum()\nprint(par_mois.tail())",
+         "code": "import pandas as pd\n\nventes = pd.read_csv(\"ventes.csv\", parse_dates=[\"date\"])\npar_mois = ventes.groupby(ventes[\"date\"].dt.to_period(\"M\"))[\"montant\"].sum()\nprint(par_mois.tail())"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : toujours inspecter les données avant de les analyser."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : les bases de Python",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel type Python est immuable ?",
+         "options": [
+          "list",
+          "dict",
+          "tuple",
+          "set"
+         ],
+         "answerIndex": 2,
+         "explanation": "Un tuple ne peut plus être modifié après sa création, contrairement aux listes, dictionnaires et ensembles."
+        },
+        {
+         "prompt": "Que renvoie `len([1, 2, 3])` ?",
+         "options": [
+          "2",
+          "3",
+          "4",
+          "Une erreur"
+         ],
+         "answerIndex": 1,
+         "explanation": "`len` renvoie le nombre d'éléments de la liste, ici 3."
+        },
+        {
+         "prompt": "Quelle méthode Pandas affiche les premières lignes d'un DataFrame ?",
+         "options": [
+          "first()",
+          "top()",
+          "head()",
+          "start()"
+         ],
+         "answerIndex": 2,
+         "explanation": "`df.head()` affiche les 5 premières lignes par défaut."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Structures de contrôle",
+     "lessons": [
+      {
+       "title": "Conditions if / else",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Un code lisible vaut mieux qu'un code astucieux. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un code lisible vaut mieux qu'un code astucieux",
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Boucles for et while",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "La vectorisation NumPy évite les boucles lentes. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser",
+          "Un graphique doit répondre à une seule question"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : FizzBuzz revisité",
+       "type": "exercise",
+       "durationMin": 30,
+       "summary": "Toujours inspecter les données avant de les analyser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : FizzBuzz revisité »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : toujours inspecter les données avant de les analyser."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Écrire ses propres fonctions",
+       "type": "video",
+       "durationMin": 35,
+       "summary": "Un graphique doit répondre à une seule question. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un graphique doit répondre à une seule question",
+          "Les fonctions rendent le code réutilisable et testable",
+          "Un code lisible vaut mieux qu'un code astucieux"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : structures de contrôle",
+       "type": "quiz",
+       "durationMin": 15,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Que renvoie `len([1, 2, 3])` ?",
+         "options": [
+          "2",
+          "3",
+          "4",
+          "Une erreur"
+         ],
+         "answerIndex": 1,
+         "explanation": "`len` renvoie le nombre d'éléments de la liste, ici 3."
+        },
+        {
+         "prompt": "Quelle méthode Pandas affiche les premières lignes d'un DataFrame ?",
+         "options": [
+          "first()",
+          "top()",
+          "head()",
+          "start()"
+         ],
+         "answerIndex": 2,
+         "explanation": "`df.head()` affiche les 5 premières lignes par défaut."
+        },
+        {
+         "prompt": "Pourquoi préférer une opération vectorisée NumPy à une boucle `for` ?",
+         "options": [
+          "Elle est plus lisible mais plus lente",
+          "Elle est exécutée en code compilé, donc bien plus rapide",
+          "Elle consomme moins de mémoire dans tous les cas",
+          "Elle est obligatoire en Python 3"
+         ],
+         "answerIndex": 1,
+         "explanation": "Les opérations NumPy s'exécutent en C sur des tableaux contigus, ce qui évite le coût de l'interpréteur à chaque itération."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "NumPy pour le calcul scientifique",
+     "lessons": [
+      {
+       "title": "Introduction à NumPy",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Un code lisible vaut mieux qu'un code astucieux. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un code lisible vaut mieux qu'un code astucieux",
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Tableaux et vectorisation",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "La vectorisation NumPy évite les boucles lentes. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser",
+          "Un graphique doit répondre à une seule question"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Opérations et broadcasting",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "Toujours inspecter les données avant de les analyser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Toujours inspecter les données avant de les analyser. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un graphique doit répondre à une seule question",
+          "Les fonctions rendent le code réutilisable et testable",
+          "Un code lisible vaut mieux qu'un code astucieux"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "import pandas as pd\n\nventes = pd.read_csv(\"ventes.csv\", parse_dates=[\"date\"])\npar_mois = ventes.groupby(ventes[\"date\"].dt.to_period(\"M\"))[\"montant\"].sum()\nprint(par_mois.tail())",
+         "code": "import pandas as pd\n\nventes = pd.read_csv(\"ventes.csv\", parse_dates=[\"date\"])\npar_mois = ventes.groupby(ventes[\"date\"].dt.to_period(\"M\"))[\"montant\"].sum()\nprint(par_mois.tail())"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : la vectorisation NumPy évite les boucles lentes."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : statistiques descriptives",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "Un graphique doit répondre à une seule question. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : statistiques descriptives »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : un graphique doit répondre à une seule question."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : NumPy",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quelle méthode Pandas affiche les premières lignes d'un DataFrame ?",
+         "options": [
+          "first()",
+          "top()",
+          "head()",
+          "start()"
+         ],
+         "answerIndex": 2,
+         "explanation": "`df.head()` affiche les 5 premières lignes par défaut."
+        },
+        {
+         "prompt": "Pourquoi préférer une opération vectorisée NumPy à une boucle `for` ?",
+         "options": [
+          "Elle est plus lisible mais plus lente",
+          "Elle est exécutée en code compilé, donc bien plus rapide",
+          "Elle consomme moins de mémoire dans tous les cas",
+          "Elle est obligatoire en Python 3"
+         ],
+         "answerIndex": 1,
+         "explanation": "Les opérations NumPy s'exécutent en C sur des tableaux contigus, ce qui évite le coût de l'interpréteur à chaque itération."
+        },
+        {
+         "prompt": "Quel type Python est immuable ?",
+         "options": [
+          "list",
+          "dict",
+          "tuple",
+          "set"
+         ],
+         "answerIndex": 2,
+         "explanation": "Un tuple ne peut plus être modifié après sa création, contrairement aux listes, dictionnaires et ensembles."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Pandas et visualisation",
+     "lessons": [
+      {
+       "title": "Découvrir le DataFrame",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Un code lisible vaut mieux qu'un code astucieux. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un code lisible vaut mieux qu'un code astucieux",
+          "La vectorisation NumPy évite les boucles lentes",
+          "Toujours inspecter les données avant de les analyser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Nettoyer des données réelles",
+       "type": "reading",
+       "durationMin": 30,
+       "summary": "La vectorisation NumPy évite les boucles lentes. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "La vectorisation NumPy évite les boucles lentes. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Toujours inspecter les données avant de les analyser",
+          "Un graphique doit répondre à une seule question",
+          "Les fonctions rendent le code réutilisable et testable"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "import pandas as pd\n\nventes = pd.read_csv(\"ventes.csv\", parse_dates=[\"date\"])\npar_mois = ventes.groupby(ventes[\"date\"].dt.to_period(\"M\"))[\"montant\"].sum()\nprint(par_mois.tail())",
+         "code": "import pandas as pd\n\nventes = pd.read_csv(\"ventes.csv\", parse_dates=[\"date\"])\npar_mois = ventes.groupby(ventes[\"date\"].dt.to_period(\"M\"))[\"montant\"].sum()\nprint(par_mois.tail())"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un code lisible vaut mieux qu'un code astucieux."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Graphiques avec Matplotlib",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Toujours inspecter les données avant de les analyser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Python pour la data science » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Toujours inspecter les données avant de les analyser",
+          "Un graphique doit répondre à une seule question",
+          "Les fonctions rendent le code réutilisable et testable"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      },
+      {
+       "title": "Projet final : analyser un jeu de données",
+       "type": "exercise",
+       "durationMin": 60,
+       "summary": "Un graphique doit répondre à une seule question. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Projet final : analyser un jeu de données »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : un graphique doit répondre à une seule question."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.python.org/fr/3/tutorial/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "ux-ui-moderne",
+   "title": "Design UX/UI moderne",
+   "subtitle": "De la recherche utilisateur au prototype haute fidélité",
+   "description": "Maîtrisez les principes du design d'interface et concevez des expériences utiles et agréables. Le cours couvre la recherche utilisateur, l'architecture de l'information, le prototypage dans Figma et les tests d'utilisabilité.",
+   "category": "Design",
+   "level": "beginner",
+   "tags": [
+    "UX",
+    "UI",
+    "Figma",
+    "Accessibilité"
+   ],
+   "objectives": [
+    "Mener des entretiens utilisateurs et en tirer des besoins",
+    "Structurer une interface avec une hiérarchie visuelle claire",
+    "Construire un prototype interactif dans Figma",
+    "Organiser et analyser un test d'utilisabilité"
+   ],
+   "priceEur": null,
+   "status": "published",
+   "instructor": "u-sophie",
+   "cover": "/images/courses/ux-ui-moderne.svg",
+   "rating": 4.9,
+   "reviewCount": 1856,
+   "createdDaysAgo": 350,
+   "publishedDaysAgo": 332,
+   "modules": [
+    {
+     "title": "Comprendre ses utilisateurs",
+     "lessons": [
+      {
+       "title": "Qu'est-ce que l'UX ?",
+       "type": "video",
+       "durationMin": 12,
+       "summary": "Partir d'un problème utilisateur, pas d'une solution. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Partir d'un problème utilisateur, pas d'une solution",
+          "La hiérarchie visuelle guide le regard",
+          "Le contraste et la taille du texte conditionnent l'accessibilité"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Préparer un entretien utilisateur",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "La hiérarchie visuelle guide le regard. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "La hiérarchie visuelle guide le regard. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le contraste et la taille du texte conditionnent l'accessibilité",
+          "Tester tôt coûte moins cher que corriger tard",
+          "Un système de design évite les incohérences"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : partir d'un problème utilisateur, pas d'une solution."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Personas et parcours",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Le contraste et la taille du texte conditionnent l'accessibilité. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le contraste et la taille du texte conditionnent l'accessibilité",
+          "Tester tôt coûte moins cher que corriger tard",
+          "Un système de design évite les incohérences"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : recherche utilisateur",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "À quoi sert un wireframe ?",
+         "options": [
+          "Définir l'identité visuelle",
+          "Structurer le contenu sans se soucier du style",
+          "Coder l'interface",
+          "Mesurer la performance"
+         ],
+         "answerIndex": 1,
+         "explanation": "Le wireframe fixe la structure et la hiérarchie avant les choix graphiques."
+        },
+        {
+         "prompt": "Quel est l'objectif principal d'un entretien utilisateur ?",
+         "options": [
+          "Vendre le produit",
+          "Comprendre les besoins et le contexte",
+          "Valider la palette de couleurs",
+          "Rédiger le cahier des charges technique"
+         ],
+         "answerIndex": 1,
+         "explanation": "L'entretien sert à comprendre les besoins, les habitudes et les frustrations, avant toute solution."
+        },
+        {
+         "prompt": "Quel ratio de contraste minimal le WCAG AA demande-t-il pour du texte courant ?",
+         "options": [
+          "2:1",
+          "3:1",
+          "4,5:1",
+          "7:1"
+         ],
+         "answerIndex": 2,
+         "explanation": "Le niveau AA exige 4,5:1 pour le texte courant (3:1 pour le grand texte)."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Concevoir l'interface",
+     "lessons": [
+      {
+       "title": "Hiérarchie visuelle",
+       "type": "video",
+       "durationMin": 22,
+       "summary": "Un système de design évite les incohérences. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un système de design évite les incohérences",
+          "Partir d'un problème utilisateur, pas d'une solution",
+          "La hiérarchie visuelle guide le regard"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Couleur, typographie et contraste",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "Partir d'un problème utilisateur, pas d'une solution. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Partir d'un problème utilisateur, pas d'une solution. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "La hiérarchie visuelle guide le regard",
+          "Le contraste et la taille du texte conditionnent l'accessibilité",
+          "Tester tôt coûte moins cher que corriger tard"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un système de design évite les incohérences."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : wireframe d'une page d'accueil",
+       "type": "exercise",
+       "durationMin": 40,
+       "summary": "La hiérarchie visuelle guide le regard. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : wireframe d'une page d'accueil »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : la hiérarchie visuelle guide le regard."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Systèmes de design",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Le contraste et la taille du texte conditionnent l'accessibilité. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le contraste et la taille du texte conditionnent l'accessibilité",
+          "Tester tôt coûte moins cher que corriger tard",
+          "Un système de design évite les incohérences"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Prototyper et tester",
+     "lessons": [
+      {
+       "title": "Prototyper dans Figma",
+       "type": "video",
+       "durationMin": 35,
+       "summary": "Tester tôt coûte moins cher que corriger tard. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Tester tôt coûte moins cher que corriger tard",
+          "Un système de design évite les incohérences",
+          "Partir d'un problème utilisateur, pas d'une solution"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Organiser un test d'utilisabilité",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Un système de design évite les incohérences. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Design UX/UI moderne » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Un système de design évite les incohérences. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Partir d'un problème utilisateur, pas d'une solution",
+          "La hiérarchie visuelle guide le regard",
+          "Le contraste et la taille du texte conditionnent l'accessibilité"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : tester tôt coûte moins cher que corriger tard."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : test guérilla",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "Partir d'un problème utilisateur, pas d'une solution. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : test guérilla »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : partir d'un problème utilisateur, pas d'une solution."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : prototypage et tests",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "À quoi sert un wireframe ?",
+         "options": [
+          "Définir l'identité visuelle",
+          "Structurer le contenu sans se soucier du style",
+          "Coder l'interface",
+          "Mesurer la performance"
+         ],
+         "answerIndex": 1,
+         "explanation": "Le wireframe fixe la structure et la hiérarchie avant les choix graphiques."
+        },
+        {
+         "prompt": "Quel est l'objectif principal d'un entretien utilisateur ?",
+         "options": [
+          "Vendre le produit",
+          "Comprendre les besoins et le contexte",
+          "Valider la palette de couleurs",
+          "Rédiger le cahier des charges technique"
+         ],
+         "answerIndex": 1,
+         "explanation": "L'entretien sert à comprendre les besoins, les habitudes et les frustrations, avant toute solution."
+        },
+        {
+         "prompt": "Quel ratio de contraste minimal le WCAG AA demande-t-il pour du texte courant ?",
+         "options": [
+          "2:1",
+          "3:1",
+          "4,5:1",
+          "7:1"
+         ],
+         "answerIndex": 2,
+         "explanation": "Le niveau AA exige 4,5:1 pour le texte courant (3:1 pour le grand texte)."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "react-typescript",
+   "title": "React et TypeScript avancé",
+   "subtitle": "Patterns, performance et typage pour des applications robustes",
+   "description": "Développez des applications web modernes avec React et TypeScript. Vous approfondirez les hooks, la gestion d'état, le typage générique des composants, la performance et les tests.",
+   "category": "Développement web",
+   "level": "advanced",
+   "tags": [
+    "React",
+    "TypeScript",
+    "Frontend",
+    "Tests"
+   ],
+   "objectives": [
+    "Typer précisément props, hooks et composants génériques",
+    "Choisir la bonne stratégie de gestion d'état",
+    "Diagnostiquer et corriger les rendus inutiles",
+    "Tester les composants comme un utilisateur"
+   ],
+   "priceEur": null,
+   "status": "published",
+   "instructor": "u-pierre",
+   "cover": "/images/courses/react-typescript.svg",
+   "rating": 4.7,
+   "reviewCount": 3201,
+   "createdDaysAgo": 290,
+   "publishedDaysAgo": 272,
+   "modules": [
+    {
+     "title": "Fondations typées",
+     "lessons": [
+      {
+       "title": "Configurer un projet strict",
+       "type": "video",
+       "durationMin": 15,
+       "summary": "Un composant fait une seule chose. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un composant fait une seule chose",
+          "L'état dérivé se calcule, il ne se stocke pas",
+          "Mesurer avant d'optimiser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Typer les props et les événements",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "L'état dérivé se calcule, il ne se stocke pas. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "L'état dérivé se calcule, il ne se stocke pas. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Mesurer avant d'optimiser",
+          "Les types guident le refactoring",
+          "Tester le comportement, pas l'implémentation"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "tsx",
+         "snippet": "function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {\n  return <ul>{items.map((item, i) => <li key={i}>{render(item)}</li>)}</ul>;\n}",
+         "code": "function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {\n  return <ul>{items.map((item, i) => <li key={i}>{render(item)}</li>)}</ul>;\n}"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un composant fait une seule chose."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Composants génériques",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Mesurer avant d'optimiser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Mesurer avant d'optimiser",
+          "Les types guident le refactoring",
+          "Tester le comportement, pas l'implémentation"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : TypeScript et React",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "À quoi sert `React.memo` ?",
+         "options": [
+          "Mémoriser une valeur",
+          "Éviter le rendu d'un composant si ses props n'ont pas changé",
+          "Persister l'état",
+          "Charger un composant à la demande"
+         ],
+         "answerIndex": 1,
+         "explanation": "`React.memo` saute le rendu d'un composant quand ses props sont identiques."
+        },
+        {
+         "prompt": "Quand un `useEffect` sans tableau de dépendances s'exécute-t-il ?",
+         "options": [
+          "Une seule fois au montage",
+          "Après chaque rendu",
+          "Jamais",
+          "Uniquement au démontage"
+         ],
+         "answerIndex": 1,
+         "explanation": "Sans tableau de dépendances, l'effet s'exécute après chaque rendu."
+        },
+        {
+         "prompt": "Quel type TypeScript rend toutes les propriétés d'un objet optionnelles ?",
+         "options": [
+          "Required<T>",
+          "Readonly<T>",
+          "Partial<T>",
+          "Pick<T, K>"
+         ],
+         "answerIndex": 2,
+         "explanation": "`Partial<T>` rend chaque propriété de T optionnelle."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Hooks et état",
+     "lessons": [
+      {
+       "title": "useEffect sans pièges",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Tester le comportement, pas l'implémentation. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Tester le comportement, pas l'implémentation",
+          "Un composant fait une seule chose",
+          "L'état dérivé se calcule, il ne se stocke pas"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Hooks personnalisés",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Un composant fait une seule chose. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un composant fait une seule chose",
+          "L'état dérivé se calcule, il ne se stocke pas",
+          "Mesurer avant d'optimiser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "État serveur avec React Query",
+       "type": "reading",
+       "durationMin": 30,
+       "summary": "L'état dérivé se calcule, il ne se stocke pas. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "L'état dérivé se calcule, il ne se stocke pas. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Mesurer avant d'optimiser",
+          "Les types guident le refactoring",
+          "Tester le comportement, pas l'implémentation"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "tsx",
+         "snippet": "function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {\n  return <ul>{items.map((item, i) => <li key={i}>{render(item)}</li>)}</ul>;\n}",
+         "code": "function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {\n  return <ul>{items.map((item, i) => <li key={i}>{render(item)}</li>)}</ul>;\n}"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un composant fait une seule chose."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : un hook useDebounce typé",
+       "type": "exercise",
+       "durationMin": 40,
+       "summary": "Mesurer avant d'optimiser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : un hook useDebounce typé »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : mesurer avant d'optimiser."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Performance",
+     "lessons": [
+      {
+       "title": "Profiler un rendu",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Les types guident le refactoring. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Les types guident le refactoring",
+          "Tester le comportement, pas l'implémentation",
+          "Un composant fait une seule chose"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "memo, useMemo et useCallback",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Tester le comportement, pas l'implémentation. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Tester le comportement, pas l'implémentation. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un composant fait une seule chose",
+          "L'état dérivé se calcule, il ne se stocke pas",
+          "Mesurer avant d'optimiser"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "tsx",
+         "snippet": "function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {\n  return <ul>{items.map((item, i) => <li key={i}>{render(item)}</li>)}</ul>;\n}",
+         "code": "function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {\n  return <ul>{items.map((item, i) => <li key={i}>{render(item)}</li>)}</ul>;\n}"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : les types guident le refactoring."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Découpage du code et lazy loading",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Un composant fait une seule chose. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un composant fait une seule chose",
+          "L'état dérivé se calcule, il ne se stocke pas",
+          "Mesurer avant d'optimiser"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Tests",
+     "lessons": [
+      {
+       "title": "Testing Library : les principes",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "L'état dérivé se calcule, il ne se stocke pas. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « React et TypeScript avancé » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "L'état dérivé se calcule, il ne se stocke pas",
+          "Mesurer avant d'optimiser",
+          "Les types guident le refactoring"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : tester un formulaire",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "Mesurer avant d'optimiser. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : tester un formulaire »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : mesurer avant d'optimiser."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://react.dev/learn"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : performance et tests",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel type TypeScript rend toutes les propriétés d'un objet optionnelles ?",
+         "options": [
+          "Required<T>",
+          "Readonly<T>",
+          "Partial<T>",
+          "Pick<T, K>"
+         ],
+         "answerIndex": 2,
+         "explanation": "`Partial<T>` rend chaque propriété de T optionnelle."
+        },
+        {
+         "prompt": "Que faut-il faire d'une valeur calculable à partir des props ?",
+         "options": [
+          "La stocker dans un useState",
+          "La calculer pendant le rendu",
+          "La mettre dans un contexte",
+          "La synchroniser avec useEffect"
+         ],
+         "answerIndex": 1,
+         "explanation": "Une valeur dérivée se calcule pendant le rendu ; la stocker crée des désynchronisations."
+        },
+        {
+         "prompt": "À quoi sert `React.memo` ?",
+         "options": [
+          "Mémoriser une valeur",
+          "Éviter le rendu d'un composant si ses props n'ont pas changé",
+          "Persister l'état",
+          "Charger un composant à la demande"
+         ],
+         "answerIndex": 1,
+         "explanation": "`React.memo` saute le rendu d'un composant quand ses props sont identiques."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "ml-fondamentaux",
+   "title": "Machine learning : les fondamentaux",
+   "subtitle": "Régression, classification et évaluation de modèles avec scikit-learn",
+   "description": "Une introduction complète au machine learning supervisé : préparation des données, modèles linéaires, arbres de décision, validation croisée et métriques. Chaque notion est appliquée sur un cas concret avec scikit-learn.",
+   "category": "Intelligence artificielle",
+   "level": "intermediate",
+   "tags": [
+    "Machine learning",
+    "scikit-learn",
+    "Python"
+   ],
+   "objectives": [
+    "Préparer un jeu de données pour l'apprentissage",
+    "Entraîner et comparer plusieurs modèles",
+    "Choisir une métrique adaptée au problème",
+    "Éviter le surapprentissage"
+   ],
+   "priceEur": 79,
+   "status": "published",
+   "instructor": "u-jean",
+   "cover": "/images/courses/ml-fondamentaux.svg",
+   "rating": 4.8,
+   "reviewCount": 1923,
+   "createdDaysAgo": 50,
+   "publishedDaysAgo": 32,
+   "modules": [
+    {
+     "title": "Préparer les données",
+     "lessons": [
+      {
+       "title": "Le cycle d'un projet de ML",
+       "type": "video",
+       "durationMin": 15,
+       "summary": "Séparer entraînement et test avant toute chose. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Séparer entraînement et test avant toute chose",
+          "Une baseline simple sert de référence",
+          "La métrique dépend du coût des erreurs"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Séparer entraînement et test",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Une baseline simple sert de référence. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Une baseline simple sert de référence. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "La métrique dépend du coût des erreurs",
+          "La validation croisée stabilise l'évaluation",
+          "Plus de données bat souvent un meilleur modèle"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())",
+         "code": "from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : séparer entraînement et test avant toute chose."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Encoder et normaliser",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "La métrique dépend du coût des erreurs. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "La métrique dépend du coût des erreurs",
+          "La validation croisée stabilise l'évaluation",
+          "Plus de données bat souvent un meilleur modèle"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : préparation",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Qu'est-ce que le surapprentissage ?",
+         "options": [
+          "Un modèle trop simple",
+          "Un modèle qui apprend le bruit des données d'entraînement",
+          "Un entraînement trop long",
+          "Un jeu de test trop grand"
+         ],
+         "answerIndex": 1,
+         "explanation": "Le modèle colle aux données d'entraînement, bruit compris, et généralise mal."
+        },
+        {
+         "prompt": "Quelle métrique privilégier pour détecter une fraude rare ?",
+         "options": [
+          "L'exactitude (accuracy)",
+          "Le rappel et la précision",
+          "L'erreur quadratique moyenne",
+          "Le R²"
+         ],
+         "answerIndex": 1,
+         "explanation": "Avec des classes déséquilibrées, l'exactitude est trompeuse ; précision et rappel mesurent ce qui compte."
+        },
+        {
+         "prompt": "À quoi sert la validation croisée ?",
+         "options": [
+          "Accélérer l'entraînement",
+          "Estimer la performance de façon plus fiable",
+          "Nettoyer les données",
+          "Réduire le nombre de variables"
+         ],
+         "answerIndex": 1,
+         "explanation": "Elle moyenne la performance sur plusieurs découpages des données."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Premiers modèles",
+     "lessons": [
+      {
+       "title": "Régression linéaire",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Plus de données bat souvent un meilleur modèle. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Plus de données bat souvent un meilleur modèle",
+          "Séparer entraînement et test avant toute chose",
+          "Une baseline simple sert de référence"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Classification et arbres de décision",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Séparer entraînement et test avant toute chose. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Séparer entraînement et test avant toute chose",
+          "Une baseline simple sert de référence",
+          "La métrique dépend du coût des erreurs"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : prédire le prix d'un logement",
+       "type": "exercise",
+       "durationMin": 50,
+       "summary": "Une baseline simple sert de référence. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : prédire le prix d'un logement »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : une baseline simple sert de référence."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Forêts aléatoires",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "La métrique dépend du coût des erreurs. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "La métrique dépend du coût des erreurs. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "La validation croisée stabilise l'évaluation",
+          "Plus de données bat souvent un meilleur modèle",
+          "Séparer entraînement et test avant toute chose"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())",
+         "code": "from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : une baseline simple sert de référence."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Évaluer et améliorer",
+     "lessons": [
+      {
+       "title": "Choisir la bonne métrique",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "La validation croisée stabilise l'évaluation. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "La validation croisée stabilise l'évaluation",
+          "Plus de données bat souvent un meilleur modèle",
+          "Séparer entraînement et test avant toute chose"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Validation croisée",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Plus de données bat souvent un meilleur modèle. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Machine learning : les fondamentaux » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Plus de données bat souvent un meilleur modèle. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Séparer entraînement et test avant toute chose",
+          "Une baseline simple sert de référence",
+          "La métrique dépend du coût des erreurs"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())",
+         "code": "from sklearn.model_selection import cross_val_score\nfrom sklearn.ensemble import RandomForestClassifier\n\nscores = cross_val_score(RandomForestClassifier(), X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : la validation croisée stabilise l'évaluation."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : optimiser les hyperparamètres",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "Séparer entraînement et test avant toute chose. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : optimiser les hyperparamètres »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : séparer entraînement et test avant toute chose."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://scikit-learn.org/stable/user_guide.html"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : évaluation",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "À quoi sert la validation croisée ?",
+         "options": [
+          "Accélérer l'entraînement",
+          "Estimer la performance de façon plus fiable",
+          "Nettoyer les données",
+          "Réduire le nombre de variables"
+         ],
+         "answerIndex": 1,
+         "explanation": "Elle moyenne la performance sur plusieurs découpages des données."
+        },
+        {
+         "prompt": "Qu'est-ce que le surapprentissage ?",
+         "options": [
+          "Un modèle trop simple",
+          "Un modèle qui apprend le bruit des données d'entraînement",
+          "Un entraînement trop long",
+          "Un jeu de test trop grand"
+         ],
+         "answerIndex": 1,
+         "explanation": "Le modèle colle aux données d'entraînement, bruit compris, et généralise mal."
+        },
+        {
+         "prompt": "Quelle métrique privilégier pour détecter une fraude rare ?",
+         "options": [
+          "L'exactitude (accuracy)",
+          "Le rappel et la précision",
+          "L'erreur quadratique moyenne",
+          "Le R²"
+         ],
+         "answerIndex": 1,
+         "explanation": "Avec des classes déséquilibrées, l'exactitude est trompeuse ; précision et rappel mesurent ce qui compte."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "marketing-digital",
+   "title": "Marketing digital stratégique",
+   "subtitle": "SEO, publicité, réseaux sociaux et mesure de la performance",
+   "description": "Construisez une stratégie marketing digitale complète et mesurable : référencement naturel, campagnes payantes, réseaux sociaux, e-mailing et pilotage par les indicateurs.",
+   "category": "Marketing",
+   "level": "beginner",
+   "tags": [
+    "SEO",
+    "SEA",
+    "Réseaux sociaux",
+    "Analytics"
+   ],
+   "objectives": [
+    "Définir des objectifs et des indicateurs mesurables",
+    "Optimiser un site pour le référencement naturel",
+    "Lancer et piloter une campagne payante",
+    "Construire un tableau de bord marketing"
+   ],
+   "priceEur": 59,
+   "status": "published",
+   "instructor": "u-claire",
+   "cover": "/images/courses/marketing-digital.svg",
+   "rating": 4.6,
+   "reviewCount": 1450,
+   "createdDaysAgo": 230,
+   "publishedDaysAgo": 212,
+   "modules": [
+    {
+     "title": "Stratégie et objectifs",
+     "lessons": [
+      {
+       "title": "Du plan marketing aux objectifs SMART",
+       "type": "video",
+       "durationMin": 18,
+       "summary": "Un objectif sans indicateur ne se pilote pas. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un objectif sans indicateur ne se pilote pas",
+          "Le contenu utile reste le premier levier SEO",
+          "Tester une variable à la fois"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Choisir ses indicateurs",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Le contenu utile reste le premier levier SEO. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Le contenu utile reste le premier levier SEO. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Tester une variable à la fois",
+          "Le coût d'acquisition se compare à la valeur client",
+          "Chaque canal a son rôle dans le parcours"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un objectif sans indicateur ne se pilote pas."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : stratégie",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel élément compte le plus pour le référencement naturel ?",
+         "options": [
+          "Le nombre de mots-clés répétés",
+          "Un contenu utile qui répond à l'intention de recherche",
+          "La couleur du site",
+          "Le prix des produits"
+         ],
+         "answerIndex": 1,
+         "explanation": "Les moteurs privilégient les pages qui répondent le mieux à l'intention de l'internaute."
+        },
+        {
+         "prompt": "Que mesure le coût d'acquisition client (CAC) ?",
+         "options": [
+          "Le chiffre d'affaires par client",
+          "Le coût moyen pour gagner un nouveau client",
+          "Le taux de clic",
+          "Le nombre de visites"
+         ],
+         "answerIndex": 1,
+         "explanation": "Le CAC divise les dépenses d'acquisition par le nombre de nouveaux clients."
+        },
+        {
+         "prompt": "Qu'est-ce qu'un test A/B ?",
+         "options": [
+          "Deux campagnes sur deux réseaux",
+          "La comparaison de deux variantes sur des publics équivalents",
+          "Un audit SEO",
+          "Un sondage client"
+         ],
+         "answerIndex": 1,
+         "explanation": "On expose deux variantes à des publics comparables pour mesurer l'effet d'un seul changement."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Acquisition",
+     "lessons": [
+      {
+       "title": "Référencement naturel : les bases",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Le coût d'acquisition se compare à la valeur client. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le coût d'acquisition se compare à la valeur client",
+          "Chaque canal a son rôle dans le parcours",
+          "Un objectif sans indicateur ne se pilote pas"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Campagnes payantes",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Chaque canal a son rôle dans le parcours. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Chaque canal a son rôle dans le parcours",
+          "Un objectif sans indicateur ne se pilote pas",
+          "Le contenu utile reste le premier levier SEO"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : audit SEO d'une page",
+       "type": "exercise",
+       "durationMin": 40,
+       "summary": "Un objectif sans indicateur ne se pilote pas. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : audit SEO d'une page »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : un objectif sans indicateur ne se pilote pas."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Réseaux sociaux et contenu",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "Le contenu utile reste le premier levier SEO. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Le contenu utile reste le premier levier SEO. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Tester une variable à la fois",
+          "Le coût d'acquisition se compare à la valeur client",
+          "Chaque canal a son rôle dans le parcours"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un objectif sans indicateur ne se pilote pas."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Mesure et optimisation",
+     "lessons": [
+      {
+       "title": "Construire un tableau de bord",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Tester une variable à la fois. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Tester une variable à la fois",
+          "Le coût d'acquisition se compare à la valeur client",
+          "Chaque canal a son rôle dans le parcours"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Tests A/B",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Le coût d'acquisition se compare à la valeur client. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Marketing digital stratégique » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Le coût d'acquisition se compare à la valeur client. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Chaque canal a son rôle dans le parcours",
+          "Un objectif sans indicateur ne se pilote pas",
+          "Le contenu utile reste le premier levier SEO"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : tester une variable à la fois."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : plan de campagne",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "Chaque canal a son rôle dans le parcours. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : plan de campagne »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : chaque canal a son rôle dans le parcours."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developers.google.com/search/docs?hl=fr"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : mesure",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Qu'est-ce qu'un test A/B ?",
+         "options": [
+          "Deux campagnes sur deux réseaux",
+          "La comparaison de deux variantes sur des publics équivalents",
+          "Un audit SEO",
+          "Un sondage client"
+         ],
+         "answerIndex": 1,
+         "explanation": "On expose deux variantes à des publics comparables pour mesurer l'effet d'un seul changement."
+        },
+        {
+         "prompt": "Quel élément compte le plus pour le référencement naturel ?",
+         "options": [
+          "Le nombre de mots-clés répétés",
+          "Un contenu utile qui répond à l'intention de recherche",
+          "La couleur du site",
+          "Le prix des produits"
+         ],
+         "answerIndex": 1,
+         "explanation": "Les moteurs privilégient les pages qui répondent le mieux à l'intention de l'internaute."
+        },
+        {
+         "prompt": "Que mesure le coût d'acquisition client (CAC) ?",
+         "options": [
+          "Le chiffre d'affaires par client",
+          "Le coût moyen pour gagner un nouveau client",
+          "Le taux de clic",
+          "Le nombre de visites"
+         ],
+         "answerIndex": 1,
+         "explanation": "Le CAC divise les dépenses d'acquisition par le nombre de nouveaux clients."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "aws-architecte",
+   "title": "AWS : architecte solutions",
+   "subtitle": "Préparer la certification AWS Solutions Architect Associate",
+   "description": "Concevez des architectures cloud fiables, sécurisées et économiques sur AWS. Le cours suit le programme de la certification Solutions Architect Associate : calcul, stockage, réseau, bases de données, sécurité et haute disponibilité.",
+   "category": "Cloud",
+   "level": "advanced",
+   "tags": [
+    "AWS",
+    "Cloud",
+    "Architecture",
+    "Certification"
+   ],
+   "objectives": [
+    "Choisir les services de calcul et de stockage adaptés",
+    "Concevoir un réseau VPC sécurisé",
+    "Mettre en place la haute disponibilité",
+    "Optimiser les coûts d'une architecture"
+   ],
+   "priceEur": 99,
+   "status": "published",
+   "instructor": "u-antoine",
+   "cover": "/images/courses/aws-architecte.svg",
+   "rating": 4.9,
+   "reviewCount": 987,
+   "createdDaysAgo": 170,
+   "publishedDaysAgo": 152,
+   "modules": [
+    {
+     "title": "Fondamentaux du cloud AWS",
+     "lessons": [
+      {
+       "title": "Régions, zones et services",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Concevoir pour la panne. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Concevoir pour la panne",
+          "Le moindre privilège par défaut",
+          "Plusieurs zones de disponibilité pour la résilience"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "IAM et le moindre privilège",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Le moindre privilège par défaut. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le moindre privilège par défaut",
+          "Plusieurs zones de disponibilité pour la résilience",
+          "Le stockage se choisit selon le mode d'accès"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Le modèle de responsabilité partagée",
+       "type": "reading",
+       "durationMin": 15,
+       "summary": "Plusieurs zones de disponibilité pour la résilience. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Plusieurs zones de disponibilité pour la résilience. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le stockage se choisit selon le mode d'accès",
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "bash",
+         "snippet": "aws s3api create-bucket --bucket mon-bucket-demo --region eu-west-3 \\\n  --create-bucket-configuration LocationConstraint=eu-west-3",
+         "code": "aws s3api create-bucket --bucket mon-bucket-demo --region eu-west-3 \\\n  --create-bucket-configuration LocationConstraint=eu-west-3"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : le moindre privilège par défaut."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : fondamentaux",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel service AWS fournit du stockage objet ?",
+         "options": [
+          "EC2",
+          "S3",
+          "RDS",
+          "VPC"
+         ],
+         "answerIndex": 1,
+         "explanation": "Amazon S3 est le service de stockage objet."
+        },
+        {
+         "prompt": "Pourquoi déployer sur plusieurs zones de disponibilité ?",
+         "options": [
+          "Pour réduire la latence mondiale",
+          "Pour résister à la panne d'un centre de données",
+          "C'est obligatoire",
+          "Pour payer moins cher"
+         ],
+         "answerIndex": 1,
+         "explanation": "Plusieurs zones isolées permettent de continuer à servir si l'une tombe."
+        },
+        {
+         "prompt": "Que signifie le principe du moindre privilège ?",
+         "options": [
+          "Donner tous les droits aux administrateurs",
+          "N'accorder que les permissions strictement nécessaires",
+          "Supprimer les comptes inactifs",
+          "Chiffrer toutes les données"
+         ],
+         "answerIndex": 1,
+         "explanation": "Chaque identité ne reçoit que les droits indispensables à sa tâche."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Calcul et stockage",
+     "lessons": [
+      {
+       "title": "EC2 et l'autoscaling",
+       "type": "video",
+       "durationMin": 35,
+       "summary": "Surveiller les coûts dès le premier jour. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne",
+          "Le moindre privilège par défaut"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "S3, EBS et EFS",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Concevoir pour la panne. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Concevoir pour la panne",
+          "Le moindre privilège par défaut",
+          "Plusieurs zones de disponibilité pour la résilience"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : héberger un site statique",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "Le moindre privilège par défaut. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : héberger un site statique »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : le moindre privilège par défaut."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Choisir son stockage",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Plusieurs zones de disponibilité pour la résilience. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Plusieurs zones de disponibilité pour la résilience. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le stockage se choisit selon le mode d'accès",
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "bash",
+         "snippet": "aws s3api create-bucket --bucket mon-bucket-demo --region eu-west-3 \\\n  --create-bucket-configuration LocationConstraint=eu-west-3",
+         "code": "aws s3api create-bucket --bucket mon-bucket-demo --region eu-west-3 \\\n  --create-bucket-configuration LocationConstraint=eu-west-3"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : le moindre privilège par défaut."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Réseau et bases de données",
+     "lessons": [
+      {
+       "title": "Concevoir un VPC",
+       "type": "video",
+       "durationMin": 40,
+       "summary": "Le stockage se choisit selon le mode d'accès. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le stockage se choisit selon le mode d'accès",
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "RDS et DynamoDB",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Surveiller les coûts dès le premier jour. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne",
+          "Le moindre privilège par défaut"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : architecture trois tiers",
+       "type": "exercise",
+       "durationMin": 60,
+       "summary": "Concevoir pour la panne. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : architecture trois tiers »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : concevoir pour la panne."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : réseau et données",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Que signifie le principe du moindre privilège ?",
+         "options": [
+          "Donner tous les droits aux administrateurs",
+          "N'accorder que les permissions strictement nécessaires",
+          "Supprimer les comptes inactifs",
+          "Chiffrer toutes les données"
+         ],
+         "answerIndex": 1,
+         "explanation": "Chaque identité ne reçoit que les droits indispensables à sa tâche."
+        },
+        {
+         "prompt": "Quel service AWS fournit du stockage objet ?",
+         "options": [
+          "EC2",
+          "S3",
+          "RDS",
+          "VPC"
+         ],
+         "answerIndex": 1,
+         "explanation": "Amazon S3 est le service de stockage objet."
+        },
+        {
+         "prompt": "Pourquoi déployer sur plusieurs zones de disponibilité ?",
+         "options": [
+          "Pour réduire la latence mondiale",
+          "Pour résister à la panne d'un centre de données",
+          "C'est obligatoire",
+          "Pour payer moins cher"
+         ],
+         "answerIndex": 1,
+         "explanation": "Plusieurs zones isolées permettent de continuer à servir si l'une tombe."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Résilience et coûts",
+     "lessons": [
+      {
+       "title": "Haute disponibilité",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Plusieurs zones de disponibilité pour la résilience. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Plusieurs zones de disponibilité pour la résilience",
+          "Le stockage se choisit selon le mode d'accès",
+          "Surveiller les coûts dès le premier jour"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Surveiller avec CloudWatch",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Le stockage se choisit selon le mode d'accès. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Le stockage se choisit selon le mode d'accès. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne",
+          "Le moindre privilège par défaut"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "bash",
+         "snippet": "aws s3api create-bucket --bucket mon-bucket-demo --region eu-west-3 \\\n  --create-bucket-configuration LocationConstraint=eu-west-3",
+         "code": "aws s3api create-bucket --bucket mon-bucket-demo --region eu-west-3 \\\n  --create-bucket-configuration LocationConstraint=eu-west-3"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : plusieurs zones de disponibilité pour la résilience."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Optimiser les coûts",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Surveiller les coûts dès le premier jour. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « AWS : architecte solutions » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Surveiller les coûts dès le premier jour",
+          "Concevoir pour la panne",
+          "Le moindre privilège par défaut"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://docs.aws.amazon.com/fr_fr/"
+        }
+       ]
+      },
+      {
+       "title": "Examen blanc",
+       "type": "quiz",
+       "durationMin": 30,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel service AWS fournit du stockage objet ?",
+         "options": [
+          "EC2",
+          "S3",
+          "RDS",
+          "VPC"
+         ],
+         "answerIndex": 1,
+         "explanation": "Amazon S3 est le service de stockage objet."
+        },
+        {
+         "prompt": "Pourquoi déployer sur plusieurs zones de disponibilité ?",
+         "options": [
+          "Pour réduire la latence mondiale",
+          "Pour résister à la panne d'un centre de données",
+          "C'est obligatoire",
+          "Pour payer moins cher"
+         ],
+         "answerIndex": 1,
+         "explanation": "Plusieurs zones isolées permettent de continuer à servir si l'une tombe."
+        },
+        {
+         "prompt": "Que signifie le principe du moindre privilège ?",
+         "options": [
+          "Donner tous les droits aux administrateurs",
+          "N'accorder que les permissions strictement nécessaires",
+          "Supprimer les comptes inactifs",
+          "Chiffrer toutes les données"
+         ],
+         "answerIndex": 1,
+         "explanation": "Chaque identité ne reçoit que les droits indispensables à sa tâche."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "javascript-moderne",
+   "title": "JavaScript moderne (ES6+)",
+   "subtitle": "Les bases solides du langage du web",
+   "description": "Revoyez JavaScript avec la syntaxe moderne : let et const, fonctions fléchées, déstructuration, modules, promesses et async/await. Un passage obligé avant React ou Node.js.",
+   "category": "Développement web",
+   "level": "beginner",
+   "tags": [
+    "JavaScript",
+    "ES6",
+    "Frontend"
+   ],
+   "objectives": [
+    "Utiliser la syntaxe ES6+ au quotidien",
+    "Comprendre la portée et les fermetures",
+    "Écrire du code asynchrone lisible avec async/await",
+    "Organiser son code en modules"
+   ],
+   "priceEur": null,
+   "status": "published",
+   "instructor": "u-marc",
+   "cover": "/images/courses/javascript-moderne.svg",
+   "rating": 4.7,
+   "reviewCount": 4102,
+   "createdDaysAgo": 620,
+   "publishedDaysAgo": 602,
+   "modules": [
+    {
+     "title": "Syntaxe moderne",
+     "lessons": [
+      {
+       "title": "let, const et la portée",
+       "type": "video",
+       "durationMin": 15,
+       "summary": "const par défaut, let si la variable change. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "const par défaut, let si la variable change",
+          "Les fonctions fléchées n'ont pas leur propre this",
+          "async/await rend l'asynchrone séquentiel à lire"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Fonctions fléchées",
+       "type": "video",
+       "durationMin": 15,
+       "summary": "Les fonctions fléchées n'ont pas leur propre this. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Les fonctions fléchées n'ont pas leur propre this",
+          "async/await rend l'asynchrone séquentiel à lire",
+          "Un module expose une interface claire"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Déstructuration et spread",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "async/await rend l'asynchrone séquentiel à lire. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "async/await rend l'asynchrone séquentiel à lire. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un module expose une interface claire",
+          "Toujours gérer les erreurs des promesses",
+          "const par défaut, let si la variable change"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "javascript",
+         "snippet": "const charger = async (url) => {\n  const reponse = await fetch(url);\n  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);\n  return reponse.json();\n};",
+         "code": "const charger = async (url) => {\n  const reponse = await fetch(url);\n  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);\n  return reponse.json();\n};"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : les fonctions fléchées n'ont pas leur propre this."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : syntaxe",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quelle est la différence entre `let` et `const` ?",
+         "options": [
+          "Aucune",
+          "Une variable `const` ne peut pas être réaffectée",
+          "`let` est global",
+          "`const` ne fonctionne qu'avec des nombres"
+         ],
+         "answerIndex": 1,
+         "explanation": "`const` interdit la réaffectation (l'objet référencé peut toutefois être modifié)."
+        },
+        {
+         "prompt": "Que renvoie une fonction déclarée `async` ?",
+         "options": [
+          "Une valeur",
+          "Une promesse",
+          "Un callback",
+          "undefined"
+         ],
+         "answerIndex": 1,
+         "explanation": "Une fonction `async` renvoie toujours une promesse."
+        },
+        {
+         "prompt": "Que fait `const { a } = objet` ?",
+         "options": [
+          "Crée un objet",
+          "Extrait la propriété `a` dans une variable",
+          "Supprime `a`",
+          "Copie l'objet"
+         ],
+         "answerIndex": 1,
+         "explanation": "C'est la déstructuration : la propriété `a` est copiée dans une constante du même nom."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Asynchrone",
+     "lessons": [
+      {
+       "title": "Promesses",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Toujours gérer les erreurs des promesses. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Toujours gérer les erreurs des promesses",
+          "const par défaut, let si la variable change",
+          "Les fonctions fléchées n'ont pas leur propre this"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "async / await",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "const par défaut, let si la variable change. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "const par défaut, let si la variable change",
+          "Les fonctions fléchées n'ont pas leur propre this",
+          "async/await rend l'asynchrone séquentiel à lire"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : appeler une API",
+       "type": "exercise",
+       "durationMin": 35,
+       "summary": "Les fonctions fléchées n'ont pas leur propre this. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : appeler une API »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : les fonctions fléchées n'ont pas leur propre this."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Gérer les erreurs",
+       "type": "reading",
+       "durationMin": 15,
+       "summary": "async/await rend l'asynchrone séquentiel à lire. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "async/await rend l'asynchrone séquentiel à lire. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un module expose une interface claire",
+          "Toujours gérer les erreurs des promesses",
+          "const par défaut, let si la variable change"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "javascript",
+         "snippet": "const charger = async (url) => {\n  const reponse = await fetch(url);\n  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);\n  return reponse.json();\n};",
+         "code": "const charger = async (url) => {\n  const reponse = await fetch(url);\n  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);\n  return reponse.json();\n};"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : les fonctions fléchées n'ont pas leur propre this."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Organiser son code",
+     "lessons": [
+      {
+       "title": "Modules ES",
+       "type": "video",
+       "durationMin": 15,
+       "summary": "Un module expose une interface claire. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un module expose une interface claire",
+          "Toujours gérer les erreurs des promesses",
+          "const par défaut, let si la variable change"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Classes et prototypes",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Toujours gérer les erreurs des promesses. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « JavaScript moderne (ES6+) » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Toujours gérer les erreurs des promesses. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "const par défaut, let si la variable change",
+          "Les fonctions fléchées n'ont pas leur propre this",
+          "async/await rend l'asynchrone séquentiel à lire"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "javascript",
+         "snippet": "const charger = async (url) => {\n  const reponse = await fetch(url);\n  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);\n  return reponse.json();\n};",
+         "code": "const charger = async (url) => {\n  const reponse = await fetch(url);\n  if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);\n  return reponse.json();\n};"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : un module expose une interface claire."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : mini-application",
+       "type": "exercise",
+       "durationMin": 45,
+       "summary": "const par défaut, let si la variable change. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : mini-application »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : const par défaut, let si la variable change."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://developer.mozilla.org/fr/docs/Web/JavaScript/Guide"
+        }
+       ]
+      },
+      {
+       "title": "Quiz final",
+       "type": "quiz",
+       "durationMin": 15,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Que fait `const { a } = objet` ?",
+         "options": [
+          "Crée un objet",
+          "Extrait la propriété `a` dans une variable",
+          "Supprime `a`",
+          "Copie l'objet"
+         ],
+         "answerIndex": 1,
+         "explanation": "C'est la déstructuration : la propriété `a` est copiée dans une constante du même nom."
+        },
+        {
+         "prompt": "Quelle est la différence entre `let` et `const` ?",
+         "options": [
+          "Aucune",
+          "Une variable `const` ne peut pas être réaffectée",
+          "`let` est global",
+          "`const` ne fonctionne qu'avec des nombres"
+         ],
+         "answerIndex": 1,
+         "explanation": "`const` interdit la réaffectation (l'objet référencé peut toutefois être modifié)."
+        },
+        {
+         "prompt": "Que renvoie une fonction déclarée `async` ?",
+         "options": [
+          "Une valeur",
+          "Une promesse",
+          "Un callback",
+          "undefined"
+         ],
+         "answerIndex": 1,
+         "explanation": "Une fonction `async` renvoie toujours une promesse."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "cybersecurite-intro",
+   "title": "Introduction à la cybersécurité",
+   "subtitle": "Comprendre les menaces et adopter les bons réflexes",
+   "description": "Découvrez les principales menaces (hameçonnage, rançongiciels, failles applicatives) et les mesures qui protègent réellement : mots de passe, authentification forte, mises à jour et sauvegardes.",
+   "category": "Cybersécurité",
+   "level": "beginner",
+   "tags": [
+    "Sécurité",
+    "OWASP",
+    "Bonnes pratiques"
+   ],
+   "objectives": [
+    "Reconnaître une tentative d'hameçonnage",
+    "Choisir une politique de mots de passe efficace",
+    "Comprendre les failles web les plus courantes",
+    "Mettre en place une stratégie de sauvegarde"
+   ],
+   "priceEur": null,
+   "status": "published",
+   "instructor": "u-anne",
+   "cover": "/images/courses/cybersecurite-intro.svg",
+   "rating": 4.8,
+   "reviewCount": 2210,
+   "createdDaysAgo": 500,
+   "publishedDaysAgo": 482,
+   "modules": [
+    {
+     "title": "Panorama des menaces",
+     "lessons": [
+      {
+       "title": "Pourquoi la cybersécurité nous concerne tous",
+       "type": "video",
+       "durationMin": 12,
+       "summary": "L'authentification forte bloque la majorité des prises de compte. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Introduction à la cybersécurité » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "L'authentification forte bloque la majorité des prises de compte",
+          "Les mises à jour corrigent des failles connues",
+          "Une sauvegarde non testée n'est pas une sauvegarde"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      },
+      {
+       "title": "Hameçonnage et ingénierie sociale",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Les mises à jour corrigent des failles connues. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Introduction à la cybersécurité » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Les mises à jour corrigent des failles connues",
+          "Une sauvegarde non testée n'est pas une sauvegarde",
+          "Vérifier l'expéditeur avant de cliquer"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : menaces",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel signe doit alerter dans un e-mail ?",
+         "options": [
+          "Une urgence inhabituelle et un lien vers une adresse inconnue",
+          "Un logo connu",
+          "Une signature",
+          "Une pièce jointe PDF de votre banque attendue"
+         ],
+         "answerIndex": 0,
+         "explanation": "L'urgence et les liens suspects sont les marqueurs classiques de l'hameçonnage."
+        },
+        {
+         "prompt": "Quelle mesure protège le mieux un compte contre le vol de mot de passe ?",
+         "options": [
+          "Un mot de passe plus court",
+          "L'authentification multifacteur",
+          "Changer de navigateur",
+          "Désactiver les mises à jour"
+         ],
+         "answerIndex": 1,
+         "explanation": "Avec un second facteur, un mot de passe volé ne suffit plus."
+        },
+        {
+         "prompt": "Qu'est-ce que la règle de sauvegarde 3-2-1 ?",
+         "options": [
+          "3 copies, 2 supports différents, 1 copie hors site",
+          "3 mots de passe, 2 comptes, 1 administrateur",
+          "3 serveurs, 2 pare-feu, 1 antivirus",
+          "Sauvegarder 3 fois par jour"
+         ],
+         "answerIndex": 0,
+         "explanation": "Trois copies sur deux supports, dont une hors site, limitent le risque de tout perdre."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Se protéger",
+     "lessons": [
+      {
+       "title": "Mots de passe et authentification forte",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Vérifier l'expéditeur avant de cliquer. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Introduction à la cybersécurité » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Vérifier l'expéditeur avant de cliquer. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Ne jamais faire confiance aux données saisies",
+          "L'authentification forte bloque la majorité des prises de compte",
+          "Les mises à jour corrigent des failles connues"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : une sauvegarde non testée n'est pas une sauvegarde."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      },
+      {
+       "title": "Mises à jour et sauvegardes",
+       "type": "video",
+       "durationMin": 18,
+       "summary": "Ne jamais faire confiance aux données saisies. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Introduction à la cybersécurité » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Ne jamais faire confiance aux données saisies",
+          "L'authentification forte bloque la majorité des prises de compte",
+          "Les mises à jour corrigent des failles connues"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : audit de vos comptes",
+       "type": "exercise",
+       "durationMin": 30,
+       "summary": "L'authentification forte bloque la majorité des prises de compte. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : audit de vos comptes »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : l'authentification forte bloque la majorité des prises de compte."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Sécurité des applications",
+     "lessons": [
+      {
+       "title": "Le Top 10 OWASP",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Les mises à jour corrigent des failles connues. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Introduction à la cybersécurité » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Les mises à jour corrigent des failles connues",
+          "Une sauvegarde non testée n'est pas une sauvegarde",
+          "Vérifier l'expéditeur avant de cliquer"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      },
+      {
+       "title": "Valider les entrées",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Une sauvegarde non testée n'est pas une sauvegarde. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Introduction à la cybersécurité » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Une sauvegarde non testée n'est pas une sauvegarde. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Vérifier l'expéditeur avant de cliquer",
+          "Ne jamais faire confiance aux données saisies",
+          "L'authentification forte bloque la majorité des prises de compte"
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : les mises à jour corrigent des failles connues."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://cyber.gouv.fr/bonnes-pratiques-protegez-vous"
+        }
+       ]
+      },
+      {
+       "title": "Quiz final",
+       "type": "quiz",
+       "durationMin": 15,
+       "summary": "Vérifiez vos acquis avec 3 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Quel signe doit alerter dans un e-mail ?",
+         "options": [
+          "Une urgence inhabituelle et un lien vers une adresse inconnue",
+          "Un logo connu",
+          "Une signature",
+          "Une pièce jointe PDF de votre banque attendue"
+         ],
+         "answerIndex": 0,
+         "explanation": "L'urgence et les liens suspects sont les marqueurs classiques de l'hameçonnage."
+        },
+        {
+         "prompt": "Quelle mesure protège le mieux un compte contre le vol de mot de passe ?",
+         "options": [
+          "Un mot de passe plus court",
+          "L'authentification multifacteur",
+          "Changer de navigateur",
+          "Désactiver les mises à jour"
+         ],
+         "answerIndex": 1,
+         "explanation": "Avec un second facteur, un mot de passe volé ne suffit plus."
+        },
+        {
+         "prompt": "Qu'est-ce que la règle de sauvegarde 3-2-1 ?",
+         "options": [
+          "3 copies, 2 supports différents, 1 copie hors site",
+          "3 mots de passe, 2 comptes, 1 administrateur",
+          "3 serveurs, 2 pare-feu, 1 antivirus",
+          "Sauvegarder 3 fois par jour"
+         ],
+         "answerIndex": 0,
+         "explanation": "Trois copies sur deux supports, dont une hors site, limitent le risque de tout perdre."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "deep-learning",
+   "title": "Deep learning avec PyTorch",
+   "subtitle": "Réseaux de neurones, de la théorie à l'entraînement",
+   "description": "Construisez et entraînez vos propres réseaux de neurones avec PyTorch : perceptron, rétropropagation, réseaux convolutifs et bonnes pratiques d'entraînement.",
+   "category": "Intelligence artificielle",
+   "level": "advanced",
+   "tags": [
+    "Deep learning",
+    "PyTorch",
+    "Python"
+   ],
+   "objectives": [
+    "Comprendre la rétropropagation",
+    "Entraîner un réseau avec PyTorch",
+    "Construire un réseau convolutif"
+   ],
+   "priceEur": 89,
+   "status": "draft",
+   "instructor": "u-jean",
+   "cover": "/images/courses/deep-learning.svg",
+   "rating": 0,
+   "reviewCount": 0,
+   "createdDaysAgo": 20,
+   "publishedDaysAgo": null,
+   "modules": [
+    {
+     "title": "Réseaux de neurones",
+     "lessons": [
+      {
+       "title": "Du perceptron au réseau profond",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Normaliser les entrées. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Deep learning avec PyTorch » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Normaliser les entrées",
+          "Surveiller la perte de validation",
+          "Commencer petit puis agrandir"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://pytorch.org/tutorials/"
+        }
+       ]
+      },
+      {
+       "title": "La rétropropagation",
+       "type": "reading",
+       "durationMin": 30,
+       "summary": "Surveiller la perte de validation. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Deep learning avec PyTorch » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Surveiller la perte de validation. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Commencer petit puis agrandir",
+          "Normaliser les entrées",
+          "Surveiller la perte de validation"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "import torch.nn as nn\n\nmodele = nn.Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))",
+         "code": "import torch.nn as nn\n\nmodele = nn.Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : commencer petit puis agrandir."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://pytorch.org/tutorials/"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : bases",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 1 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Que calcule la rétropropagation ?",
+         "options": [
+          "Les prédictions",
+          "Les gradients de la perte par rapport aux poids",
+          "Le taux d'apprentissage",
+          "La taille du lot"
+         ],
+         "answerIndex": 1,
+         "explanation": "Elle applique la dérivation en chaîne pour obtenir le gradient de chaque poids."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "PyTorch en pratique",
+     "lessons": [
+      {
+       "title": "Tenseurs et autograd",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Normaliser les entrées. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Deep learning avec PyTorch » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Normaliser les entrées",
+          "Surveiller la perte de validation",
+          "Commencer petit puis agrandir"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://pytorch.org/tutorials/"
+        }
+       ]
+      },
+      {
+       "title": "Boucle d'entraînement",
+       "type": "video",
+       "durationMin": 35,
+       "summary": "Surveiller la perte de validation. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Deep learning avec PyTorch » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Surveiller la perte de validation",
+          "Commencer petit puis agrandir",
+          "Normaliser les entrées"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://pytorch.org/tutorials/"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : classifier des chiffres",
+       "type": "exercise",
+       "durationMin": 60,
+       "summary": "Commencer petit puis agrandir. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : classifier des chiffres »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : commencer petit puis agrandir."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://pytorch.org/tutorials/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "nlp-avance",
+   "title": "Traitement du langage naturel",
+   "subtitle": "Des embeddings aux modèles de langage",
+   "description": "Explorez le traitement automatique du langage : prétraitement, représentations vectorielles, classification de textes et utilisation de modèles de langage pré-entraînés.",
+   "category": "Intelligence artificielle",
+   "level": "advanced",
+   "tags": [
+    "NLP",
+    "Transformers",
+    "Python"
+   ],
+   "objectives": [
+    "Prétraiter un corpus de textes",
+    "Représenter des mots par des vecteurs",
+    "Adapter un modèle pré-entraîné à une tâche"
+   ],
+   "priceEur": 89,
+   "status": "review",
+   "instructor": "u-jean",
+   "cover": "/images/courses/nlp-avance.svg",
+   "rating": 0,
+   "reviewCount": 0,
+   "createdDaysAgo": 20,
+   "publishedDaysAgo": null,
+   "modules": [
+    {
+     "title": "Préparer le texte",
+     "lessons": [
+      {
+       "title": "Tokenisation et normalisation",
+       "type": "video",
+       "durationMin": 20,
+       "summary": "Un bon prétraitement simplifie tout le reste. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Traitement du langage naturel » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un bon prétraitement simplifie tout le reste",
+          "Le contexte change le sens",
+          "Évaluer sur des données réalistes"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      },
+      {
+       "title": "Représentations vectorielles",
+       "type": "reading",
+       "durationMin": 25,
+       "summary": "Le contexte change le sens. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Traitement du langage naturel » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Le contexte change le sens. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Évaluer sur des données réalistes",
+          "Un bon prétraitement simplifie tout le reste",
+          "Le contexte change le sens"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "from transformers import pipeline\n\nclassifieur = pipeline(\"sentiment-analysis\")\nprint(classifieur(\"Ce cours est vraiment clair !\"))",
+         "code": "from transformers import pipeline\n\nclassifieur = pipeline(\"sentiment-analysis\")\nprint(classifieur(\"Ce cours est vraiment clair !\"))"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : évaluer sur des données réalistes."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      },
+      {
+       "title": "Quiz : prétraitement",
+       "type": "quiz",
+       "durationMin": 10,
+       "summary": "Vérifiez vos acquis avec 1 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Qu'est-ce qu'un embedding ?",
+         "options": [
+          "Une image",
+          "Une représentation vectorielle d'un mot ou d'un texte",
+          "Un fichier compressé",
+          "Une règle de grammaire"
+         ],
+         "answerIndex": 1,
+         "explanation": "Un embedding place mots ou phrases dans un espace vectoriel où la proximité reflète le sens."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    },
+    {
+     "title": "Modèles",
+     "lessons": [
+      {
+       "title": "Classification de textes",
+       "type": "video",
+       "durationMin": 30,
+       "summary": "Un bon prétraitement simplifie tout le reste. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Traitement du langage naturel » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Un bon prétraitement simplifie tout le reste",
+          "Le contexte change le sens",
+          "Évaluer sur des données réalistes"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      },
+      {
+       "title": "Les transformers",
+       "type": "video",
+       "durationMin": 35,
+       "summary": "Le contexte change le sens. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Traitement du langage naturel » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le contexte change le sens",
+          "Évaluer sur des données réalistes",
+          "Un bon prétraitement simplifie tout le reste"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      },
+      {
+       "title": "Exercice : analyse de sentiment",
+       "type": "exercise",
+       "durationMin": 50,
+       "summary": "Évaluer sur des données réalistes. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Mettez en pratique ce que vous avez vu dans ce module : « Exercice : analyse de sentiment »."
+        },
+        {
+         "type": "heading",
+         "text": "Consignes"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Lisez l'énoncé en entier avant de commencer.",
+          "Rédigez votre réponse dans la zone prévue, en expliquant votre démarche.",
+          "Comparez ensuite avec les points clés de la correction."
+         ]
+        },
+        {
+         "type": "callout",
+         "text": "Critère de réussite : évaluer sur des données réalistes."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Mise en production",
+     "lessons": [
+      {
+       "title": "Évaluer un modèle de langage",
+       "type": "reading",
+       "durationMin": 20,
+       "summary": "Un bon prétraitement simplifie tout le reste. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Traitement du langage naturel » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "L'essentiel"
+        },
+        {
+         "type": "paragraph",
+         "text": "Un bon prétraitement simplifie tout le reste. Gardez ce principe en tête : il revient dans toutes les situations pratiques du cours."
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le contexte change le sens",
+          "Évaluer sur des données réalistes",
+          "Un bon prétraitement simplifie tout le reste"
+         ]
+        },
+        {
+         "type": "heading",
+         "text": "Exemple"
+        },
+        {
+         "type": "code",
+         "language": "python",
+         "snippet": "from transformers import pipeline\n\nclassifieur = pipeline(\"sentiment-analysis\")\nprint(classifieur(\"Ce cours est vraiment clair !\"))",
+         "code": "from transformers import pipeline\n\nclassifieur = pipeline(\"sentiment-analysis\")\nprint(classifieur(\"Ce cours est vraiment clair !\"))"
+        },
+        {
+         "type": "callout",
+         "text": "À retenir : le contexte change le sens."
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      },
+      {
+       "title": "Déployer un modèle",
+       "type": "video",
+       "durationMin": 25,
+       "summary": "Le contexte change le sens. Cette leçon vous montre comment l'appliquer.",
+       "content": [
+        {
+         "type": "paragraph",
+         "text": "Cette leçon du cours « Traitement du langage naturel » s'appuie sur un exemple concret que vous pourrez reproduire pas à pas."
+        },
+        {
+         "type": "heading",
+         "text": "Points clés"
+        },
+        {
+         "type": "list",
+         "items": [
+          "Le contexte change le sens",
+          "Évaluer sur des données réalistes",
+          "Un bon prétraitement simplifie tout le reste"
+         ]
+        }
+       ],
+       "quiz": [],
+       "resources": [
+        {
+         "name": "Support de cours (PDF)",
+         "kind": "pdf",
+         "url": "/demo-resources/support-de-cours.pdf"
+        },
+        {
+         "name": "Code source des exemples",
+         "kind": "zip",
+         "url": "/demo-resources/exemples.zip"
+        },
+        {
+         "name": "Documentation officielle",
+         "kind": "link",
+         "url": "https://huggingface.co/learn/nlp-course/fr/chapter1/1"
+        }
+       ]
+      },
+      {
+       "title": "Quiz final",
+       "type": "quiz",
+       "durationMin": 15,
+       "summary": "Vérifiez vos acquis avec 1 questions. Il faut au moins 70 % de bonnes réponses pour valider la leçon.",
+       "content": [],
+       "quiz": [
+        {
+         "prompt": "Qu'est-ce qu'un embedding ?",
+         "options": [
+          "Une image",
+          "Une représentation vectorielle d'un mot ou d'un texte",
+          "Un fichier compressé",
+          "Une règle de grammaire"
+         ],
+         "answerIndex": 1,
+         "explanation": "Un embedding place mots ou phrases dans un espace vectoriel où la proximité reflète le sens."
+        }
+       ],
+       "resources": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
