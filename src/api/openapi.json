@@ -899,10 +899,134 @@
           }
         }
       }
+    },
+    "/api/v1/me/courses/{course_ref}/lessons/{lesson_id}/completion": {
+      "put": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Set Completion",
+        "operationId": "set_completion_api_v1_me_courses__course_ref__lessons__lesson_id__completion_put",
+        "parameters": [
+          {
+            "name": "course_ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Ref"
+            }
+          },
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CompletionIn": {
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "title": "Completed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "completed"
+        ],
+        "title": "CompletionIn"
+      },
+      "CompletionOut": {
+        "properties": {
+          "progress": {
+            "type": "integer",
+            "title": "Progress"
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed"
+          },
+          "nextLessonId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextlessonid"
+          },
+          "courseCompleted": {
+            "type": "boolean",
+            "title": "Coursecompleted"
+          },
+          "certificateId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Certificateid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "progress",
+          "completed",
+          "courseCompleted"
+        ],
+        "title": "CompletionOut"
+      },
       "CourseCardOut": {
         "properties": {
           "course": {
@@ -1362,6 +1486,26 @@
         ],
         "title": "EnrollmentOut"
       },
+      "ExportActivityOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "day",
+          "minutes"
+        ],
+        "title": "ExportActivityOut"
+      },
       "ExportEnrollmentOut": {
         "properties": {
           "courseId": {
@@ -1446,6 +1590,19 @@
             },
             "type": "array",
             "title": "Enrollments",
+            "default": []
+          },
+          "completedLessons": {
+            "type": "integer",
+            "title": "Completedlessons",
+            "default": 0
+          },
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ExportActivityOut"
+            },
+            "type": "array",
+            "title": "Activity",
             "default": []
           }
         },

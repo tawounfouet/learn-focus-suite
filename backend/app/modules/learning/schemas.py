@@ -92,3 +92,17 @@ class QuizAttemptOut(CamelModel):
     score: int
     total: int
     results: list[QuizResultOut]
+
+
+class CompletionIn(CamelModel):
+    completed: bool
+
+
+class CompletionOut(CamelModel):
+    progress: int
+    completed: int
+    next_lesson_id: uuid.UUID | None = None
+    # Vrai seulement à l'instant où le cours vient d'être terminé.
+    course_completed: bool
+    # Certificat émis à l'achèvement : jalon J2, lot 4.
+    certificate_id: uuid.UUID | None = None

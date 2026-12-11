@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import Select, and_, func, or_, select
-from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -29,7 +28,7 @@ from app.modules.catalog.schemas import (
     PublicUserOut,
 )
 from app.modules.identity.models import User, UserRole
-from app.modules.learning.models import Enrollment, EnrollmentStatus
+from app.modules.learning.models import Enrollment, EnrollmentStatus, LessonProgress
 
 DEFAULT_COVER = "/images/courses/default.svg"
 MIN_REVIEWS_FOR_RATING = 3  # R12 : pas de note moyenne affichée en dessous
@@ -116,21 +115,65 @@ def learner_count_subquery() -> Select[uuid.UUID, int]:
     )
 
 
-def progress_fields(enrollment: Enrollment | None, lesson_ids: list[uuid.UUID]) -> dict[str, object]:
-    """`LearnerProgress`. La validation des leçons arrive au lot 3 du jalon J2 : d'ici là, aucune
-    leçon n'est terminée et la suivante est la première du cours."""
+def progress_fields(
+    enrollment: Enrollment | None,
+    lesson_ids: list[uuid.UUID],
+    completed_ids: frozenset[uuid.UUID] | set[uuid.UUID] = frozenset(),
+) -> dict[str, object]:
+    """`LearnerProgress` : progression arrondie au pourcentage, leçons terminées, prochaine leçon
+    (la première non terminée dans l'ordre de lecture ; la première du cours sinon)."""
+    next_id = next((i for i in lesson_ids if i not in completed_ids), lesson_ids[0] if lesson_ids else None)
     if enrollment is None or enrollment.status is not EnrollmentStatus.ACTIVE:
-        return {
-            "enrollment": None,
-            "progress": 0,
-            "completed": 0,
-            "next_lesson_id": lesson_ids[0] if lesson_ids else None,
-        }
+        return {"enrollment": None, "progress": 0, "completed": 0, "next_lesson_id": next_id}
+    done = sum(1 for i in lesson_ids if i in completed_ids)
     return {
         "enrollment": enrollment_out(enrollment),
-        "progress": 0,
-        "completed": 0,
-        "next_lesson_id": lesson_ids[0] if lesson_ids else None,
+        "progress": round(done * 100 / len(lesson_ids)) if lesson_ids else 0,
+        "completed": done,
+        "next_lesson_id": next_id,
+    }
+
+
+async def lesson_orders(db: AsyncSession, course_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """Leçons de chaque cours, dans l'ordre de lecture."""
+    rows = await db.execute(
+        select(Lesson.course_id, Lesson.id)
+        .join(Module, Module.id == Lesson.module_id)
+        .where(Lesson.course_id.in_(course_ids))
+        .order_by(Lesson.course_id, Module.position, Lesson.position)
+    )
+    orders: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for course_id, lesson_id in rows.all():
+        orders.setdefault(course_id, []).append(lesson_id)
+    return orders
+
+
+async def completed_lessons(
+    db: AsyncSession, enrollment_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, set[uuid.UUID]]:
+    """Leçons terminées de chaque inscription."""
+    rows = await db.execute(
+        select(LessonProgress.enrollment_id, LessonProgress.lesson_id).where(
+            LessonProgress.enrollment_id.in_(enrollment_ids)
+        )
+    )
+    done: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for enrollment_id, lesson_id in rows.all():
+        done.setdefault(enrollment_id, set()).add(lesson_id)
+    return done
+
+
+async def progress_by_course(
+    db: AsyncSession, enrollments: list[Enrollment]
+) -> dict[uuid.UUID, dict[str, object]]:
+    """`LearnerProgress` de plusieurs inscriptions en deux requêtes (listes de cours)."""
+    if not enrollments:
+        return {}
+    orders = await lesson_orders(db, [e.course_id for e in enrollments])
+    done = await completed_lessons(db, [e.id for e in enrollments])
+    return {
+        e.course_id: progress_fields(e, orders.get(e.course_id, []), done.get(e.id, set()))
+        for e in enrollments
     }
 
 
@@ -312,7 +355,7 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User |
     has_more = len(rows) > filters.limit
     page = rows[: filters.limit]
     enrollments: dict[uuid.UUID, Enrollment] = {}
-    first_lessons: dict[uuid.UUID, uuid.UUID] = {}
+    progress: dict[uuid.UUID, dict[str, object]] = {}
     if viewer is not None and page:
         course_ids = [row[0].id for row in page]
         enrollments = {
@@ -323,8 +366,7 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User |
                 )
             )
         }
-        if enrollments:
-            first_lessons = await first_lesson_ids(db, list(enrollments))
+        progress = await progress_by_course(db, list(enrollments.values()))
     items = [
         CourseCardOut(
             course=course_out(course),
@@ -332,10 +374,7 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User |
             lesson_count=count,
             duration_min=minutes,
             learner_count=learner_count,
-            **progress_fields(
-                enrollments.get(course.id),
-                [first_lessons[course.id]] if course.id in first_lessons else [],
-            ),
+            **progress.get(course.id, progress_fields(None, [])),
         )
         for course, instructor, count, minutes, learner_count in page
     ]
@@ -365,17 +404,6 @@ async def ordered_lessons(db: AsyncSession, course_id: uuid.UUID) -> list[Lesson
     )
 
 
-async def first_lesson_ids(db: AsyncSession, course_ids: list[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
-    rows = await db.execute(
-        select(Lesson.course_id, Lesson.id)
-        .join(Module, Module.id == Lesson.module_id)
-        .where(Lesson.course_id.in_(course_ids))
-        .order_by(Lesson.course_id, Module.position, Lesson.position)
-        .ext(distinct_on(Lesson.course_id))
-    )
-    return {course_id: lesson_id for course_id, lesson_id in rows.all()}
-
-
 async def learner_count(db: AsyncSession, course_id: uuid.UUID) -> int:
     count = await db.scalar(
         select(func.count())
@@ -398,6 +426,12 @@ async def get_course_detail(db: AsyncSession, id_or_slug: str, viewer: User | No
         await db.scalars(select(Module).where(Module.course_id == course.id).order_by(Module.position))
     ).all()
     lessons = await ordered_lessons(db, course.id)
+    active = enrollment is not None and enrollment.status is EnrollmentStatus.ACTIVE
+    done = (
+        (await completed_lessons(db, [enrollment.id])).get(enrollment.id, set())
+        if active and enrollment
+        else set()
+    )
     by_module: dict[uuid.UUID, list[Lesson]] = {}
     for lesson in lessons:
         by_module.setdefault(lesson.module_id, []).append(lesson)
@@ -414,6 +448,7 @@ async def get_course_detail(db: AsyncSession, id_or_slug: str, viewer: User | No
                     type=lesson.type,
                     access=lesson.access,
                     duration_min=lesson.duration_min,
+                    completed=lesson.id in done,
                 )
                 for lesson in by_module.get(m.id, [])
             ],
@@ -427,7 +462,7 @@ async def get_course_detail(db: AsyncSession, id_or_slug: str, viewer: User | No
         lesson_count=len(lesson_ids),
         duration_min=sum(m.duration_min for m in module_views),
         learner_count=await learner_count(db, course.id),
-        **progress_fields(enrollment, lesson_ids),
+        **progress_fields(enrollment, lesson_ids, done),
         modules=module_views,
         lesson_ids=lesson_ids,
     )

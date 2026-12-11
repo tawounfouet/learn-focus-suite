@@ -494,7 +494,7 @@ Réponse 200 : `(CourseSummary & LearnerProgress)[]`, inscriptions actives uniqu
   certificateId?: string }
 ```
 
-Effets (R5, R6) : ajoute les minutes de la leçon au jour local de l'utilisateur à la première validation ; émet le certificat une seule fois quand toutes les leçons sont terminées. Décocher une leçon efface `completedAt` mais conserve le certificat.
+Effets (R5, R6) : ajoute les minutes de la leçon au jour local de l'utilisateur à la première validation ; émet le certificat une seule fois quand toutes les leçons sont terminées. Décocher une leçon efface `completedAt` mais conserve le certificat. Accès : inscrit actif (`forbidden` sinon) ; une leçon d'un autre cours donne `not_found`. Deux validations simultanées ne terminent le cours qu'une fois (verrou sur l'inscription). Le certificat arrive au lot 4 du jalon J2 : d'ici là, `certificateId` est absent.
 
 ### `PUT /me/courses/{id}/last-lesson`
 

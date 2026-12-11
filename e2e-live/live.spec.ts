@@ -84,6 +84,9 @@ test("apprenant : inscription gratuite, leçon, quiz corrigé par le serveur, me
 
   // Inscription (déjà faite si la base a servi à un passage précédent).
   const enrollButton = page.getByRole("button", { name: "S'inscrire gratuitement" });
+  await expect(
+    enrollButton.or(page.getByRole("link", { name: /Commencer le cours|Reprendre le cours/ })),
+  ).toBeVisible();
   if (await enrollButton.isVisible()) {
     await enrollButton.click();
     await expect(page.getByText("Inscription confirmée")).toBeVisible();
@@ -116,6 +119,55 @@ test("apprenant : inscription gratuite, leçon, quiz corrigé par le serveur, me
 
   await page.goto("/my-courses");
   await expect(page.getByText("JavaScript moderne").first()).toBeVisible();
+});
+
+test("progression : leçon terminée, enregistrée par le serveur, puis décochée", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/cybersecurite-intro");
+  const enrollButton = page.getByRole("button", { name: "S'inscrire gratuitement" });
+  const startLink = page.getByRole("link", { name: /Commencer le cours|Reprendre le cours|Revoir le cours/ });
+  await expect(enrollButton.or(startLink)).toBeVisible();
+  if (await enrollButton.isVisible()) await enrollButton.click();
+  await expect(startLink).toBeVisible();
+
+  // Toujours la même leçon (vidéo, première du cours), quel que soit l'état laissé par un passage précédent.
+  await page.getByRole("link", { name: /^Pourquoi la cybersécurité nous concerne tous/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Pourquoi la cybersécurité nous concerne tous" }),
+  ).toBeVisible();
+  const lessonUrl = page.url();
+  const done = page.getByRole("button", { name: "Terminée", exact: true });
+  const markDone = page.getByRole("button", { name: "Marquer comme terminée" });
+  await expect(done.or(markDone)).toBeVisible();
+  const saved = () =>
+    page.waitForResponse((r) => r.url().endsWith("/completion") && r.request().method() === "PUT" && r.ok());
+  if (await done.isVisible()) {
+    const unchecked = saved();
+    await done.click();
+    await unchecked;
+    await expect(markDone).toBeEnabled();
+  }
+  const counter = page.getByText(/^\d+\/9 leçons$/);
+  const before = Number((await counter.textContent())?.split("/")[0]);
+
+  // Valider passe à la leçon suivante.
+  const checked = saved();
+  await markDone.click();
+  await checked;
+  await expect(page.getByText("Leçon terminée")).toBeVisible();
+  await expect(page).not.toHaveURL(lessonUrl);
+
+  // Enregistrée côté serveur : visible après rechargement de la leçon.
+  await page.goto(lessonUrl);
+  await expect(done).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(`${before + 1}/9 leçons`, { exact: true })).toBeVisible();
+
+  const unchecked = saved();
+  await done.click();
+  await unchecked;
+  await expect(markDone).toBeVisible();
+  await expect(page.getByText(`${before}/9 leçons`, { exact: true })).toBeVisible();
 });
 
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {

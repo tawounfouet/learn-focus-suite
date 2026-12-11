@@ -329,10 +329,45 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/me/courses/{course_ref}/lessons/{lesson_id}/completion": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Completion */
+    put: operations["set_completion_api_v1_me_courses__course_ref__lessons__lesson_id__completion_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** CompletionIn */
+    CompletionIn: {
+      /** Completed */
+      completed: boolean;
+    };
+    /** CompletionOut */
+    CompletionOut: {
+      /** Progress */
+      progress: number;
+      /** Completed */
+      completed: number;
+      /** Nextlessonid */
+      nextLessonId?: string | null;
+      /** Coursecompleted */
+      courseCompleted: boolean;
+      /** Certificateid */
+      certificateId?: string | null;
+    };
     /**
      * CourseCardOut
      * @description `CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit.
@@ -521,6 +556,16 @@ export interface components {
       /** Lastlessonid */
       lastLessonId?: string | null;
     };
+    /** ExportActivityOut */
+    ExportActivityOut: {
+      /**
+       * Day
+       * Format: date
+       */
+      day: string;
+      /** Minutes */
+      minutes: number;
+    };
     /** ExportEnrollmentOut */
     ExportEnrollmentOut: {
       /**
@@ -565,6 +610,16 @@ export interface components {
        * @default []
        */
       enrollments?: components["schemas"]["ExportEnrollmentOut"][];
+      /**
+       * Completedlessons
+       * @default 0
+       */
+      completedLessons?: number;
+      /**
+       * Activity
+       * @default []
+       */
+      activity?: components["schemas"]["ExportActivityOut"][];
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1602,6 +1657,42 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["QuizAttemptOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_completion_api_v1_me_courses__course_ref__lessons__lesson_id__completion_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_ref: string;
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompletionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CompletionOut"];
         };
       };
       /** @description Validation Error */

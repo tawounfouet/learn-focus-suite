@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.captcha import verify_captcha
 from app.core.config import get_settings
@@ -19,6 +19,7 @@ from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
 from app.modules.identity.schemas import (
     DeleteMeIn,
+    ExportActivityOut,
     ExportEnrollmentOut,
     ExportOut,
     LoginIn,
@@ -31,7 +32,7 @@ from app.modules.identity.schemas import (
     SessionOut,
     TokenIn,
 )
-from app.modules.learning.models import Enrollment
+from app.modules.learning.models import ActivityDaily, Enrollment, LessonProgress
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
@@ -262,6 +263,19 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
                     .order_by(Enrollment.enrolled_at)
                 )
             ).all()
+        ],
+        completed_lessons=await db.scalar(
+            select(func.count())
+            .select_from(LessonProgress)
+            .join(Enrollment, Enrollment.id == LessonProgress.enrollment_id)
+            .where(Enrollment.user_id == auth.user.id)
+        )
+        or 0,
+        activity=[
+            ExportActivityOut(day=a.day, minutes=a.minutes)
+            for a in await db.scalars(
+                select(ActivityDaily).where(ActivityDaily.user_id == auth.user.id).order_by(ActivityDaily.day)
+            )
         ],
     )
 
