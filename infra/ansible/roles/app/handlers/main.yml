@@ -1,12 +1,31 @@
 ---
-- name: Recharger Caddy
+# « Recharger le proxy » : un gestionnaire par emplacement du proxy, un seul s'applique.
+
+- name: Recharger Caddy (conteneur)
   ansible.builtin.command:
     cmd: docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
     chdir: "{{ app_root }}"
   become: true
   become_user: "{{ app_user }}"
+  listen: Recharger le proxy
   # Rien à recharger tant qu'aucune version n'a été déployée.
-  when: app_release_env.stat.exists or app_version | length > 0
+  when:
+    - app_proxy_in_container | bool
+    - app_release_marker.stat.exists or app_version | length > 0
   register: app_caddy_reload
   failed_when: app_caddy_reload.rc != 0 and 'is not running' not in app_caddy_reload.stderr
   changed_when: app_caddy_reload.rc == 0
+
+- name: Recharger Caddy (VM)
+  ansible.builtin.systemd_service:
+    name: caddy
+    state: reloaded
+  listen: Recharger le proxy
+  when: not (app_proxy_in_container | bool) and app_proxy == 'caddy'
+
+- name: Recharger Nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: reloaded
+  listen: Recharger le proxy
+  when: app_proxy == 'nginx'

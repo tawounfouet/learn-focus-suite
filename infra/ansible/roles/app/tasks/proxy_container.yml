@@ -1,0 +1,22 @@
+---
+# Caddy dans Docker Compose (combinaison par défaut, ADR 0004).
+
+- name: Lister les services systemd
+  ansible.builtin.service_facts:
+
+- name: Arrêter les proxys installés sur la VM
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: [caddy.service, nginx.service]
+  when: item in ansible_facts.services
+
+- name: Écrire la configuration de Caddy
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ app_root }}/Caddyfile"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0644"
+  notify: Recharger le proxy

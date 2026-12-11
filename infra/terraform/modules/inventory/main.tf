@@ -6,7 +6,7 @@ terraform {
 }
 
 variable "environment" {
-  description = "Environnement (staging, production, rehearsal)."
+  description = "Environnement (staging, production, rehearsal, smoke-<variante>)."
   type        = string
 }
 
@@ -64,7 +64,9 @@ locals {
   inventory = {
     all = {
       vars = {
-        lh_environment = var.environment == "rehearsal" ? "staging" : var.environment
+        # Répétition de bascule et VM temporaires du workflow Variantes : l'API s'y comporte
+        # comme en recette.
+        lh_environment = (var.environment == "rehearsal" || startswith(var.environment, "smoke-")) ? "staging" : var.environment
         infra_env      = var.environment
       }
       children = {

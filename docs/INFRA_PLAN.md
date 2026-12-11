@@ -174,5 +174,5 @@ Le critère de sortie du jalon J1 (« restauration de sauvegarde réussie ») es
 | 7. `migrate.yml` et première bascule | Playbook écrit (phases rehearse, cutover, finalize, abort ; procédure dans `infra/README.md`) ; première répétition réelle sur `rehearsal` à faire |
 | 8. Workflows *Infra* et *Déploiement* | Fait : racines `hetzner`, `azure`, `edge`, OIDC Azure, `destroy` de `rehearsal`, `ACTIVE_PROVIDER` |
 | 9. Environnement `preview` | À faire |
-| 10. Variantes d'exécution | À faire |
+| 10. Variantes d'exécution | Code écrit : rôle `app` (moteurs `docker`/`systemd`, proxys `caddy`/`nginx`, fichier `VERSION`), `migrate.yml` adapté, rendu des gabarits vérifié en CI, workflow *Variantes* hebdomadaire ; premier passage réel du workflow à faire |
 | 11. Documentation | Au fil de l'eau |

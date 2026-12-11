@@ -1,0 +1,60 @@
+---
+# Met en service l'image app_switch_version (migrations si app_switch_migrate).
+
+- name: Désigner l'image de l'API
+  ansible.builtin.template:
+    src: release.env.j2
+    dest: "{{ app_root }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0640"
+  vars:
+    app_release_tag: "{{ app_switch_version }}"
+
+- name: Appliquer les migrations de la base
+  community.docker.docker_compose_v2_run:
+    project_src: "{{ app_root }}"
+    service: api
+    command: alembic upgrade head
+    no_deps: true
+    cleanup: true
+  become: true
+  become_user: "{{ app_user }}"
+  register: app_migrations
+  changed_when: "'Running upgrade' in (app_migrations.stderr | default(''))"
+  when: app_switch_migrate | bool
+
+- name: Charger les données de démonstration
+  community.docker.docker_compose_v2_run:
+    project_src: "{{ app_root }}"
+    service: api
+    command: python -m app.scripts.seed
+    env:
+      LH_SEED_PASSWORD: "{{ app_seed_password }}"
+    no_deps: true
+    cleanup: true
+  become: true
+  become_user: "{{ app_user }}"
+  when: app_switch_migrate | bool and app_seed_demo | bool
+  changed_when: false
+  no_log: true
+
+- name: Démarrer l'API{{ ' et Caddy' if app_proxy_in_container | bool else '' }}
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_root }}"
+    state: present
+    remove_orphans: true
+    wait: true
+    wait_timeout: 120
+  become: true
+  become_user: "{{ app_user }}"
+
+- name: Contrôler l'API depuis l'intérieur du conteneur
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T api python -c
+      "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"
+    chdir: "{{ app_root }}"
+  become: true
+  become_user: "{{ app_user }}"
+  changed_when: false

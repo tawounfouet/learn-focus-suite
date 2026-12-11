@@ -17,6 +17,26 @@
   loop_control:
     label: "{{ item.path | basename }}"
 
+- name: Lister les versions de l'API (mode systemd)
+  ansible.builtin.find:
+    paths: "{{ app_root }}/releases"
+    file_type: directory
+  register: app_api_releases
+  when: app_runtime == 'systemd'
+
+- name: Supprimer les versions de l'API les plus anciennes
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ (app_api_releases.files | sort(attribute='mtime', reverse=true))[app_keep_releases:]
+       | rejectattr('path', 'search', '/' ~ app_version ~ '$')
+       | rejectattr('path', 'search', '/' ~ (app_previous_version | default('none', true)) ~ '$')
+       | list }}
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: app_runtime == 'systemd'
+
 - name: Supprimer les images Docker inutilisées depuis plus d'une semaine
   community.docker.docker_prune:
     images: true
@@ -25,3 +45,4 @@
       until: 168h
   become: true
   become_user: "{{ app_user }}"
+  when: app_runtime == 'docker'

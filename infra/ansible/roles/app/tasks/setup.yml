@@ -11,25 +11,21 @@
       moins) et app_resend_api_key. Voir inventories/<env>/vault.example.yml.
     quiet: true
 
+# Dossiers lisibles par le proxy installé sur la VM (Caddy, Nginx) et par l'utilisateur des
+# services systemd ; les secrets restent dans api.env (0600).
 - name: Créer l'arborescence de l'application
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
     owner: "{{ app_user }}"
     group: "{{ app_user }}"
-    mode: "0750"
+    mode: "0755"
   loop:
     - "{{ app_root }}"
     - "{{ app_root }}/web"
     - "{{ app_root }}/web/releases"
-
-- name: Créer le dossier de la page de maintenance
-  ansible.builtin.file:
-    path: "{{ app_root }}/web/maintenance"
-    state: directory
-    owner: "{{ app_user }}"
-    group: "{{ app_user }}"
-    mode: "0755"
+    - "{{ app_root }}/web/maintenance"
+    - "{{ app_root }}/releases"
 
 - name: Écrire la page de maintenance
   ansible.builtin.template:
@@ -38,24 +34,6 @@
     owner: "{{ app_user }}"
     group: "{{ app_user }}"
     mode: "0644"
-
-- name: Écrire la configuration de Caddy
-  ansible.builtin.template:
-    src: Caddyfile.j2
-    dest: "{{ app_root }}/Caddyfile"
-    owner: "{{ app_user }}"
-    group: "{{ app_user }}"
-    mode: "0640"
-  notify: Recharger Caddy
-
-- name: Écrire le fichier Compose
-  ansible.builtin.template:
-    src: compose.yml.j2
-    dest: "{{ app_root }}/compose.yml"
-    owner: "{{ app_user }}"
-    group: "{{ app_user }}"
-    mode: "0640"
-  register: app_compose_file
 
 - name: Écrire l'environnement de l'API
   ansible.builtin.template:
@@ -67,32 +45,15 @@
   register: app_env_file
   no_log: true
 
-- name: Se connecter au registre d'images
-  community.docker.docker_login:
-    registry_url: "{{ app_registry }}"
-    username: "{{ app_registry_username }}"
-    password: "{{ app_registry_token }}"
-  become: true
-  become_user: "{{ app_user }}"
-  when: app_registry_token | length > 0
-  no_log: true
-
 - name: Vérifier si une version est déjà en service
   ansible.builtin.stat:
-    path: "{{ app_root }}/.env"
-  register: app_release_env
+    path: "{{ app_root }}/VERSION"
+  register: app_release_marker
 
-# Sans nouveau déploiement, un changement de configuration est appliqué à la
-# version en service.
-- name: Appliquer la configuration à la version en service
-  community.docker.docker_compose_v2:
-    project_src: "{{ app_root }}"
-    state: present
-    wait: true
-    wait_timeout: 120
-  become: true
-  become_user: "{{ app_user }}"
-  when:
-    - app_release_env.stat.exists
-    - app_version | length == 0
-    - app_compose_file is changed or app_env_file is changed
+# Le moteur avant le proxy : en passant d'un Caddy conteneurisé à un proxy installé sur la
+# VM, le conteneur doit avoir libéré les ports 80 et 443.
+- name: Configurer le moteur d'exécution
+  ansible.builtin.include_tasks: "runtime_{{ app_runtime }}.yml"
+
+- name: Configurer le proxy
+  ansible.builtin.include_tasks: "proxy_{{ 'container' if app_proxy_in_container | bool else app_proxy }}.yml"

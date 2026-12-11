@@ -1,0 +1,81 @@
+---
+# Nginx installé sur la VM, depuis les paquets officiels de nginx.org, avec le module ACME qui
+# obtient et renouvelle les certificats (ADR 0010).
+
+- name: Lister les services systemd
+  ansible.builtin.service_facts:
+
+- name: Arrêter Caddy
+  ansible.builtin.systemd_service:
+    name: caddy
+    state: stopped
+    enabled: false
+  when: "'caddy.service' in ansible_facts.services"
+
+- name: Ajouter le dépôt de nginx.org (branche mainline, module ACME)
+  ansible.builtin.deb822_repository:
+    name: nginx
+    types: [deb]
+    uris: https://nginx.org/packages/mainline/ubuntu
+    suites: ["{{ ansible_facts['distribution_release'] }}"]
+    components: [nginx]
+    signed_by: https://nginx.org/keys/nginx_signing.key
+    state: present
+
+# Les paquets de nginx.org passent avant ceux d'Ubuntu, trop anciens pour le module ACME.
+- name: Préférer les paquets de nginx.org
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/99nginx
+    content: |
+      Package: *
+      Pin: origin nginx.org
+      Pin: release o=nginx
+      Pin-Priority: 900
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Installer Nginx et le module ACME
+  ansible.builtin.apt:
+    name: [nginx, nginx-module-acme]
+    state: present
+    update_cache: true
+
+- name: Créer le dossier d'état ACME
+  ansible.builtin.file:
+    path: /var/cache/nginx/acme-letsencrypt
+    state: directory
+    owner: nginx
+    group: nginx
+    mode: "0700"
+
+- name: Retirer le site par défaut
+  ansible.builtin.file:
+    path: /etc/nginx/conf.d/default.conf
+    state: absent
+  notify: Recharger le proxy
+
+- name: Écrire la configuration du site
+  ansible.builtin.template:
+    src: nginx/learnhub.conf.j2
+    dest: /etc/nginx/conf.d/learnhub.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recharger le proxy
+
+- name: Écrire la configuration principale de Nginx
+  ansible.builtin.template:
+    src: nginx/nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: nginx -t -c %s
+  notify: Recharger le proxy
+
+- name: Démarrer Nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: started
+    enabled: true

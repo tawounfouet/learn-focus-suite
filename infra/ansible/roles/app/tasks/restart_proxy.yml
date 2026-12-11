@@ -1,0 +1,17 @@
+---
+# Redémarre le proxy, où qu'il tourne : relance aussitôt la demande de certificat après une
+# bascule DNS (migrate.yml, phase finalize).
+- name: Redémarrer Caddy (conteneur)
+  ansible.builtin.command:
+    cmd: docker compose restart caddy
+    chdir: "{{ app_root }}"
+  become: true
+  become_user: "{{ app_user }}"
+  when: app_proxy_in_container | bool
+  changed_when: true
+
+- name: Redémarrer le proxy de la VM
+  ansible.builtin.systemd_service:
+    name: "{{ app_proxy }}"
+    state: restarted
+  when: not (app_proxy_in_container | bool)

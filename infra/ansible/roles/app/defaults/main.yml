@@ -5,6 +5,26 @@ app_domain_name: "{{ app_domain }}"
 app_acme_email: "{{ acme_email }}"
 app_caddy_image: caddy:2.10-alpine
 
+# Variantes d'exécution (docs/INFRA.md, section 7.1 ; ADR 0009 et 0010).
+#   app_runtime : docker (Docker Compose, image GHCR) ou systemd (environnement Python par version)
+#   app_proxy   : caddy ou nginx (paquets nginx.org et module ACME)
+app_runtime: docker
+app_proxy: caddy
+# Docker + Caddy : Caddy tourne dans Docker Compose. Toute autre combinaison : proxy installé
+# sur la VM, qui joint l'API sur 127.0.0.1:8000.
+app_proxy_in_container: "{{ app_runtime == 'docker' and app_proxy == 'caddy' }}"
+app_api_upstream: "{{ 'api:8000' if app_proxy_in_container | bool else '127.0.0.1:8000' }}"
+app_web_root: "{{ '/srv/web' if app_proxy_in_container | bool else app_root ~ '/web' }}"
+
+# Mode systemd : utilisateur des services, version de uv, archive du dossier backend/
+# (-e app_backend_archive=<chemin>, construite par la CI avec git archive).
+app_service_user: learnhub
+app_uv_spec: uv
+app_backend_archive: ""
+# Mode systemd : commande du worker de la file des e-mails (LFS-RM-002), relative à .venv/bin ;
+# vide : pas de service worker.
+app_worker_command: "python -m app.scripts.outbox_worker"
+
 # Image de l'API construite par la CI ; l'étiquette est le SHA du commit.
 app_image: ghcr.io/tawounfouet/learn-focus-suite-api
 # Identifiants du registre, si le paquet GHCR est privé.

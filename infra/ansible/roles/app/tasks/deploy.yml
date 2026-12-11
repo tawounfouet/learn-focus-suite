@@ -1,29 +1,29 @@
 ---
-# Déploiement d'une version : front statique et image de l'API.
-# En cas d'échec après la bascule, la version précédente est remise en
-# service. Les migrations ne sont pas annulées : elles doivent rester
-# compatibles avec la version précédente (ajouts d'abord, suppressions à la
-# version suivante).
+# Déploiement d'une version : front statique et API (image Docker ou environnement Python,
+# selon app_runtime). En cas d'échec après la bascule, la version précédente est remise en
+# service. Les migrations ne sont pas annulées : elles doivent rester compatibles avec la
+# version précédente (ajouts d'abord, suppressions à la version suivante).
 
 - name: Vérifier les paramètres du déploiement
   ansible.builtin.assert:
     that:
       - app_version is match('^[A-Za-z0-9._-]+$')
       - app_front_archive | length > 0
-    fail_msg: "Indiquer -e app_version=<étiquette> -e app_front_archive=<archive du front>."
+      - app_runtime != 'systemd' or app_backend_archive | length > 0
+    fail_msg: >-
+      Indiquer -e app_version=<étiquette> -e app_front_archive=<archive du front>
+      (et -e app_backend_archive=<archive de backend/> en mode systemd).
     quiet: true
 
 - name: Lire la version en service
   ansible.builtin.slurp:
-    src: "{{ app_root }}/.env"
-  register: app_current_env
+    src: "{{ app_root }}/VERSION"
+  register: app_current_version
   failed_when: false
 
 - name: Retenir la version précédente
   ansible.builtin.set_fact:
-    app_previous_version: >-
-      {{ (app_current_env.content | default('') | b64decode
-          | regex_search('LH_API_TAG=(\S+)', '\1') | default([''], true))[0] }}
+    app_previous_version: "{{ (app_current_version.content | default('') | b64decode | trim) }}"
 
 - name: Créer le dossier de la version du front
   ansible.builtin.file:
@@ -54,61 +54,16 @@
     fail_msg: "L'archive du front n'est pas le build de release de {{ app_version }} (version.json)."
     quiet: true
 
-- name: Télécharger l'image de l'API
-  community.docker.docker_image_pull:
-    name: "{{ app_image }}"
-    tag: "{{ app_version }}"
-  become: true
-  become_user: "{{ app_user }}"
+- name: Préparer l'API de la nouvelle version
+  ansible.builtin.include_tasks: "prepare_{{ app_runtime }}.yml"
 
 - name: Basculer vers la nouvelle version
   block:
-    - name: Désigner la nouvelle image de l'API
-      ansible.builtin.template:
-        src: release.env.j2
-        dest: "{{ app_root }}/.env"
-        owner: "{{ app_user }}"
-        group: "{{ app_user }}"
-        mode: "0640"
+    - name: Mettre la nouvelle API en service
+      ansible.builtin.include_tasks: "switch_{{ app_runtime }}.yml"
       vars:
-        app_release_tag: "{{ app_version }}"
-
-    - name: Appliquer les migrations de la base
-      community.docker.docker_compose_v2_run:
-        project_src: "{{ app_root }}"
-        service: api
-        command: alembic upgrade head
-        no_deps: true
-        cleanup: true
-      become: true
-      become_user: "{{ app_user }}"
-      register: app_migrations
-      changed_when: "'Running upgrade' in (app_migrations.stderr | default(''))"
-
-    - name: Charger les données de démonstration
-      community.docker.docker_compose_v2_run:
-        project_src: "{{ app_root }}"
-        service: api
-        command: python -m app.scripts.seed
-        env:
-          LH_SEED_PASSWORD: "{{ app_seed_password }}"
-        no_deps: true
-        cleanup: true
-      become: true
-      become_user: "{{ app_user }}"
-      when: app_seed_demo | bool
-      changed_when: false
-      no_log: true
-
-    - name: Démarrer l'API et Caddy
-      community.docker.docker_compose_v2:
-        project_src: "{{ app_root }}"
-        state: present
-        remove_orphans: true
-        wait: true
-        wait_timeout: 120
-      become: true
-      become_user: "{{ app_user }}"
+        app_switch_version: "{{ app_version }}"
+        app_switch_migrate: true
 
     - name: Publier le front
       ansible.builtin.file:
@@ -119,15 +74,16 @@
         owner: "{{ app_user }}"
         group: "{{ app_user }}"
 
-    - name: Contrôler l'API depuis l'intérieur du conteneur
-      ansible.builtin.command:
-        cmd: >-
-          docker compose exec -T api python -c
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"
-        chdir: "{{ app_root }}"
-      become: true
-      become_user: "{{ app_user }}"
-      changed_when: false
+    - name: Enregistrer la version en service
+      ansible.builtin.copy:
+        dest: "{{ app_root }}/VERSION"
+        content: "{{ app_version }}\n"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0644"
+
+    - name: Recharger le proxy (premier déploiement)
+      ansible.builtin.meta: flush_handlers
 
     - name: Contrôler l'API depuis l'extérieur
       when: app_external_check | bool
@@ -164,24 +120,11 @@
     - name: Remettre la version précédente en service
       when: app_previous_version | length > 0
       block:
-        - name: Désigner l'image précédente de l'API
-          ansible.builtin.template:
-            src: release.env.j2
-            dest: "{{ app_root }}/.env"
-            owner: "{{ app_user }}"
-            group: "{{ app_user }}"
-            mode: "0640"
+        - name: Remettre l'API précédente en service
+          ansible.builtin.include_tasks: "switch_{{ app_runtime }}.yml"
           vars:
-            app_release_tag: "{{ app_previous_version }}"
-
-        - name: Redémarrer l'API précédente
-          community.docker.docker_compose_v2:
-            project_src: "{{ app_root }}"
-            state: present
-            wait: true
-            wait_timeout: 120
-          become: true
-          become_user: "{{ app_user }}"
+            app_switch_version: "{{ app_previous_version }}"
+            app_switch_migrate: false
 
         - name: Republier le front précédent
           ansible.builtin.file:
@@ -191,6 +134,14 @@
             force: true
             owner: "{{ app_user }}"
             group: "{{ app_user }}"
+
+        - name: Enregistrer la version remise en service
+          ansible.builtin.copy:
+            dest: "{{ app_root }}/VERSION"
+            content: "{{ app_previous_version }}\n"
+            owner: "{{ app_user }}"
+            group: "{{ app_user }}"
+            mode: "0644"
 
     - name: Signaler l'échec du déploiement
       ansible.builtin.fail:

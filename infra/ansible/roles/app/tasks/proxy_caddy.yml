@@ -1,0 +1,44 @@
+---
+# Caddy installé sur la VM, depuis son dépôt apt officiel (mode systemd, ADR 0009).
+
+- name: Lister les services systemd
+  ansible.builtin.service_facts:
+
+- name: Arrêter Nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: stopped
+    enabled: false
+  when: "'nginx.service' in ansible_facts.services"
+
+- name: Ajouter le dépôt de Caddy
+  ansible.builtin.deb822_repository:
+    name: caddy
+    types: [deb]
+    uris: https://dl.cloudsmith.io/public/caddy/stable/deb/debian
+    suites: [any-version]
+    components: [main]
+    signed_by: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
+    state: present
+
+- name: Installer Caddy
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+    update_cache: true
+
+- name: Écrire la configuration de Caddy
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: caddy
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Recharger le proxy
+
+- name: Démarrer Caddy
+  ansible.builtin.systemd_service:
+    name: caddy
+    state: started
+    enabled: true

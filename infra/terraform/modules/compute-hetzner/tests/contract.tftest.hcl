@@ -113,3 +113,21 @@ run "sans_vm_postgresql" {
     error_message = "lh_environment doit valoir l'environnement."
   }
 }
+
+run "vm_temporaires_du_workflow_variantes" {
+  command = apply
+
+  variables {
+    environment      = "smoke-systemd-nginx"
+    create_db_server = true
+  }
+
+  assert {
+    condition = (
+      output.inventory.all.vars.lh_environment == "staging" &&
+      output.inventory.all.vars.infra_env == "smoke-systemd-nginx" &&
+      join(",", keys(output.inventory.all.children["hetzner"].children["hetzner_app"].hosts)) == "smoke-systemd-nginx-hetzner-app"
+    )
+    error_message = "smoke-<variante> doit tourner avec LH_ENVIRONMENT=staging."
+  }
+}

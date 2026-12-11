@@ -14,5 +14,7 @@
 - name: Serveur applicatif
   hosts: app
   roles:
-    - docker
+    # Moteur systemd (ADR 0009) : pas de Docker sur la VM.
+    - role: docker
+      when: app_runtime | default('docker') == 'docker'
     - app

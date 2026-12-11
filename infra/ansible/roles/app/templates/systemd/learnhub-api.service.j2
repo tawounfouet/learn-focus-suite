@@ -1,0 +1,41 @@
+# {{ ansible_managed }}
+# API LearnHub en mode systemd (ADR 0009) : version désignée par le lien {{ app_root }}/current.
+[Unit]
+Description=LearnHub — API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User={{ app_service_user }}
+Group={{ app_service_user }}
+WorkingDirectory={{ app_root }}/current
+EnvironmentFile={{ app_root }}/api.env
+# Seul le proxy de la VM joint l'API : l'adresse du client vient de ses en-têtes.
+ExecStart={{ app_root }}/current/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+
+# Durcissement.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,52 @@
+---
+# Moteur docker : API (et Caddy, si app_proxy_in_container) dans Docker Compose.
+
+- name: Lister les services systemd
+  ansible.builtin.service_facts:
+
+- name: Arrêter les services du mode systemd
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop: [learnhub-api.service, learnhub-worker.service]
+  when: item in ansible_facts.services
+
+- name: Écrire le fichier Compose
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ app_root }}/compose.yml"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0640"
+  register: app_compose_file
+
+- name: Se connecter au registre d'images
+  community.docker.docker_login:
+    registry_url: "{{ app_registry }}"
+    username: "{{ app_registry_username }}"
+    password: "{{ app_registry_token }}"
+  become: true
+  become_user: "{{ app_user }}"
+  when: app_registry_token | length > 0
+  no_log: true
+
+- name: Vérifier si une image est déjà désignée
+  ansible.builtin.stat:
+    path: "{{ app_root }}/.env"
+  register: app_release_env
+
+# Sans nouveau déploiement, un changement de configuration est appliqué à la version en service.
+- name: Appliquer la configuration à la version en service
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_root }}"
+    state: present
+    remove_orphans: true
+    wait: true
+    wait_timeout: 120
+  become: true
+  become_user: "{{ app_user }}"
+  when:
+    - app_release_env.stat.exists
+    - app_version | length == 0
+    - app_compose_file is changed or app_env_file is changed

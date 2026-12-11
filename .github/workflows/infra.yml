@@ -94,6 +94,27 @@ jobs:
               ansible-playbook -i "$inventory" "$playbook" --syntax-check
             done
           done
+      - name: Rendu des gabarits du rôle app, pour chaque variante
+        working-directory: infra/ansible
+        run: |
+          for runtime in docker systemd; do
+            for proxy in caddy nginx; do
+              for maintenance in false true; do
+                ansible-playbook tests/render.yml -e render_runtime=$runtime \
+                  -e render_proxy=$proxy -e render_maintenance=$maintenance
+              done
+            done
+          done
+      - name: Validation des Caddyfile et des fichiers Compose rendus
+        working-directory: infra/ansible/tests/.render
+        run: |
+          for dir in */; do
+            docker run --rm -v "$PWD/$dir/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine \
+              caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+            touch "$dir/api.env"
+            LH_API_IMAGE=ghcr.io/example/api LH_API_TAG=test \
+              docker compose -f "$dir/compose.yml" --project-directory "$dir" config --quiet
+          done
       - name: Aucun fournisseur dans les rôles Ansible
         run: |
           if grep -rniE 'hetzner|azure|\baws\b|\bgcp\b|digitalocean' infra/ansible/roles; then

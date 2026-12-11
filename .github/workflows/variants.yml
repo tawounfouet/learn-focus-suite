@@ -1,0 +1,257 @@
+name: Variantes
+
+# Essai réel, chaque semaine, des variantes facultatives (ADR 0009 et 0010) : pour chacune, une
+# paire de VM temporaires chez Hetzner (app + PostgreSQL), le parcours complet bootstrap → site →
+# déploiement → maintenance, des contrôles HTTPS, puis la destruction. Docker + Caddy, la
+# variante par défaut, est déjà exercée par la recette.
+#   Secrets et variables de l'environnement GitHub rehearsal : HCLOUD_TOKEN,
+#   TF_STATE_ACCESS_KEY_ID, TF_STATE_SECRET_ACCESS_KEY, CLOUDFLARE_ACCOUNT_ID, ACME_EMAIL.
+# Domaine : <ip>.sslip.io (aucun enregistrement DNS à créer). Secrets de l'application : tirés
+# au hasard à chaque exécution ; clés CAPTCHA factices (aucune inscription essayée). Pas de
+# sauvegarde pgBackRest.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: variants
+  cancel-in-progress: false
+
+env:
+  TOFU_VERSION: 1.10.7
+
+jobs:
+  image:
+    name: Image de l'API
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          tags: ghcr.io/${{ github.repository }}-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  archives:
+    name: Front et code de l'API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build de release (VITE_API=http) et version.json, comme le workflow Déploiement
+        env:
+          VITE_API: http
+        run: |
+          npm run build:release
+          printf '{"commit_sha":"%s","build_mode":"http","release_id":"%s"}\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/version.json
+      - run: tar -C dist -czf front.tar.gz .
+      - run: git archive --format=tar.gz -o backend.tar.gz HEAD:backend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archives
+          path: |
+            front.tar.gz
+            backend.tar.gz
+          retention-days: 1
+
+  variant:
+    name: ${{ matrix.variant }}
+    needs: [image, archives]
+    runs-on: ubuntu-latest
+    environment: rehearsal
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [docker-nginx, systemd-caddy, systemd-nginx]
+    env:
+      VARIANT: ${{ matrix.variant }}
+      HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+      TF_DIR: infra/terraform/stacks/smoke/hetzner
+      INV_DIR: ${{ github.workspace }}/.variants/inventory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: archives
+          path: ${{ runner.temp }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer Ansible
+        working-directory: infra/ansible
+        run: |
+          pip install ansible-core
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Clé SSH propre à l'exécution et adresse du runner
+        run: |
+          install -m 700 -d ~/.ssh
+          ssh-keygen -q -t ed25519 -N '' -C "variants-${VARIANT}" -f ~/.ssh/id_ed25519
+          ip=$(curl -fsS https://api.ipify.org)
+          {
+            echo "TF_VAR_ssh_public_key=$(cat ~/.ssh/id_ed25519.pub)"
+            echo "TF_VAR_ssh_allowed_cidrs=[\"${ip}/32\"]"
+            echo "TF_VAR_variant=${VARIANT}"
+          } >> "$GITHUB_ENV"
+
+      - name: Initialisation (état dans R2)
+        id: init
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          STATE_ACCESS_KEY: ${{ secrets.TF_STATE_ACCESS_KEY_ID }}
+          STATE_SECRET_KEY: ${{ secrets.TF_STATE_SECRET_ACCESS_KEY }}
+        run: |
+          cat > "$GITHUB_WORKSPACE/infra/terraform/backend.hcl" <<EOF
+          bucket     = "learnhub-tfstate"
+          endpoints  = { s3 = "https://${ACCOUNT_ID}.eu.r2.cloudflarestorage.com" }
+          access_key = "${STATE_ACCESS_KEY}"
+          secret_key = "${STATE_SECRET_KEY}"
+          EOF
+          tofu init -input=false \
+            -backend-config="$GITHUB_WORKSPACE/infra/terraform/backend.hcl" \
+            -backend-config="key=smoke/${VARIANT}/hetzner/terraform.tfstate"
+
+      - name: Créer les VM
+        working-directory: ${{ env.TF_DIR }}
+        run: tofu apply -input=false -auto-approve
+
+      - name: Inventaire et variables d'essai
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          ACME_EMAIL: ${{ vars.ACME_EMAIL }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -n "$ACME_EMAIL" || { echo "::error::Variable ACME_EMAIL manquante (environnement rehearsal)."; exit 1; }
+          mkdir -p "$INV_DIR/group_vars"
+          tofu output -raw ansible_inventory > "$INV_DIR/hosts.yml"
+          cp "$GITHUB_WORKSPACE/infra/ansible/inventories/staging/group_vars/app.yml" "$INV_DIR/group_vars/app.yml"
+          domain="$(tofu output -raw app_public_ipv4 | tr . -).sslip.io"
+          echo "DOMAIN=$domain" >> "$GITHUB_ENV"
+          umask 077
+          python3 - "$RUNNER_TEMP/variants-vars.yml" "$domain" <<'PY'
+          import json, os, secrets, sys
+          path, domain = sys.argv[1], sys.argv[2]
+          runtime, proxy = os.environ["VARIANT"].split("-")
+          values = {
+              "deploy_user": "deploy",
+              "acme_email": os.environ["ACME_EMAIL"],
+              "app_domain": domain,
+              "app_runtime": runtime,
+              "app_proxy": proxy,
+              "postgres_backup_enabled": False,
+              "postgres_password": secrets.token_hex(24),
+              "app_database_url": "postgresql+asyncpg://learnhub:{{ postgres_password }}@{{ db_private_ip }}:5432/learnhub",
+              "app_secret_key": secrets.token_urlsafe(48),
+              "app_outbox_encryption_key": secrets.token_urlsafe(48),
+              # L'API exige des clés CAPTCHA au démarrage (LFS-RM-001). Clés factices : aucune
+              # inscription n'est essayée ici, et une vérification échouerait en mode fermé.
+              "app_captcha_api_key": "variantes-sans-captcha",
+              "app_captcha_sitekey": "variantes-sans-captcha",
+              # Aucun courriel envoyé : SMTP local, sans serveur à l'écoute.
+              "app_mail_provider": "smtp",
+              "app_mail_from": f"LearnHub <no-reply@{domain}>",
+              "app_resend_api_key": "",
+              "app_noindex": True,
+              "app_registry_username": os.environ["REGISTRY_USER"],
+              "app_registry_token": os.environ["REGISTRY_TOKEN"],
+          }
+          with open(path, "w") as f:
+              json.dump(values, f)
+          PY
+
+      - name: Attendre SSH
+        working-directory: infra/ansible
+        run: |
+          ansible -i "$INV_DIR/hosts.yml" all -u root -m ansible.builtin.wait_for_connection \
+            -a "timeout=300" -e ansible_become=false
+
+      - name: Premier passage (bootstrap)
+        working-directory: infra/ansible
+        run: ansible-playbook -i "$INV_DIR/hosts.yml" playbooks/bootstrap.yml
+
+      - name: Configuration et déploiement (site)
+        working-directory: infra/ansible
+        run: |
+          ansible-playbook -i "$INV_DIR/hosts.yml" playbooks/site.yml \
+            -e @"$RUNNER_TEMP/variants-vars.yml" \
+            -e app_version=${{ github.sha }} \
+            -e app_front_archive="$RUNNER_TEMP/front.tar.gz" \
+            -e app_backend_archive="$RUNNER_TEMP/backend.tar.gz"
+
+      - name: Contrôles HTTPS
+        run: |
+          set -eu
+          curl -fsS --retry 5 --retry-all-errors "https://$DOMAIN/api/v1/health"
+          curl -fsS -o /dev/null "https://$DOMAIN/"
+          # Repli SPA : une route du front renvoie index.html.
+          curl -fsS "https://$DOMAIN/login" | grep -q "id=\"root\""
+          headers=$(curl -fsSI "https://$DOMAIN/")
+          for h in strict-transport-security x-content-type-options x-frame-options x-robots-tag; do
+            echo "$headers" | grep -qi "^$h:" || { echo "::error::En-tête $h absent"; exit 1; }
+          done
+          code=$(curl -s -o /dev/null -w '%{http_code}' "http://$DOMAIN/")
+          case "$code" in 301|308) ;; *) echo "::error::HTTP → HTTPS : code $code"; exit 1 ;; esac
+
+      - name: Mode maintenance
+        working-directory: infra/ansible
+        run: |
+          set -eu
+          run_site() {
+            ansible-playbook -i "$INV_DIR/hosts.yml" playbooks/site.yml --limit app \
+              -e @"$RUNNER_TEMP/variants-vars.yml" -e app_maintenance="$1"
+          }
+          run_site true
+          test "$(curl -s -o /dev/null -w '%{http_code}' "https://$DOMAIN/")" = 503
+          curl -fsS "https://$DOMAIN/api/v1/health"
+          curl -sI "https://$DOMAIN/" | grep -qi "^strict-transport-security:"
+          run_site false
+          curl -fsS -o /dev/null "https://$DOMAIN/"
+
+      - name: Second déploiement (bascule de version et retour arrière possible)
+        working-directory: infra/ansible
+        run: |
+          ansible-playbook -i "$INV_DIR/hosts.yml" playbooks/deploy.yml \
+            -e @"$RUNNER_TEMP/variants-vars.yml" \
+            -e app_version=${{ github.sha }} \
+            -e app_front_archive="$RUNNER_TEMP/front.tar.gz" \
+            -e app_backend_archive="$RUNNER_TEMP/backend.tar.gz"
+
+      - name: Détruire les VM
+        if: always() && steps.init.outcome == 'success'
+        working-directory: ${{ env.TF_DIR }}
+        run: tofu destroy -input=false -auto-approve
+
+      - name: Nettoyer
+        if: always()
+        run: |
+          rm -f ~/.ssh/id_ed25519 "$RUNNER_TEMP/variants-vars.yml" \
+            "$GITHUB_WORKSPACE/infra/terraform/backend.hcl"

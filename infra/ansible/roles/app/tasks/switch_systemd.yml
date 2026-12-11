@@ -1,0 +1,52 @@
+---
+# Met en service la version app_switch_version (migrations si app_switch_migrate).
+
+- name: Appliquer les migrations de la base
+  ansible.builtin.command:
+    cmd: .venv/bin/alembic upgrade head
+    chdir: "{{ app_root }}/releases/{{ app_switch_version }}"
+  become: true
+  become_user: "{{ app_user }}"
+  environment:
+    LH_ENV_FILE: "{{ app_root }}/api.env"
+  register: app_migrations
+  changed_when: "'Running upgrade' in (app_migrations.stderr | default(''))"
+  when: app_switch_migrate | bool
+
+- name: Charger les données de démonstration
+  ansible.builtin.command:
+    cmd: .venv/bin/python -m app.scripts.seed
+    chdir: "{{ app_root }}/releases/{{ app_switch_version }}"
+  become: true
+  become_user: "{{ app_user }}"
+  environment:
+    LH_ENV_FILE: "{{ app_root }}/api.env"
+    LH_SEED_PASSWORD: "{{ app_seed_password }}"
+  when: app_switch_migrate | bool and app_seed_demo | bool
+  changed_when: false
+  no_log: true
+
+- name: Désigner la version en service
+  ansible.builtin.file:
+    src: "releases/{{ app_switch_version }}"
+    dest: "{{ app_root }}/current"
+    state: link
+    force: true
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+
+- name: Redémarrer les services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+    enabled: true
+  loop: "{{ ['learnhub-api'] + (['learnhub-worker'] if app_worker_command | length > 0 else []) }}"
+
+- name: Contrôler l'API sur la VM
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/api/v1/health
+    status_code: 200
+  register: app_local_health
+  until: app_local_health.status == 200
+  retries: 24
+  delay: 5

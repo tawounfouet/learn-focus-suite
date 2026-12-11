@@ -1,0 +1,100 @@
+# {{ ansible_managed }}
+# Site LearnHub servi par Nginx (ADR 0010). Équivalent du Caddyfile : en-têtes de sécurité,
+# front avec repli SPA, cache long des fichiers versionnés, /api vers l'API, compression,
+# page de maintenance.
+
+{#- Nginx n'hérite des add_header du bloc server que si la location n'en déclare aucun :
+    chaque location qui ajoute un en-tête répète donc ceux de sécurité. -#}
+{% macro security_headers(indent) -%}
+{{ indent }}add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+{{ indent }}add_header X-Content-Type-Options "nosniff" always;
+{{ indent }}add_header X-Frame-Options "DENY" always;
+{{ indent }}add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+{{ indent }}add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+{% if app_noindex %}
+{{ indent }}add_header X-Robots-Tag "noindex, nofollow" always;
+{% endif %}
+{%- endmacro %}
+
+acme_issuer letsencrypt {
+    uri https://acme-v02.api.letsencrypt.org/directory;
+    contact {{ app_acme_email }};
+    state_path /var/cache/nginx/acme-letsencrypt;
+    accept_terms_of_service;
+}
+
+acme_shared_zone zone=ngx_acme_shared:1M;
+
+# Port 80 : le module ACME répond lui-même au défi HTTP-01 ; le reste part en HTTPS.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ app_domain_name }};
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ app_domain_name }};
+
+    acme_certificate letsencrypt;
+    ssl_certificate $acme_certificate;
+    ssl_certificate_key $acme_certificate_key;
+    ssl_certificate_cache max=2;
+
+{{ security_headers('    ') }}
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+
+{% if app_maintenance | bool %}
+    # Mode maintenance : seule la santé de l'API reste joignable.
+    location = /api/v1/health {
+        proxy_pass http://{{ app_api_upstream }};
+    }
+
+    location / {
+        return 503;
+    }
+
+    error_page 503 @maintenance;
+
+    # Page de maintenance, servie avec le code 503.
+    location @maintenance {
+        root {{ app_web_root }}/maintenance;
+        rewrite ^ /index.html break;
+        add_header Retry-After "600" always;
+        add_header Cache-Control "no-store" always;
+{{ security_headers('        ') }}
+    }
+{% else %}
+    # API : même origine que le front, donc ni CORS ni cookie tiers.
+    location /api/ {
+        proxy_pass http://{{ app_api_upstream }};
+    }
+
+    root {{ app_web_root }}/current;
+
+    # Fichiers versionnés du front : cache long.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+{{ security_headers('        ') }}
+        try_files $uri =404;
+    }
+
+    # Pages : jamais en cache, repli SPA sur index.html.
+    location / {
+        add_header Cache-Control "no-cache" always;
+{{ security_headers('        ') }}
+        try_files $uri /index.html;
+    }
+{% endif %}
+}

@@ -4,6 +4,7 @@
 name: learnhub
 
 services:
+{% if app_proxy_in_container | bool %}
   caddy:
     image: {{ app_caddy_image }}
     restart: unless-stopped
@@ -11,8 +12,6 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
-    environment:
-      ACME_EMAIL: "{{ app_acme_email }}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./web:/srv/web:ro
@@ -22,11 +21,18 @@ services:
       api:
         condition: service_healthy
 
+{% endif %}
   api:
     image: ${LH_API_IMAGE:?}:${LH_API_TAG:?}
     restart: unless-stopped
     env_file: [api.env]
+{% if app_proxy_in_container | bool %}
     # Aucun port publié : l'API n'est joignable que par Caddy.
+{% else %}
+    # Publiée sur la boucle locale seulement, pour le proxy installé sur la VM.
+    ports:
+      - "127.0.0.1:8000:8000"
+{% endif %}
     read_only: true
     tmpfs:
       - /tmp
@@ -39,6 +45,7 @@ services:
       retries: 6
       start_period: 10s
 
+  # File des e-mails (LFS-RM-002) : envoi, nouvelles tentatives, reprise après arrêt.
   outbox-worker:
     image: ${LH_API_IMAGE:?}:${LH_API_TAG:?}
     command: ["python", "-m", "app.scripts.outbox_worker"]
@@ -52,7 +59,9 @@ services:
     depends_on:
       api:
         condition: service_healthy
+{% if app_proxy_in_container | bool %}
 
 volumes:
   caddy_data:
   caddy_config:
+{% endif %}
