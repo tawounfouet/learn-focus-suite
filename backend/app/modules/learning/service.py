@@ -1,0 +1,287 @@
+"""Inscriptions, accès aux leçons et lecture des vidéos (docs/API.md, sections 2 et 3)."""
+
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import ApiError, not_found, validation_error
+from app.core.ids import new_id
+from app.modules.catalog.models import (
+    Course,
+    CourseStatus,
+    Lesson,
+    LessonAccess,
+    QuizQuestion,
+    Resource,
+    Video,
+    VideoTier,
+)
+from app.modules.catalog.schemas import CourseCardOut
+from app.modules.catalog.service import (
+    can_view,
+    course_out,
+    find_course,
+    find_enrollment,
+    first_lesson_ids,
+    learner_count_subquery,
+    ordered_lessons,
+    progress_fields,
+    public_user_out,
+)
+from app.modules.identity.models import User, UserRole
+from app.modules.identity.service import utcnow
+from app.modules.learning.models import Enrollment, EnrollmentStatus
+from app.modules.learning.schemas import (
+    EnrolledPlaybackOut,
+    LessonOut,
+    LessonVideoOut,
+    PublicPlaybackOut,
+    QuizAttemptIn,
+    QuizAttemptOut,
+    QuizQuestionOut,
+    QuizResultOut,
+    ResourceOut,
+)
+
+PLAYBACK_TTL = timedelta(hours=2)
+
+
+def _is_free(course: Course) -> bool:
+    return not course.price_cents
+
+
+# ---------- Inscriptions ----------
+
+
+async def enroll_free(db: AsyncSession, user: User, course_id: uuid.UUID) -> tuple[Enrollment, bool]:
+    """Inscription à un cours gratuit publié (R2). Idempotente : renvoie (inscription, créée ?)."""
+    course = await db.get(Course, course_id)
+    if course is None or course.status is not CourseStatus.PUBLISHED:
+        raise not_found("Cours")
+    if not _is_free(course):
+        raise ApiError("payment_required", 402, "Ce cours est payant : passez par le paiement.")
+
+    # Une seule ligne par apprenant et par cours, même sous des requêtes simultanées.
+    inserted = await db.scalar(
+        insert(Enrollment)
+        .values(id=new_id(), user_id=user.id, course_id=course.id)
+        .on_conflict_do_nothing(index_elements=[Enrollment.user_id, Enrollment.course_id])
+        .returning(Enrollment.id)
+    )
+    enrollment = await find_enrollment(db, user, course.id)
+    if enrollment is None:  # impossible : la ligne vient d'être créée ou existait
+        raise ApiError("internal_error", 500)
+    await db.refresh(enrollment)
+    if inserted is None and enrollment.status is EnrollmentStatus.REVOKED:
+        # Inscription révoquée (remboursement) puis nouvelle inscription gratuite : réactivée.
+        enrollment.status = EnrollmentStatus.ACTIVE
+        enrollment.revoked_at = None
+        enrollment.last_activity_at = utcnow()
+        return enrollment, True
+    return enrollment, inserted is not None
+
+
+async def list_my_courses(db: AsyncSession, user: User) -> list[CourseCardOut]:
+    """Inscriptions actives, la plus récemment suivie en premier."""
+    stats = (
+        select(
+            Lesson.course_id.label("course_id"),
+            func.count(Lesson.id).label("lesson_count"),
+            func.coalesce(func.sum(Lesson.duration_min), 0).label("duration_min"),
+        )
+        .group_by(Lesson.course_id)
+        .subquery()
+    )
+    learners = learner_count_subquery().subquery()
+    rows = (
+        await db.execute(
+            select(
+                Enrollment,
+                Course,
+                User,
+                func.coalesce(stats.c.lesson_count, 0),
+                func.coalesce(stats.c.duration_min, 0),
+                func.coalesce(learners.c.learner_count, 0),
+            )
+            .join(Course, Course.id == Enrollment.course_id)
+            .join(User, User.id == Course.instructor_id)
+            .outerjoin(stats, stats.c.course_id == Course.id)
+            .outerjoin(learners, learners.c.course_id == Course.id)
+            .where(Enrollment.user_id == user.id, Enrollment.status == EnrollmentStatus.ACTIVE)
+            .order_by(Enrollment.last_activity_at.desc(), Enrollment.id)
+        )
+    ).all()
+    first = await first_lesson_ids(db, [row[1].id for row in rows]) if rows else {}
+    return [
+        CourseCardOut(
+            course=course_out(course),
+            instructor=public_user_out(instructor),
+            lesson_count=lesson_count,
+            duration_min=duration,
+            learner_count=count,
+            **progress_fields(enrollment, [first[course.id]] if course.id in first else []),
+        )
+        for enrollment, course, instructor, lesson_count, duration, count in rows
+    ]
+
+
+async def remember_lesson(db: AsyncSession, enrollment: Enrollment, lesson_id: uuid.UUID) -> None:
+    enrollment.last_lesson_id = lesson_id
+    enrollment.last_activity_at = utcnow()
+
+
+# ---------- Accès aux leçons ----------
+
+
+async def _load_lesson(db: AsyncSession, course_ref: str, lesson_id: uuid.UUID) -> tuple[Course, Lesson]:
+    course = await find_course(db, course_ref)
+    lesson = await db.get(Lesson, lesson_id)
+    if course is None or lesson is None or lesson.course_id != course.id:
+        raise not_found("Leçon")
+    return course, lesson
+
+
+async def _check_access(
+    db: AsyncSession, course: Course, lesson: Lesson, viewer: User | None
+) -> Enrollment | None:
+    """Leçon publique d'un cours publié : tout le monde. Sinon : inscrit actif, formateur du cours, admin.
+    Renvoie l'inscription active de l'appelant, s'il en a une."""
+    enrollment = await find_enrollment(db, viewer, course.id)
+    active = enrollment if enrollment is not None and enrollment.status is EnrollmentStatus.ACTIVE else None
+    if not can_view(course, viewer, enrollment):
+        raise not_found("Leçon")
+    if course.status is CourseStatus.PUBLISHED and lesson.access is LessonAccess.PUBLIC:
+        return active
+    if viewer is None:
+        raise ApiError("unauthenticated", 401, "Connectez-vous pour suivre cette leçon.")
+    if active is not None or viewer.role is UserRole.ADMIN or viewer.id == course.instructor_id:
+        return active
+    raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour suivre cette leçon.")
+
+
+def _resource_url(resource: Resource) -> str | None:
+    if resource.url:
+        return resource.url
+    # Fichier statique servi par le front (démonstration). Les fichiers déposés dans R2 auront une
+    # URL pré-signée au jalon J4.
+    if resource.storage_key and resource.storage_key.startswith("/"):
+        return resource.storage_key
+    return None
+
+
+async def get_lesson(
+    db: AsyncSession, course_ref: str, lesson_id: uuid.UUID, viewer: User | None
+) -> LessonOut:
+    course, lesson = await _load_lesson(db, course_ref, lesson_id)
+    enrollment = await _check_access(db, course, lesson, viewer)
+    if enrollment is not None:
+        # Remplace PUT /me/courses/{id}/last-lesson pour un apprenant inscrit.
+        await remember_lesson(db, enrollment, lesson.id)
+
+    order = [item.id for item in await ordered_lessons(db, course.id)]
+    index = order.index(lesson.id)
+    questions = await db.scalars(
+        select(QuizQuestion).where(QuizQuestion.lesson_id == lesson.id).order_by(QuizQuestion.position)
+    )
+    resources = await db.scalars(
+        select(Resource).where(Resource.lesson_id == lesson.id).order_by(Resource.id)
+    )
+    video = await db.get(Video, lesson.video_id) if lesson.video_id else None
+    return LessonOut(
+        id=lesson.id,
+        course_id=course.id,
+        module_id=lesson.module_id,
+        title=lesson.title,
+        type=lesson.type,
+        access=lesson.access,
+        duration_min=lesson.duration_min,
+        summary=lesson.summary,
+        content=lesson.content,
+        quiz=[QuizQuestionOut(id=q.id, prompt=q.prompt, options=q.options) for q in questions],
+        resources=[
+            ResourceOut(id=r.id, name=r.name, kind=r.kind, url=url, size_bytes=r.size_bytes)
+            for r in resources
+            if (url := _resource_url(r)) is not None
+        ],
+        video=LessonVideoOut(tier=video.tier, duration_s=video.duration_s) if video else None,
+        prev_lesson_id=order[index - 1] if index > 0 else None,
+        next_lesson_id=order[index + 1] if index + 1 < len(order) else None,
+    )
+
+
+async def playback(
+    db: AsyncSession, lesson_id: uuid.UUID, viewer: User | None
+) -> PublicPlaybackOut | EnrolledPlaybackOut:
+    lesson = await db.get(Lesson, lesson_id)
+    course = await db.get(Course, lesson.course_id) if lesson else None
+    if lesson is None or course is None or lesson.video_id is None:
+        raise not_found("Vidéo")
+    enrollment = await _check_access(db, course, lesson, viewer)
+    video = await db.get(Video, lesson.video_id)
+    if video is None:
+        raise not_found("Vidéo")
+    # Une leçon publique peut porter une vidéo réservée aux inscrits : le niveau de la vidéo compte aussi.
+    privileged = viewer is not None and (viewer.role is UserRole.ADMIN or viewer.id == course.instructor_id)
+    if video.tier is not VideoTier.PUBLIC and enrollment is None and not privileged:
+        if viewer is None:
+            raise ApiError("unauthenticated", 401, "Connectez-vous pour voir cette vidéo.")
+        raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour voir cette vidéo.")
+    if video.tier is VideoTier.PUBLIC and video.youtube_id:
+        return PublicPlaybackOut(tier="public", youtube_id=video.youtube_id)
+    if video.tier is VideoTier.ENROLLED and video.storage_key and video.storage_key.startswith("/"):
+        # Vidéo de démonstration servie par le front ; URL R2 pré-signée au jalon J4.
+        return EnrolledPlaybackOut(tier="enrolled", url=video.storage_key, expires_at=utcnow() + PLAYBACK_TTL)
+    # R2 (jalon J4) et vidéos protégées Bunny (v1.1) : pas encore lisibles.
+    raise not_found("Vidéo")
+
+
+async def set_last_lesson(db: AsyncSession, user: User, course_ref: str, lesson_id: uuid.UUID) -> None:
+    course, lesson = await _load_lesson(db, course_ref, lesson_id)
+    enrollment = await find_enrollment(db, user, course.id)
+    if enrollment is None or enrollment.status is not EnrollmentStatus.ACTIVE:
+        raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour suivre votre progression.")
+    await remember_lesson(db, enrollment, lesson.id)
+
+
+async def grade_quiz(
+    db: AsyncSession, lesson_id: uuid.UUID, viewer: User, attempt: QuizAttemptIn
+) -> QuizAttemptOut:
+    """Correction côté serveur : inscrit actif, formateur du cours ou admin. Une question sans réponse
+    compte comme fausse ; une réponse à une question d'une autre leçon est refusée."""
+    lesson = await db.get(Lesson, lesson_id)
+    course = await db.get(Course, lesson.course_id) if lesson else None
+    if lesson is None or course is None:
+        raise not_found("Leçon")
+    enrollment = await find_enrollment(db, viewer, course.id)
+    active = enrollment is not None and enrollment.status is EnrollmentStatus.ACTIVE
+    if not can_view(course, viewer, enrollment):
+        raise not_found("Leçon")
+    if not (active or viewer.role is UserRole.ADMIN or viewer.id == course.instructor_id):
+        raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour répondre au quiz.")
+
+    questions = list(
+        await db.scalars(
+            select(QuizQuestion).where(QuizQuestion.lesson_id == lesson.id).order_by(QuizQuestion.position)
+        )
+    )
+    if not questions:
+        raise not_found("Quiz")
+    known = {q.id for q in questions}
+    chosen: dict[uuid.UUID, int] = {}
+    for answer in attempt.answers:
+        if answer.question_id not in known:
+            raise validation_error("Question inconnue pour cette leçon.", "answers")
+        chosen[answer.question_id] = answer.option_index
+    results = [
+        QuizResultOut(
+            question_id=q.id,
+            correct=chosen.get(q.id) == q.answer_index,
+            answer_index=q.answer_index,
+            explanation=q.explanation,
+        )
+        for q in questions
+    ]
+    return QuizAttemptOut(score=sum(r.correct for r in results), total=len(results), results=results)

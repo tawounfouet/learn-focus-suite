@@ -1,6 +1,23 @@
 import * as mock from "@/data/api";
-import type { CourseDetail, CourseSummary, LearnerProgress, ProfileInput, PublicUser } from "@/data/api";
-import type { Category, Course, Lesson, NotificationPreferences, User } from "@/domain/types";
+import type {
+  CourseDetail,
+  CourseSummary,
+  LearnerProgress,
+  MyCourse,
+  ProfileInput,
+  PublicUser,
+} from "@/data/api";
+import type {
+  Category,
+  Course,
+  Enrollment,
+  Lesson,
+  NotificationPreferences,
+  Playback,
+  QuizAnswer,
+  QuizAttemptResult,
+  User,
+} from "@/domain/types";
 import { NotAvailableError } from "@/lib/errors";
 import { client, setCsrfToken, unwrap, type Schemas } from "./client";
 
@@ -42,6 +59,20 @@ function toCourse(c: Schemas["CourseOut"], moduleIds: string[] = []): Course {
   };
 }
 
+function toEnrollment(e: Schemas["EnrollmentOut"], courseId: string): Enrollment {
+  return {
+    id: e.id,
+    userId: "",
+    courseId,
+    enrolledAt: e.enrolledAt,
+    // Leçons terminées : jalon J2, lot 3 (progression).
+    completedLessonIds: [],
+    lastLessonId: e.lastLessonId ?? undefined,
+    lastActivityAt: e.enrolledAt,
+    completedAt: e.completedAt ?? undefined,
+  };
+}
+
 function toSummary(card: Schemas["CourseCardOut"], moduleIds?: string[]): CourseSummary & LearnerProgress {
   return {
     course: toCourse(card.course, moduleIds),
@@ -49,8 +80,10 @@ function toSummary(card: Schemas["CourseCardOut"], moduleIds?: string[]): Course
     lessonCount: card.lessonCount,
     durationMin: card.durationMin,
     learnerCount: card.learnerCount,
-    // Les inscriptions arrivent au jalon J2 : pas encore de progression côté API.
-    enrollment: undefined,
+    enrollment:
+      card.enrollment && card.enrollment.status === "active"
+        ? toEnrollment(card.enrollment, card.course.id)
+        : undefined,
     progress: card.progress ?? 0,
     completed: card.completed ?? 0,
     nextLessonId: card.nextLessonId ?? undefined,
@@ -137,7 +170,8 @@ async function getCourseDetail(courseId: string): Promise<CourseDetail> {
       title: l.title,
       type: l.type,
       durationMin: l.durationMin,
-      // Contenu, quiz et ressources : GET /courses/{id}/lessons/{lessonId} (jalon J2).
+      access: l.access,
+      // Contenu, quiz et ressources : getLesson (GET /courses/{id}/lessons/{lessonId}).
       summary: "",
       content: [],
       quiz: [],
@@ -186,7 +220,96 @@ async function updatePreferences(_userId: string, preferences: NotificationPrefe
   return toUser(await unwrap(client.PUT("/api/v1/me/preferences", { body: preferences })));
 }
 
-const AVAILABLE = { listCatalog, getCourseDetail, getUser, updateProfile, updatePreferences };
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+}
+
+async function getLesson(courseId: string, lessonId: string): Promise<Lesson> {
+  const l = await unwrap(
+    client.GET("/api/v1/courses/{course_ref}/lessons/{lesson_id}", {
+      params: { path: { course_ref: courseId, lesson_id: lessonId } },
+    }),
+  );
+  return {
+    id: l.id,
+    courseId: l.courseId,
+    moduleId: l.moduleId,
+    title: l.title,
+    type: l.type,
+    durationMin: l.durationMin,
+    access: l.access,
+    summary: l.summary,
+    content: l.content as unknown as Lesson["content"],
+    // La bonne réponse et l'explication n'arrivent qu'avec la correction (submitQuizAttempt).
+    quiz: l.quiz.map((q) => ({
+      id: q.id,
+      prompt: q.prompt,
+      options: q.options,
+      answerIndex: -1,
+      explanation: "",
+    })),
+    resources: l.resources.map((r) => ({
+      id: r.id,
+      name: r.name,
+      kind: r.kind,
+      url: r.url,
+      sizeLabel: r.sizeBytes ? formatSize(r.sizeBytes) : undefined,
+    })),
+  };
+}
+
+async function getPlayback(lessonId: string): Promise<Playback> {
+  const p = await unwrap(
+    client.POST("/api/v1/lessons/{lesson_id}/playback", { params: { path: { lesson_id: lessonId } } }),
+  );
+  return p.tier === "public" ? { tier: "public", youtubeId: p.youtubeId } : { tier: "enrolled", url: p.url };
+}
+
+async function submitQuizAttempt(lessonId: string, answers: QuizAnswer[]): Promise<QuizAttemptResult> {
+  return unwrap(
+    client.POST("/api/v1/lessons/{lesson_id}/quiz-attempts", {
+      params: { path: { lesson_id: lessonId } },
+      body: { answers },
+    }),
+  );
+}
+
+async function enroll(_userId: string, courseId: string): Promise<Enrollment> {
+  const e = await unwrap(
+    client.POST("/api/v1/courses/{course_id}/enrollments", { params: { path: { course_id: courseId } } }),
+  );
+  return toEnrollment({ ...e, completedAt: null, lastLessonId: null }, e.courseId);
+}
+
+async function listMyCourses(): Promise<MyCourse[]> {
+  const cards = await unwrap(client.GET("/api/v1/me/courses"));
+  return cards.map((card) => toSummary(card)).filter((c): c is MyCourse => Boolean(c.enrollment));
+}
+
+async function setLastLesson(_userId: string, courseId: string, lessonId: string) {
+  await unwrap(
+    client.PUT("/api/v1/me/courses/{course_ref}/last-lesson", {
+      params: { path: { course_ref: courseId } },
+      body: { lessonId },
+    }),
+  );
+  return null;
+}
+
+const AVAILABLE = {
+  listCatalog,
+  getCourseDetail,
+  getUser,
+  updateProfile,
+  updatePreferences,
+  enroll,
+  listMyCourses,
+  setLastLesson,
+  getLesson,
+  getPlayback,
+  submitQuizAttempt,
+};
 
 // ---------- Fonctions à venir ----------
 

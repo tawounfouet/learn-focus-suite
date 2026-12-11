@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -22,11 +23,13 @@ from app.modules.catalog.schemas import (
     CourseOut,
     CoursePage,
     CourseSort,
+    EnrollmentOut,
     LessonOutlineOut,
     ModuleOut,
     PublicUserOut,
 )
 from app.modules.identity.models import User, UserRole
+from app.modules.learning.models import Enrollment, EnrollmentStatus
 
 DEFAULT_COVER = "/images/courses/default.svg"
 MIN_REVIEWS_FOR_RATING = 3  # R12 : pas de note moyenne affichée en dessous
@@ -75,14 +78,60 @@ def public_user_out(user: User) -> PublicUserOut:
     )
 
 
-def can_view(course: Course, viewer: User | None) -> bool:
-    """R1 : un cours publié est public ; sinon, visible par son formateur et les admins.
-    Les apprenants inscrits s'ajouteront au jalon J2."""
+def can_view(course: Course, viewer: User | None, enrollment: Enrollment | None = None) -> bool:
+    """R1 : un cours publié est public ; sinon, visible par son formateur, les admins et ses inscrits
+    actifs (un cours archivé reste accessible à ceux qui l'ont suivi)."""
     if course.status is CourseStatus.PUBLISHED:
         return True
     if viewer is None:
         return False
+    if enrollment is not None and enrollment.status is EnrollmentStatus.ACTIVE:
+        return True
     return viewer.role is UserRole.ADMIN or viewer.id == course.instructor_id
+
+
+def enrollment_out(enrollment: Enrollment) -> EnrollmentOut:
+    return EnrollmentOut(
+        id=enrollment.id,
+        status=enrollment.status.value,
+        enrolled_at=enrollment.enrolled_at,
+        completed_at=enrollment.completed_at,
+        last_lesson_id=enrollment.last_lesson_id,
+    )
+
+
+async def find_enrollment(db: AsyncSession, user: User | None, course_id: uuid.UUID) -> Enrollment | None:
+    if user is None:
+        return None
+    return await db.scalar(
+        select(Enrollment).where(Enrollment.user_id == user.id, Enrollment.course_id == course_id)
+    )
+
+
+def learner_count_subquery() -> Select[uuid.UUID, int]:
+    return (
+        select(Enrollment.course_id.label("course_id"), func.count().label("learner_count"))
+        .where(Enrollment.status == EnrollmentStatus.ACTIVE)
+        .group_by(Enrollment.course_id)
+    )
+
+
+def progress_fields(enrollment: Enrollment | None, lesson_ids: list[uuid.UUID]) -> dict[str, object]:
+    """`LearnerProgress`. La validation des leçons arrive au lot 3 du jalon J2 : d'ici là, aucune
+    leçon n'est terminée et la suivante est la première du cours."""
+    if enrollment is None or enrollment.status is not EnrollmentStatus.ACTIVE:
+        return {
+            "enrollment": None,
+            "progress": 0,
+            "completed": 0,
+            "next_lesson_id": lesson_ids[0] if lesson_ids else None,
+        }
+    return {
+        "enrollment": enrollment_out(enrollment),
+        "progress": 0,
+        "completed": 0,
+        "next_lesson_id": lesson_ids[0] if lesson_ids else None,
+    }
 
 
 def ensure_owner(course: Course, user: User) -> None:
@@ -186,15 +235,18 @@ def _lesson_stats() -> Select[uuid.UUID, int, int]:
     ).group_by(Lesson.course_id)
 
 
-async def list_catalog(db: AsyncSession, filters: CatalogFilters) -> CoursePage:
+async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User | None = None) -> CoursePage:
     stats = _lesson_stats().subquery()
     lesson_count = func.coalesce(stats.c.lesson_count, 0)
     duration = func.coalesce(stats.c.duration_min, 0)
+    learners_sq = learner_count_subquery().subquery()
+    learners = func.coalesce(learners_sq.c.learner_count, 0)
 
     stmt = (
-        select(Course, User, lesson_count, duration)
+        select(Course, User, lesson_count, duration, learners)
         .join(User, User.id == Course.instructor_id)
         .outerjoin(stats, stats.c.course_id == Course.id)
+        .outerjoin(learners_sq, learners_sq.c.course_id == Course.id)
         .where(Course.status == CourseStatus.PUBLISHED)
     )
     if filters.q and filters.q.strip():
@@ -258,15 +310,34 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters) -> CoursePage:
     stmt = stmt.order_by(*order, Course.id.asc()).limit(filters.limit + 1)
     rows = (await db.execute(stmt)).all()
     has_more = len(rows) > filters.limit
+    page = rows[: filters.limit]
+    enrollments: dict[uuid.UUID, Enrollment] = {}
+    first_lessons: dict[uuid.UUID, uuid.UUID] = {}
+    if viewer is not None and page:
+        course_ids = [row[0].id for row in page]
+        enrollments = {
+            e.course_id: e
+            for e in await db.scalars(
+                select(Enrollment).where(
+                    Enrollment.user_id == viewer.id, Enrollment.course_id.in_(course_ids)
+                )
+            )
+        }
+        if enrollments:
+            first_lessons = await first_lesson_ids(db, list(enrollments))
     items = [
         CourseCardOut(
             course=course_out(course),
             instructor=public_user_out(instructor),
             lesson_count=count,
             duration_min=minutes,
-            learner_count=0,
+            learner_count=learner_count,
+            **progress_fields(
+                enrollments.get(course.id),
+                [first_lessons[course.id]] if course.id in first_lessons else [],
+            ),
         )
-        for course, instructor, count, minutes in rows[: filters.limit]
+        for course, instructor, count, minutes, learner_count in page
     ]
     return CoursePage(
         items=items,
@@ -282,9 +353,42 @@ async def find_course(db: AsyncSession, id_or_slug: str) -> Course | None:
     return await db.get(Course, course_id)
 
 
+async def ordered_lessons(db: AsyncSession, course_id: uuid.UUID) -> list[Lesson]:
+    """Leçons du cours dans l'ordre de lecture : modules dans l'ordre, puis leçons dans le module."""
+    return list(
+        await db.scalars(
+            select(Lesson)
+            .join(Module, Module.id == Lesson.module_id)
+            .where(Lesson.course_id == course_id)
+            .order_by(Module.position, Lesson.position)
+        )
+    )
+
+
+async def first_lesson_ids(db: AsyncSession, course_ids: list[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
+    rows = await db.execute(
+        select(Lesson.course_id, Lesson.id)
+        .join(Module, Module.id == Lesson.module_id)
+        .where(Lesson.course_id.in_(course_ids))
+        .order_by(Lesson.course_id, Module.position, Lesson.position)
+        .ext(distinct_on(Lesson.course_id))
+    )
+    return {course_id: lesson_id for course_id, lesson_id in rows.all()}
+
+
+async def learner_count(db: AsyncSession, course_id: uuid.UUID) -> int:
+    count = await db.scalar(
+        select(func.count())
+        .select_from(Enrollment)
+        .where(Enrollment.course_id == course_id, Enrollment.status == EnrollmentStatus.ACTIVE)
+    )
+    return int(count or 0)
+
+
 async def get_course_detail(db: AsyncSession, id_or_slug: str, viewer: User | None) -> CourseDetailOut:
     course = await find_course(db, id_or_slug)
-    if course is None or not can_view(course, viewer):
+    enrollment = await find_enrollment(db, viewer, course.id) if course is not None else None
+    if course is None or not can_view(course, viewer, enrollment):
         raise not_found("Cours")
     instructor = await db.get(User, course.instructor_id)
     if instructor is None:  # impossible : clé étrangère RESTRICT
@@ -293,9 +397,7 @@ async def get_course_detail(db: AsyncSession, id_or_slug: str, viewer: User | No
     modules = (
         await db.scalars(select(Module).where(Module.course_id == course.id).order_by(Module.position))
     ).all()
-    lessons = (
-        await db.scalars(select(Lesson).where(Lesson.course_id == course.id).order_by(Lesson.position))
-    ).all()
+    lessons = await ordered_lessons(db, course.id)
     by_module: dict[uuid.UUID, list[Lesson]] = {}
     for lesson in lessons:
         by_module.setdefault(lesson.module_id, []).append(lesson)
@@ -324,8 +426,8 @@ async def get_course_detail(db: AsyncSession, id_or_slug: str, viewer: User | No
         instructor=public_user_out(instructor),
         lesson_count=len(lesson_ids),
         duration_min=sum(m.duration_min for m in module_views),
-        learner_count=0,
-        next_lesson_id=lesson_ids[0] if lesson_ids else None,
+        learner_count=await learner_count(db, course.id),
+        **progress_fields(enrollment, lesson_ids),
         modules=module_views,
         lesson_ids=lesson_ids,
     )

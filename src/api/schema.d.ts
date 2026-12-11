@@ -227,14 +227,115 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/courses/{course_id}/enrollments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Enroll */
+    post: operations["enroll_api_v1_courses__course_id__enrollments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/courses": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** My Courses */
+    get: operations["my_courses_api_v1_me_courses_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/courses/{course_ref}/lessons/{lesson_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Lesson */
+    get: operations["get_lesson_api_v1_courses__course_ref__lessons__lesson_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/lessons/{lesson_id}/playback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Playback */
+    post: operations["playback_api_v1_lessons__lesson_id__playback_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/me/courses/{course_ref}/last-lesson": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Last Lesson */
+    put: operations["set_last_lesson_api_v1_me_courses__course_ref__last_lesson_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/lessons/{lesson_id}/quiz-attempts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Quiz Attempt */
+    post: operations["quiz_attempt_api_v1_lessons__lesson_id__quiz_attempts_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     /**
      * CourseCardOut
-     * @description `CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit
-     *     (les inscriptions arrivent au jalon J2).
+     * @description `CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit.
      */
     CourseCardOut: {
       course: components["schemas"]["CourseOut"];
@@ -360,6 +461,44 @@ export interface components {
       /** Password */
       password: string;
     };
+    /** EnrolledPlaybackOut */
+    EnrolledPlaybackOut: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tier: "enrolled";
+      /** Url */
+      url: string;
+      /**
+       * Expiresat
+       * Format: date-time
+       */
+      expiresAt: string;
+    };
+    /** EnrollmentCreatedOut */
+    EnrollmentCreatedOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Courseid
+       * Format: uuid
+       */
+      courseId: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "active" | "revoked";
+      /**
+       * Enrolledat
+       * Format: date-time
+       */
+      enrolledAt: string;
+    };
     /** EnrollmentOut */
     EnrollmentOut: {
       /**
@@ -382,9 +521,35 @@ export interface components {
       /** Lastlessonid */
       lastLessonId?: string | null;
     };
+    /** ExportEnrollmentOut */
+    ExportEnrollmentOut: {
+      /**
+       * Courseid
+       * Format: uuid
+       */
+      courseId: string;
+      /** Coursetitle */
+      courseTitle: string;
+      /** Status */
+      status: string;
+      /**
+       * Enrolledat
+       * Format: date-time
+       */
+      enrolledAt: string;
+      /** Revokedat */
+      revokedAt?: string | null;
+      /**
+       * Lastactivityat
+       * Format: date-time
+       */
+      lastActivityAt: string;
+      /** Completedat */
+      completedAt?: string | null;
+    };
     /**
      * ExportOut
-     * @description Droit d'accès RGPD. S'enrichira des inscriptions, avis et paiements aux jalons suivants.
+     * @description Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants.
      */
     ExportOut: {
       /**
@@ -395,17 +560,74 @@ export interface components {
       profile: components["schemas"]["ProfileOut"];
       /** Sessions */
       sessions: components["schemas"]["SessionOut"][];
+      /**
+       * Enrollments
+       * @default []
+       */
+      enrollments?: components["schemas"]["ExportEnrollmentOut"][];
     };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
     };
+    /** LastLessonIn */
+    LastLessonIn: {
+      /**
+       * Lessonid
+       * Format: uuid
+       */
+      lessonId: string;
+    };
     /**
      * LessonAccess
      * @enum {string}
      */
     LessonAccess: "public" | "enrolled";
+    /** LessonOut */
+    LessonOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      type: components["schemas"]["LessonType"];
+      access: components["schemas"]["LessonAccess"];
+      /** Durationmin */
+      durationMin: number;
+      /**
+       * Completed
+       * @default false
+       */
+      completed?: boolean;
+      /**
+       * Courseid
+       * Format: uuid
+       */
+      courseId: string;
+      /**
+       * Moduleid
+       * Format: uuid
+       */
+      moduleId: string;
+      /** Summary */
+      summary: string;
+      /** Content */
+      content: {
+        [key: string]: unknown;
+      }[];
+      /** Quiz */
+      quiz: components["schemas"]["QuizQuestionOut"][];
+      /** Resources */
+      resources: components["schemas"]["ResourceOut"][];
+      video?: components["schemas"]["LessonVideoOut"] | null;
+      /** Prevlessonid */
+      prevLessonId?: string | null;
+      /** Nextlessonid */
+      nextLessonId?: string | null;
+    };
     /** LessonOutlineOut */
     LessonOutlineOut: {
       /**
@@ -430,6 +652,12 @@ export interface components {
      * @enum {string}
      */
     LessonType: "video" | "reading" | "quiz" | "exercise";
+    /** LessonVideoOut */
+    LessonVideoOut: {
+      tier: components["schemas"]["VideoTier"];
+      /** Durations */
+      durationS?: number | null;
+    };
     /** LoginIn */
     LoginIn: {
       /**
@@ -581,6 +809,16 @@ export interface components {
       /** Timezone */
       timezone?: string | null;
     };
+    /** PublicPlaybackOut */
+    PublicPlaybackOut: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      tier: "public";
+      /** Youtubeid */
+      youtubeId: string;
+    };
     /** PublicUserOut */
     PublicUserOut: {
       /**
@@ -597,6 +835,62 @@ export interface components {
       bio: string;
       /** Avatarurl */
       avatarUrl?: string | null;
+    };
+    /** QuizAnswerIn */
+    QuizAnswerIn: {
+      /**
+       * Questionid
+       * Format: uuid
+       */
+      questionId: string;
+      /** Optionindex */
+      optionIndex: number;
+    };
+    /** QuizAttemptIn */
+    QuizAttemptIn: {
+      /** Answers */
+      answers: components["schemas"]["QuizAnswerIn"][];
+    };
+    /**
+     * QuizAttemptOut
+     * @description Seule réponse de l'API qui révèle les bonnes réponses, après une tentative.
+     */
+    QuizAttemptOut: {
+      /** Score */
+      score: number;
+      /** Total */
+      total: number;
+      /** Results */
+      results: components["schemas"]["QuizResultOut"][];
+    };
+    /**
+     * QuizQuestionOut
+     * @description Question sans la bonne réponse : la correction se fait côté serveur.
+     */
+    QuizQuestionOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Prompt */
+      prompt: string;
+      /** Options */
+      options: string[];
+    };
+    /** QuizResultOut */
+    QuizResultOut: {
+      /**
+       * Questionid
+       * Format: uuid
+       */
+      questionId: string;
+      /** Correct */
+      correct: boolean;
+      /** Answerindex */
+      answerIndex: number;
+      /** Explanation */
+      explanation: string;
     };
     /** RegisterIn */
     RegisterIn: {
@@ -618,6 +912,26 @@ export interface components {
       timezone?: string;
       /** Captchatoken */
       captchaToken?: string | null;
+    };
+    /**
+     * ResourceKind
+     * @enum {string}
+     */
+    ResourceKind: "pdf" | "zip" | "link";
+    /** ResourceOut */
+    ResourceOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      kind: components["schemas"]["ResourceKind"];
+      /** Url */
+      url: string;
+      /** Sizebytes */
+      sizeBytes?: number | null;
     };
     /** SessionOut */
     SessionOut: {
@@ -666,6 +980,11 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>;
     };
+    /**
+     * VideoTier
+     * @enum {string}
+     */
+    VideoTier: "public" | "enrolled" | "protected";
   };
   responses: never;
   parameters: never;
@@ -1091,6 +1410,198 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CourseDetailOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  enroll_api_v1_courses__course_id__enrollments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Déjà inscrit */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EnrollmentCreatedOut"];
+        };
+      };
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EnrollmentCreatedOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  my_courses_api_v1_me_courses_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourseCardOut"][];
+        };
+      };
+    };
+  };
+  get_lesson_api_v1_courses__course_ref__lessons__lesson_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_ref: string;
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LessonOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  playback_api_v1_lessons__lesson_id__playback_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json":
+            components["schemas"]["PublicPlaybackOut"] | components["schemas"]["EnrolledPlaybackOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_last_lesson_api_v1_me_courses__course_ref__last_lesson_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_ref: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LastLessonIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  quiz_attempt_api_v1_lessons__lesson_id__quiz_attempts_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QuizAttemptIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QuizAttemptOut"];
         };
       };
       /** @description Validation Error */

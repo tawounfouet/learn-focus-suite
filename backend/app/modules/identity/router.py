@@ -13,11 +13,13 @@ from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
 from app.core.security import verify_password
 from app.core.tasks import TaskQueue, Tasks
+from app.modules.catalog.models import Course
 from app.modules.identity import service
 from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
 from app.modules.identity.schemas import (
     DeleteMeIn,
+    ExportEnrollmentOut,
     ExportOut,
     LoginIn,
     MeOut,
@@ -29,6 +31,7 @@ from app.modules.identity.schemas import (
     SessionOut,
     TokenIn,
 )
+from app.modules.learning.models import Enrollment
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
@@ -240,6 +243,25 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
                 current=s.id == auth.session.id,
             )
             for s in sessions
+        ],
+        enrollments=[
+            ExportEnrollmentOut(
+                course_id=e.course_id,
+                course_title=title,
+                status=e.status.value,
+                enrolled_at=e.enrolled_at,
+                revoked_at=e.revoked_at,
+                last_activity_at=e.last_activity_at,
+                completed_at=e.completed_at,
+            )
+            for e, title in (
+                await db.execute(
+                    select(Enrollment, Course.title)
+                    .join(Course, Course.id == Enrollment.course_id)
+                    .where(Enrollment.user_id == auth.user.id)
+                    .order_by(Enrollment.enrolled_at)
+                )
+            ).all()
         ],
     )
 

@@ -126,4 +126,38 @@ describe("QuizRunner", () => {
     await userEvent.click(screen.getByRole("button", { name: "Recommencer" }));
     expect(screen.getByRole("button", { name: "Valider mes réponses" })).toBeInTheDocument();
   });
+
+  it("affiche la correction renvoyée par le serveur (réponses inconnues du navigateur)", async () => {
+    const onPass = vi.fn();
+    const hidden = questions.map((q) => ({ ...q, answerIndex: -1, explanation: "" }));
+    const grade = vi.fn().mockResolvedValue({
+      score: 1,
+      total: 2,
+      results: [
+        { questionId: "q1", correct: true, answerIndex: 1, explanation: "Deux." },
+        { questionId: "q2", correct: false, answerIndex: 0, explanation: "Quatre." },
+      ],
+    });
+    render(<QuizRunner questions={hidden} onPass={onPass} alreadyPassed={false} grade={grade} />);
+    await userEvent.click(screen.getByLabelText("2"));
+    await userEvent.click(screen.getByLabelText("5"));
+    await userEvent.click(screen.getByRole("button", { name: "Valider mes réponses" }));
+    expect(grade).toHaveBeenCalledWith([
+      { questionId: "q1", optionIndex: 1 },
+      { questionId: "q2", optionIndex: 1 },
+    ]);
+    expect(await screen.findByText("Quatre.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Votre réponse, incorrecte")).toBeInTheDocument();
+    expect(onPass).not.toHaveBeenCalled();
+  });
+
+  it("signale une correction impossible sans perdre les réponses", async () => {
+    const grade = vi.fn().mockRejectedValue(new Error("Réseau indisponible"));
+    render(<QuizRunner questions={questions} onPass={vi.fn()} alreadyPassed={false} grade={grade} />);
+    await userEvent.click(screen.getByLabelText("2"));
+    await userEvent.click(screen.getByLabelText("4"));
+    await userEvent.click(screen.getByRole("button", { name: "Valider mes réponses" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Réseau indisponible");
+    expect(screen.getByLabelText("2")).toBeChecked();
+  });
 });

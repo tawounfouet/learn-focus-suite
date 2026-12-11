@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
 import type { CourseDraft, NewUserInput, ProfileInput } from "@/data/api";
-import type { NotificationPreferences, Role, UserStatus } from "@/domain/types";
+import type { NotificationPreferences, QuizAnswer, Role, UserStatus } from "@/domain/types";
 import { useDemoSession } from "@/session/DemoSession";
 
 // Hooks React Query : seul point d'accès des pages aux données.
@@ -11,6 +11,9 @@ import { useDemoSession } from "@/session/DemoSession";
 export const keys = {
   catalog: (userId: string) => ["catalog", userId] as QueryKey,
   course: (courseId: string, userId: string) => ["course", courseId, userId] as QueryKey,
+  lesson: (courseId: string, lessonId: string, userId: string) =>
+    ["lesson", courseId, lessonId, userId] as QueryKey,
+  playback: (lessonId: string, userId: string) => ["playback", lessonId, userId] as QueryKey,
   myCourses: (userId: string) => ["my-courses", userId] as QueryKey,
   certificates: (userId: string) => ["certificates", userId] as QueryKey,
   certificate: (id: string) => ["certificate", id] as QueryKey,
@@ -59,6 +62,36 @@ export function useCourse(courseId: string) {
   return useQuery({
     queryKey: keys.course(courseId, userId),
     queryFn: () => api.getCourseDetail(courseId, userId),
+  });
+}
+
+/** Contenu complet d'une leçon : contenu, quiz (sans les réponses avec l'API réelle), ressources. */
+export function useLesson(courseId: string, lessonId: string, enabled = true) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.lesson(courseId, lessonId, userId),
+    queryFn: () => api.getLesson(courseId, lessonId, userId),
+    enabled,
+  });
+}
+
+/** Source de la vidéo d'une leçon. Les URL signées expirent : pas de cache au-delà d'une heure. */
+export function usePlayback(lessonId: string, enabled = true) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.playback(lessonId, userId),
+    queryFn: () => api.getPlayback(lessonId),
+    enabled,
+    staleTime: 60 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+  });
+}
+
+/** Correction d'un quiz (côté serveur avec l'API réelle). Ne modifie aucune donnée : pas d'invalidation. */
+export function useSubmitQuiz() {
+  return useMutation({
+    mutationFn: (v: { lessonId: string; answers: QuizAnswer[] }) =>
+      api.submitQuizAttempt(v.lessonId, v.answers),
   });
 }
 

@@ -45,6 +45,8 @@ export type Category = (typeof CATEGORIES)[number];
 export type CourseLevel = "beginner" | "intermediate" | "advanced";
 export type CourseStatus = "draft" | "review" | "published" | "archived";
 export type LessonType = "video" | "reading" | "quiz" | "exercise";
+/** Leçon consultable sans inscription (aperçu gratuit) ou réservée aux inscrits. */
+export type LessonAccess = "public" | "enrolled";
 
 export type ContentBlock =
   | { type: "heading"; text: string }
@@ -57,9 +59,25 @@ export interface QuizQuestion {
   id: string;
   prompt: string;
   options: string[];
+  /** Avec l'API réelle, la bonne réponse n'arrive qu'après une tentative (-1 avant). */
   answerIndex: number;
   explanation: string;
 }
+
+export interface QuizAnswer {
+  questionId: string;
+  optionIndex: number;
+}
+
+/** Correction d'un quiz : côté serveur avec l'API réelle, locale en démonstration. */
+export interface QuizAttemptResult {
+  score: number;
+  total: number;
+  results: { questionId: string; correct: boolean; answerIndex: number; explanation: string }[];
+}
+
+/** De quoi lire la vidéo d'une leçon, selon son niveau. */
+export type Playback = { tier: "public"; youtubeId: string } | { tier: "enrolled"; url: string };
 
 export type ResourceKind = "pdf" | "zip" | "link";
 
@@ -82,6 +100,8 @@ export interface Lesson {
   content: ContentBlock[];
   quiz: QuizQuestion[];
   resources: Resource[];
+  /** Absent en démonstration : réservée aux inscrits. */
+  access?: LessonAccess;
 }
 
 export interface Module {

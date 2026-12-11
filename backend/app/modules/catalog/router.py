@@ -17,6 +17,7 @@ router = APIRouter(tags=["Catalogue et contenu"])
 @router.get("/courses", response_model=CoursePage)
 async def list_courses(
     db: DbSession,
+    auth: OptionalAuth,
     q: Annotated[str | None, Query(max_length=100, description="Recherche plein texte, sans accents")] = None,
     category: Annotated[str | None, Query(description="Une des 8 catégories")] = None,
     level: CourseLevel | None = None,
@@ -38,7 +39,7 @@ async def list_courses(
         limit=limit,
         cursor=cursor,
     )
-    return await service.list_catalog(db, filters)
+    return await service.list_catalog(db, filters, auth.user if auth else None)
 
 
 @router.get("/courses/{id_or_slug}", response_model=CourseDetailOut)

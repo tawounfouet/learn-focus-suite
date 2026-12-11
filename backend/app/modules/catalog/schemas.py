@@ -51,8 +51,7 @@ class EnrollmentOut(CamelModel):
 
 
 class CourseCardOut(CamelModel):
-    """`CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit
-    (les inscriptions arrivent au jalon J2)."""
+    """`CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit."""
 
     course: CourseOut
     instructor: PublicUserOut

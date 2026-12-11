@@ -613,6 +613,292 @@
           }
         }
       }
+    },
+    "/api/v1/courses/{course_id}/enrollments": {
+      "post": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Enroll",
+        "operationId": "enroll_api_v1_courses__course_id__enrollments_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreatedOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Déjà inscrit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreatedOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/courses": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "My Courses",
+        "operationId": "my_courses_api_v1_me_courses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CourseCardOut"
+                  },
+                  "type": "array",
+                  "title": "Response My Courses Api V1 Me Courses Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{course_ref}/lessons/{lesson_id}": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Get Lesson",
+        "operationId": "get_lesson_api_v1_courses__course_ref__lessons__lesson_id__get",
+        "parameters": [
+          {
+            "name": "course_ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Ref"
+            }
+          },
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lessons/{lesson_id}/playback": {
+      "post": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Playback",
+        "operationId": "playback_api_v1_lessons__lesson_id__playback_post",
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PublicPlaybackOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EnrolledPlaybackOut"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "tier",
+                    "mapping": {
+                      "public": "#/components/schemas/PublicPlaybackOut",
+                      "enrolled": "#/components/schemas/EnrolledPlaybackOut"
+                    }
+                  },
+                  "title": "Response Playback Api V1 Lessons  Lesson Id  Playback Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/courses/{course_ref}/last-lesson": {
+      "put": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Set Last Lesson",
+        "operationId": "set_last_lesson_api_v1_me_courses__course_ref__last_lesson_put",
+        "parameters": [
+          {
+            "name": "course_ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Course Ref"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LastLessonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lessons/{lesson_id}/quiz-attempts": {
+      "post": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Quiz Attempt",
+        "operationId": "quiz_attempt_api_v1_lessons__lesson_id__quiz_attempts_post",
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizAttemptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizAttemptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -680,7 +966,7 @@
           "learnerCount"
         ],
         "title": "CourseCardOut",
-        "description": "`CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit\n(les inscriptions arrivent au jalon J2)."
+        "description": "`CourseSummary & LearnerProgress` : la progression est vide tant que l'appelant n'est pas inscrit."
       },
       "CourseDetailOut": {
         "properties": {
@@ -960,6 +1246,68 @@
         ],
         "title": "DeleteMeIn"
       },
+      "EnrolledPlaybackOut": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "const": "enrolled",
+            "title": "Tier"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expiresat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tier",
+          "url",
+          "expiresAt"
+        ],
+        "title": "EnrolledPlaybackOut"
+      },
+      "EnrollmentCreatedOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Courseid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "enrolledAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Enrolledat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "courseId",
+          "status",
+          "enrolledAt"
+        ],
+        "title": "EnrollmentCreatedOut"
+      },
       "EnrollmentOut": {
         "properties": {
           "id": {
@@ -1014,6 +1362,67 @@
         ],
         "title": "EnrollmentOut"
       },
+      "ExportEnrollmentOut": {
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Courseid"
+          },
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "enrolledAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Enrolledat"
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revokedat"
+          },
+          "lastActivityAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Lastactivityat"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "courseId",
+          "courseTitle",
+          "status",
+          "enrolledAt",
+          "lastActivityAt"
+        ],
+        "title": "ExportEnrollmentOut"
+      },
       "ExportOut": {
         "properties": {
           "exportedAt": {
@@ -1030,6 +1439,14 @@
             },
             "type": "array",
             "title": "Sessions"
+          },
+          "enrollments": {
+            "items": {
+              "$ref": "#/components/schemas/ExportEnrollmentOut"
+            },
+            "type": "array",
+            "title": "Enrollments",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -1040,7 +1457,7 @@
           "sessions"
         ],
         "title": "ExportOut",
-        "description": "Droit d'accès RGPD. S'enrichira des inscriptions, avis et paiements aux jalons suivants."
+        "description": "Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."
       },
       "HTTPValidationError": {
         "properties": {
@@ -1055,6 +1472,21 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "LastLessonIn": {
+        "properties": {
+          "lessonId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Lessonid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lessonId"
+        ],
+        "title": "LastLessonIn"
+      },
       "LessonAccess": {
         "type": "string",
         "enum": [
@@ -1062,6 +1494,120 @@
           "enrolled"
         ],
         "title": "LessonAccess"
+      },
+      "LessonOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "type": {
+            "$ref": "#/components/schemas/LessonType"
+          },
+          "access": {
+            "$ref": "#/components/schemas/LessonAccess"
+          },
+          "durationMin": {
+            "type": "integer",
+            "title": "Durationmin"
+          },
+          "completed": {
+            "type": "boolean",
+            "title": "Completed",
+            "default": false
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Courseid"
+          },
+          "moduleId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Moduleid"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "content": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Content"
+          },
+          "quiz": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionOut"
+            },
+            "type": "array",
+            "title": "Quiz"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceOut"
+            },
+            "type": "array",
+            "title": "Resources"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LessonVideoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prevLessonId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prevlessonid"
+          },
+          "nextLessonId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextlessonid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "type",
+          "access",
+          "durationMin",
+          "courseId",
+          "moduleId",
+          "summary",
+          "content",
+          "quiz",
+          "resources"
+        ],
+        "title": "LessonOut"
       },
       "LessonOutlineOut": {
         "properties": {
@@ -1110,6 +1656,30 @@
           "exercise"
         ],
         "title": "LessonType"
+      },
+      "LessonVideoOut": {
+        "properties": {
+          "tier": {
+            "$ref": "#/components/schemas/VideoTier"
+          },
+          "durationS": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tier"
+        ],
+        "title": "LessonVideoOut"
       },
       "LoginIn": {
         "properties": {
@@ -1530,6 +2100,26 @@
         "type": "object",
         "title": "ProfilePatch"
       },
+      "PublicPlaybackOut": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "const": "public",
+            "title": "Tier"
+          },
+          "youtubeId": {
+            "type": "string",
+            "title": "Youtubeid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tier",
+          "youtubeId"
+        ],
+        "title": "PublicPlaybackOut"
+      },
       "PublicUserOut": {
         "properties": {
           "id": {
@@ -1574,6 +2164,132 @@
           "bio"
         ],
         "title": "PublicUserOut"
+      },
+      "QuizAnswerIn": {
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Questionid"
+          },
+          "optionIndex": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Optionindex"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "questionId",
+          "optionIndex"
+        ],
+        "title": "QuizAnswerIn"
+      },
+      "QuizAttemptIn": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/QuizAnswerIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "answers"
+        ],
+        "title": "QuizAttemptIn"
+      },
+      "QuizAttemptOut": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/QuizResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "score",
+          "total",
+          "results"
+        ],
+        "title": "QuizAttemptOut",
+        "description": "Seule réponse de l'API qui révèle les bonnes réponses, après une tentative."
+      },
+      "QuizQuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "prompt",
+          "options"
+        ],
+        "title": "QuizQuestionOut",
+        "description": "Question sans la bonne réponse : la correction se fait côté serveur."
+      },
+      "QuizResultOut": {
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Questionid"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          },
+          "answerIndex": {
+            "type": "integer",
+            "title": "Answerindex"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "questionId",
+          "correct",
+          "answerIndex",
+          "explanation"
+        ],
+        "title": "QuizResultOut"
       },
       "RegisterIn": {
         "properties": {
@@ -1626,6 +2342,55 @@
           "password"
         ],
         "title": "RegisterIn"
+      },
+      "ResourceKind": {
+        "type": "string",
+        "enum": [
+          "pdf",
+          "zip",
+          "link"
+        ],
+        "title": "ResourceKind"
+      },
+      "ResourceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ResourceKind"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "sizeBytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sizebytes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "url"
+        ],
+        "title": "ResourceOut"
       },
       "SessionOut": {
         "properties": {
@@ -1749,6 +2514,15 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VideoTier": {
+        "type": "string",
+        "enum": [
+          "public",
+          "enrolled",
+          "protected"
+        ],
+        "title": "VideoTier"
       }
     }
   }

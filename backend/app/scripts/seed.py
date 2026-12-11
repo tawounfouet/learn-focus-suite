@@ -30,6 +30,7 @@ from app.modules.catalog.models import (
     CourseLevel,
     CourseStatus,
     Lesson,
+    LessonAccess,
     LessonType,
     Module,
     QuizQuestion,
@@ -142,6 +143,8 @@ async def _seed_course(db: AsyncSession, data: dict[str, Any], instructor: User)
                 content=lesson_data["content"],
                 video_id=video.id if video else None,
                 position=l_index,
+                # Première leçon de chaque cours : aperçu gratuit, consultable sans inscription.
+                access=LessonAccess.PUBLIC if m_index == 0 and l_index == 0 else LessonAccess.ENROLLED,
             )
             db.add(lesson)
             await db.flush()
