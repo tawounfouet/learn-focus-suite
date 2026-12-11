@@ -17,6 +17,7 @@ import type {
   Category,
   CertificateVerification,
   Comment,
+  Notification,
   Course,
   Enrollment,
   Lesson,
@@ -403,6 +404,49 @@ export function certificatePdfUrl(id: string): string {
   return `/api/v1/certificates/${encodeURIComponent(id)}/pdf`;
 }
 
+// ---------- Tableau de bord et notifications ----------
+
+async function getLearnerDashboard(_userId: string) {
+  const data = await unwrap(client.GET("/api/v1/me/dashboard"));
+  return {
+    overview: data.overview,
+    monthly: data.monthlyHours.map((m) => {
+      const [year, month] = m.month.split("-").map(Number);
+      // Début du mois en heure locale, comme la maquette (libellé « déc. », etc.).
+      return { key: m.month, date: new Date(year, month - 1, 1).toISOString(), hours: m.hours };
+    }),
+  };
+}
+
+async function listNotifications(userId: string): Promise<Notification[]> {
+  // Première page (50 plus récentes) : le menu n'en affiche pas davantage.
+  const page = await unwrap(client.GET("/api/v1/me/notifications"));
+  return page.items.map((n) => ({
+    id: n.id,
+    userId,
+    title: n.title,
+    message: n.message,
+    kind: n.kind,
+    read: n.read,
+    createdAt: n.createdAt,
+    link: n.link ?? undefined,
+  }));
+}
+
+async function markNotificationRead(id: string) {
+  await unwrap(
+    client.POST("/api/v1/notifications/{notification_id}/read", {
+      params: { path: { notification_id: id } },
+    }),
+  );
+  return null;
+}
+
+async function markAllNotificationsRead(_userId: string) {
+  await unwrap(client.POST("/api/v1/me/notifications/read-all"));
+  return true;
+}
+
 // ---------- Discussion et avis ----------
 
 function toComment(c: Schemas["CommentOut"], lessonId: string): CommentView {
@@ -520,6 +564,10 @@ const AVAILABLE = {
   listReviews,
   saveMyReview,
   deleteMyReview,
+  getLearnerDashboard,
+  listNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
 };
 
 // ---------- Fonctions à venir ----------

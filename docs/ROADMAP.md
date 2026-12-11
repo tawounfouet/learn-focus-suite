@@ -115,8 +115,8 @@ gantt
 - [x] Achèvement et certificats : numéro par séquence, code de vérification public, PDF (R6) — rendu à la demande ; génération par le worker et stockage R2 au jalon J4
 - [x] Commentaires et réponses, suppression logique (auteur, formateur du cours ou admin)
 - [x] Avis et notes : un avis par apprenant et par cours, moyenne affichée à partir de 3 avis (R12) — note du cours recalculée à chaque avis ; masquage des avis par l'admin au jalon J3
-- [ ] Notifications in-app et e-mails, qui respectent les préférences (R14)
-- [ ] Tableau de bord apprenant
+- [x] Notifications in-app et e-mails, qui respectent les préférences (R14) — inscription, certificat, réponses, questions et avis pour le formateur ; rappels d'apprentissage avec le worker planifié
+- [x] Tableau de bord apprenant : indicateurs, série de jours (R7), heures des 6 derniers mois
 - [ ] File de tâches procrastinate et worker en production
 
 **Critère de sortie** : le parcours apprenant de bout en bout passe (tests Playwright de la maquette rejoués contre l'API).

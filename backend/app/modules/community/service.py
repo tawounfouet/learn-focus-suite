@@ -34,6 +34,8 @@ from app.modules.community.schemas import (
 from app.modules.identity.models import User, UserRole
 from app.modules.identity.service import utcnow
 from app.modules.learning.models import EnrollmentStatus
+from app.modules.notifications.models import NotificationKind
+from app.modules.notifications.service import Notifier
 
 PAGE_SIZE = 50
 
@@ -121,12 +123,23 @@ async def list_comments(
     )
 
 
-async def add_comment(db: AsyncSession, lesson_id: uuid.UUID, user: User, body: CommentIn) -> CommentOut:
-    """Comptes vérifiés : inscrit actif ou formateur du cours."""
+def _name(user: User) -> str:
+    return f"{user.first_name} {user.last_name}".strip()
+
+
+async def add_comment(
+    db: AsyncSession, lesson_id: uuid.UUID, user: User, body: CommentIn, *, notifier: Notifier
+) -> CommentOut:
+    """Comptes vérifiés : inscrit actif ou formateur du cours.
+
+    Notifie l'auteur du commentaire parent d'une réponse (in-app et e-mail selon ses préférences),
+    et le formateur d'une nouvelle question (in-app).
+    """
     lesson, course = await _lesson_and_course(db, lesson_id)
     learner = await _check_read(db, course, user)
     if not (learner or user.id == course.instructor_id):
         raise ApiError("forbidden", 403, "Seuls les inscrits et le formateur participent à la discussion.")
+    parent: Comment | None = None
     if body.parent_id is not None:
         parent = await db.get(Comment, body.parent_id)
         if parent is None or parent.lesson_id != lesson.id:
@@ -139,6 +152,29 @@ async def add_comment(db: AsyncSession, lesson_id: uuid.UUID, user: User, body: 
     db.add(comment)
     await db.flush()
     await db.refresh(comment)
+
+    link = f"/courses/{course.slug}/learn/{lesson.id}"
+    if parent is not None:
+        recipient = await db.get(User, parent.author_id)
+        if recipient is not None and recipient.id != user.id and parent.deleted_at is None:
+            await notifier.send(
+                recipient,
+                kind=NotificationKind.INFO,
+                title="Nouvelle réponse à votre commentaire",
+                message=f"{_name(user)} a répondu à votre commentaire sur la leçon « {lesson.title} ».",
+                link=link,
+                email="courseUpdates",
+            )
+    elif user.id != course.instructor_id:
+        instructor = await db.get(User, course.instructor_id)
+        if instructor is not None:
+            await notifier.send(
+                instructor,
+                kind=NotificationKind.INFO,
+                title="Nouveau commentaire sur votre cours",
+                message=f"{_name(user)} a commenté la leçon « {lesson.title} » du cours « {course.title} ».",
+                link=link,
+            )
     return _comment_out(comment, user)
 
 
@@ -244,7 +280,9 @@ async def list_reviews(
     )
 
 
-async def save_review(db: AsyncSession, course_ref: str, user: User, body: ReviewIn) -> ReviewOut:
+async def save_review(
+    db: AsyncSession, course_ref: str, user: User, body: ReviewIn, *, notifier: Notifier
+) -> ReviewOut:
     """Un avis par apprenant et par cours, créé ou modifié (R12). Vérifié et inscrit actif ; pas le
     formateur de son propre cours."""
     course = await _visible_course(db, course_ref, user)
@@ -253,6 +291,9 @@ async def save_review(db: AsyncSession, course_ref: str, user: User, body: Revie
     if not await _active_learner(db, user, course):
         raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour le noter.")
     now = utcnow()
+    existed = await db.scalar(
+        select(CourseReview.id).where(CourseReview.course_id == course.id, CourseReview.user_id == user.id)
+    )
     await db.execute(
         insert(CourseReview)
         .values(id=new_id(), course_id=course.id, user_id=user.id, rating=body.rating, body=body.body)
@@ -269,6 +310,16 @@ async def save_review(db: AsyncSession, course_ref: str, user: User, body: Revie
     if review is None:  # impossible : la ligne vient d'être écrite
         raise ApiError("internal_error", 500)
     await refresh_course_rating(db, course)
+    if existed is None:
+        instructor = await db.get(User, course.instructor_id)
+        if instructor is not None:
+            await notifier.send(
+                instructor,
+                kind=NotificationKind.INFO,
+                title="Nouvel avis sur votre cours",
+                message=f"{_name(user)} a donné {body.rating}/5 au cours « {course.title} ».",
+                link=f"/courses/{course.slug}",
+            )
     return _review_out(review, user)
 
 

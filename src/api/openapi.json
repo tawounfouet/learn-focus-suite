@@ -962,6 +962,27 @@
         }
       }
     },
+    "/api/v1/me/dashboard": {
+      "get": {
+        "tags": [
+          "Apprentissage"
+        ],
+        "summary": "Dashboard",
+        "operationId": "dashboard_api_v1_me_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/certificates": {
       "get": {
         "tags": [
@@ -1398,6 +1419,106 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "List Notifications",
+        "operationId": "list_notifications_api_v1_me_notifications_get",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{notification_id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark Read",
+        "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Notification Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark All Read",
+        "operationId": "mark_all_read_api_v1_me_notifications_read_all_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           }
         }
       }
@@ -2053,6 +2174,78 @@
         ],
         "title": "CourseStatus"
       },
+      "DashboardOut": {
+        "properties": {
+          "overview": {
+            "$ref": "#/components/schemas/DashboardOverviewOut"
+          },
+          "monthlyHours": {
+            "items": {
+              "$ref": "#/components/schemas/MonthlyHoursOut"
+            },
+            "type": "array",
+            "title": "Monthlyhours"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "overview",
+          "monthlyHours"
+        ],
+        "title": "DashboardOut"
+      },
+      "DashboardOverviewOut": {
+        "properties": {
+          "inProgress": {
+            "type": "integer",
+            "title": "Inprogress"
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed"
+          },
+          "averageProgress": {
+            "type": "integer",
+            "title": "Averageprogress"
+          },
+          "minutesThisMonth": {
+            "type": "integer",
+            "title": "Minutesthismonth"
+          },
+          "minutesTrend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutestrend"
+          },
+          "streak": {
+            "type": "integer",
+            "title": "Streak"
+          },
+          "certificates": {
+            "type": "integer",
+            "title": "Certificates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "inProgress",
+          "completed",
+          "averageProgress",
+          "minutesThisMonth",
+          "minutesTrend",
+          "streak",
+          "certificates"
+        ],
+        "title": "DashboardOverviewOut"
+      },
       "DeleteMeIn": {
         "properties": {
           "password": {
@@ -2325,6 +2518,36 @@
         ],
         "title": "ExportEnrollmentOut"
       },
+      "ExportNotificationOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "message",
+          "createdAt",
+          "read"
+        ],
+        "title": "ExportNotificationOut"
+      },
       "ExportOut": {
         "properties": {
           "exportedAt": {
@@ -2386,6 +2609,14 @@
             "type": "array",
             "title": "Comments",
             "default": []
+          },
+          "notifications": {
+            "items": {
+              "$ref": "#/components/schemas/ExportNotificationOut"
+            },
+            "type": "array",
+            "title": "Notifications",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -2396,7 +2627,7 @@
           "sessions"
         ],
         "title": "ExportOut",
-        "description": "Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."
+        "description": "Droit d'accès RGPD. S'enrichira des paiements au jalon J4."
       },
       "ExportReviewOut": {
         "properties": {
@@ -2800,6 +3031,117 @@
           "lessons"
         ],
         "title": "ModuleOut"
+      },
+      "MonthlyHoursOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "title": "Month"
+          },
+          "hours": {
+            "type": "number",
+            "title": "Hours"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "month",
+          "hours"
+        ],
+        "title": "MonthlyHoursOut"
+      },
+      "NotificationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "info",
+              "success",
+              "warning"
+            ],
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "message",
+          "createdAt",
+          "read"
+        ],
+        "title": "NotificationOut"
+      },
+      "NotificationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          },
+          "unreadCount": {
+            "type": "integer",
+            "title": "Unreadcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor",
+          "unreadCount"
+        ],
+        "title": "NotificationPage"
       },
       "PasswordForgotIn": {
         "properties": {

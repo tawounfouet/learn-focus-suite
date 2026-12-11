@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.core.db import DbSession
 from app.core.rate_limit import client_ip, limiter
+from app.modules.catalog.models import Course
 from app.modules.catalog.schemas import CourseCardOut
 from app.modules.identity.deps import CurrentAuth, OptionalAuth, VerifiedAuth
 from app.modules.learning import certificates, service
@@ -15,6 +16,7 @@ from app.modules.learning.schemas import (
     CertificateVerificationOut,
     CompletionIn,
     CompletionOut,
+    DashboardOut,
     EnrollmentCreatedOut,
     LastLessonIn,
     LessonOut,
@@ -22,6 +24,8 @@ from app.modules.learning.schemas import (
     QuizAttemptIn,
     QuizAttemptOut,
 )
+from app.modules.notifications.models import NotificationKind
+from app.modules.notifications.service import NotifierDep
 
 router = APIRouter(tags=["Apprentissage"])
 
@@ -33,11 +37,21 @@ router = APIRouter(tags=["Apprentissage"])
     responses={200: {"model": EnrollmentCreatedOut, "description": "Déjà inscrit"}},
 )
 async def enroll(
-    course_id: uuid.UUID, auth: VerifiedAuth, db: DbSession, response: Response
+    course_id: uuid.UUID, auth: VerifiedAuth, db: DbSession, response: Response, notifier: NotifierDep
 ) -> EnrollmentCreatedOut:
     enrollment, created = await service.enroll_free(db, auth.user, course_id)
     if not created:
         response.status_code = status.HTTP_200_OK
+    else:
+        course = await db.get(Course, course_id)
+        if course is not None:
+            await notifier.send(
+                auth.user,
+                kind=NotificationKind.SUCCESS,
+                title="Inscription confirmée",
+                message=f"Vous êtes inscrit au cours « {course.title} ». Bonne formation !",
+                link=f"/courses/{course.slug}",
+            )
     return EnrollmentCreatedOut(
         id=enrollment.id,
         course_id=enrollment.course_id,
@@ -75,9 +89,21 @@ async def quiz_attempt(
 
 @router.put("/me/courses/{course_ref}/lessons/{lesson_id}/completion", response_model=CompletionOut)
 async def set_completion(
-    course_ref: str, lesson_id: uuid.UUID, body: CompletionIn, auth: CurrentAuth, db: DbSession
+    course_ref: str,
+    lesson_id: uuid.UUID,
+    body: CompletionIn,
+    auth: CurrentAuth,
+    db: DbSession,
+    notifier: NotifierDep,
 ) -> CompletionOut:
-    return await service.set_completion(db, auth.user, course_ref, lesson_id, body.completed)
+    return await service.set_completion(
+        db, auth.user, course_ref, lesson_id, body.completed, notifier=notifier
+    )
+
+
+@router.get("/me/dashboard", response_model=DashboardOut)
+async def dashboard(auth: CurrentAuth, db: DbSession) -> DashboardOut:
+    return await service.learner_dashboard(db, auth.user)
 
 
 # ---------- Certificats ----------

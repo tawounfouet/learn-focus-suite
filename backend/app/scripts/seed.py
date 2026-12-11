@@ -46,6 +46,7 @@ from app.modules.community.service import refresh_course_rating
 from app.modules.identity.models import DEFAULT_PREFERENCES, User, UserRole
 from app.modules.identity.service import utcnow
 from app.modules.learning.models import Enrollment
+from app.modules.notifications.models import Notification, NotificationKind
 
 DEMO_ACCOUNTS = (
     ("Marie", "Dupont", "marie.dupont@example.com", UserRole.LEARNER),
@@ -234,7 +235,7 @@ async def seed_database(db: AsyncSession, password: str) -> list[str]:
     created: list[str] = []
     password_hash = hash_password(password)
     for first_name, last_name, email, role in DEMO_ACCOUNTS:
-        _, is_new = await _ensure_user(
+        account, is_new = await _ensure_user(
             db,
             first_name=first_name,
             last_name=last_name,
@@ -244,6 +245,15 @@ async def seed_database(db: AsyncSession, password: str) -> list[str]:
         )
         if is_new:
             created.append(f"compte {email} ({role.value})")
+            db.add(
+                Notification(
+                    user_id=account.id,
+                    kind=NotificationKind.INFO,
+                    title="Bienvenue sur LearnHub",
+                    message="Explorez le catalogue : la première leçon de chaque cours est en accès libre.",
+                    link="/catalog",
+                )
+            )
 
     catalog = _load_catalog()
     instructors: dict[str, User] = {}

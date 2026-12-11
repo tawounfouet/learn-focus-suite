@@ -1,3 +1,4 @@
+import { isLiveApi } from "@/lib/runtime";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
 import type { CourseDraft, NewUserInput, ProfileInput, ReviewInput } from "@/data/api";
@@ -190,7 +191,12 @@ export function useAddComment() {
 
 export function useNotifications() {
   const { userId } = useDemoSession();
-  return useQuery({ queryKey: keys.notifications(userId), queryFn: () => api.listNotifications(userId) });
+  return useQuery({
+    queryKey: keys.notifications(userId),
+    queryFn: () => api.listNotifications(userId),
+    // Mode réel : les notifications créées par d'autres (réponses, avis) arrivent sans rechargement.
+    refetchInterval: isLiveApi ? 60_000 : false,
+  });
 }
 
 export function useMarkNotificationRead() {

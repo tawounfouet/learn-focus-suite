@@ -24,6 +24,7 @@ from app.modules.identity.schemas import (
     ExportCertificateOut,
     ExportCommentOut,
     ExportEnrollmentOut,
+    ExportNotificationOut,
     ExportOut,
     ExportReviewOut,
     LoginIn,
@@ -37,6 +38,7 @@ from app.modules.identity.schemas import (
     TokenIn,
 )
 from app.modules.learning.models import ActivityDaily, Certificate, Enrollment, LessonProgress
+from app.modules.notifications.models import Notification, NotificationKind
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 router = APIRouter(tags=["Authentification et compte"])
@@ -109,6 +111,15 @@ async def register(
         mailer,
         service.verification_mail(user, token),
         ttl_seconds=get_settings().verify_token_ttl,
+    )
+    db.add(
+        Notification(
+            user_id=user.id,
+            kind=NotificationKind.INFO,
+            title="Bienvenue sur LearnHub",
+            message="Confirmez votre adresse e-mail, puis explorez le catalogue pour commencer.",
+            link="/catalog",
+        )
     )
     _set_session_cookie(response, opened.token, remember=False)
     return service.me_out(user, opened.session)
@@ -317,6 +328,16 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
                     .order_by(Comment.created_at)
                 )
             ).all()
+        ],
+        notifications=[
+            ExportNotificationOut(
+                title=n.title, message=n.message, created_at=n.created_at, read=n.read_at is not None
+            )
+            for n in await db.scalars(
+                select(Notification)
+                .where(Notification.user_id == auth.user.id)
+                .order_by(Notification.created_at)
+            )
         ],
     )
 

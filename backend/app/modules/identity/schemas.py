@@ -154,8 +154,15 @@ class ExportCommentOut(CamelModel):
     deleted: bool
 
 
+class ExportNotificationOut(CamelModel):
+    title: str
+    message: str
+    created_at: datetime
+    read: bool
+
+
 class ExportOut(CamelModel):
-    """Droit d'accès RGPD. S'enrichira des avis et paiements aux jalons suivants."""
+    """Droit d'accès RGPD. S'enrichira des paiements au jalon J4."""
 
     exported_at: datetime
     profile: ProfileOut
@@ -166,3 +173,4 @@ class ExportOut(CamelModel):
     certificates: list[ExportCertificateOut] = []
     reviews: list[ExportReviewOut] = []
     comments: list[ExportCommentOut] = []
+    notifications: list[ExportNotificationOut] = []

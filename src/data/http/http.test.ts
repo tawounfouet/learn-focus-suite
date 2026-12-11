@@ -254,9 +254,13 @@ describe("erreurs et session", () => {
       "listReviews",
       "saveMyReview",
       "deleteMyReview",
+      "getLearnerDashboard",
+      "listNotifications",
+      "markNotificationRead",
+      "markAllNotificationsRead",
     ]);
-    await expect(httpApi.getLearnerDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.listNotifications("u")).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.listUsers()).rejects.toBeInstanceOf(NotAvailableError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -467,6 +471,55 @@ describe("avis et discussion", () => {
     expect(summary.rating).toBeNull();
     expect(summary.distribution[5]).toBe(1);
     expect(summary.mine?.userId).toBe("u2");
+  });
+});
+
+describe("tableau de bord et notifications", () => {
+  it("convertit les mois de l'API en dates locales", async () => {
+    const overview = {
+      inProgress: 1,
+      completed: 0,
+      averageProgress: 25,
+      minutesThisMonth: 30,
+      minutesTrend: null,
+      streak: 2,
+      certificates: 0,
+    };
+    fetchMock.mockResolvedValueOnce(json({ overview, monthlyHours: [{ month: "2026-03", hours: 1.5 }] }));
+    const data = await httpApi.getLearnerDashboard("u");
+    expect(data.overview.streak).toBe(2);
+    const date = new Date(data.monthly[0].date);
+    expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2026, 2, 1]);
+    expect(data.monthly[0]).toMatchObject({ key: "2026-03", hours: 1.5 });
+  });
+
+  it("liste et marque les notifications", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json({
+          items: [
+            {
+              id: "n1",
+              kind: "success",
+              title: "Inscription confirmée",
+              message: "…",
+              link: null,
+              createdAt: "2026-12-11T10:00:00Z",
+              read: false,
+            },
+          ],
+          nextCursor: null,
+          unreadCount: 1,
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const [n] = await httpApi.listNotifications("u-me");
+    expect(n).toMatchObject({ id: "n1", userId: "u-me", kind: "success", read: false });
+    expect(n.link).toBeUndefined();
+    await httpApi.markNotificationRead("n1");
+    expect(new URL(fetchMock.mock.calls[1][0].url).pathname).toBe("/api/v1/notifications/n1/read");
+    await expect(httpApi.markAllNotificationsRead("u-me")).resolves.toBe(true);
   });
 });
 
