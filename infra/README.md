@@ -6,7 +6,7 @@ Toute l'infrastructure est décrite dans ce dossier. Spécifications : [`docs/IN
 | --- | --- |
 | **Terraform** (`terraform/`, compatible OpenTofu ≥ 1.10) | Crée les ressources. Un module de calcul par fournisseur, au **contrat commun** (mêmes entrées, même inventaire Ansible) ; une couche commune Cloudflare (`edge` : DNS, R2, et Neon pour la recette). |
 | **Ansible** (`ansible/`) | Configure les VM (durcissement, Docker, PostgreSQL, pgBackRest) et déploie chaque version (API, front, migrations, retour arrière automatique). Aucun rôle ne mentionne un fournisseur. |
-| **GitHub Actions** (`.github/workflows/infra.yml`, `deploy.yml`) | Contrôles et tests de contrat ; `plan` / `apply` / `destroy` à la demande ; déploiement de la recette à chaque fusion sur `main` et de la production sur étiquette `v*`. |
+| **GitHub Actions** (`.github/workflows/infra.yml`, `deploy.yml`) | Contrôles et tests de contrat ; `plan` / `apply` / `destroy` à la demande ; déploiement de la recette à chaque fusion sur `main` (une fois la variable de dépôt `STAGING_PROVISIONED=true` définie ; avant, le workflow signale « recette non provisionnée » sans rien déployer) et de la production sur étiquette `v*`. |
 
 Fournisseurs de calcul : **Hetzner** (`fsn1`), **Azure** (`francecentral`), **AWS** (`eu-west-3`), **GCP** (`europe-west9`) et **DigitalOcean** (`fra1`), tous au même contrat. Hetzner est le fournisseur actif (D1), Azure le secours ; AWS, GCP et DigitalOcean sont prêts à l'emploi.
 

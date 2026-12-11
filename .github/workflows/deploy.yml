@@ -1,7 +1,10 @@
 name: Déploiement
 
-# Recette : chaque commit de main dont la CI est verte.
-# Production : chaque étiquette v* (approbation requise sur l'environnement GitHub).
+# Recette : chaque commit de main dont la CI est verte, une fois la recette créée (variable de
+# dépôt STAGING_PROVISIONED=true). Avant cela, le workflow l'indique sans rien déployer : statut
+# « non provisionné », distinct d'un déploiement réussi (LFS-RM-004).
+# Production : chaque étiquette v* (approbation requise sur l'environnement GitHub). Une
+# étiquette ou un lancement manuel vers un environnement absent échoue toujours.
 on:
   workflow_run:
     workflows: [CI]
@@ -21,9 +24,25 @@ permissions:
   contents: read
 
 jobs:
+  not-provisioned:
+    name: Recette non provisionnée
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      vars.STAGING_PROVISIONED != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aucun déploiement
+        run: |
+          msg="Recette non provisionnée : aucun déploiement de ${{ github.event.workflow_run.head_sha }}. Créer la recette (infra/README.md) puis définir la variable de dépôt STAGING_PROVISIONED=true."
+          echo "::notice::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+
   target:
     name: Cible
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && vars.STAGING_PROVISIONED == 'true')
     runs-on: ubuntu-latest
     outputs:
       environment: ${{ steps.target.outputs.environment }}
