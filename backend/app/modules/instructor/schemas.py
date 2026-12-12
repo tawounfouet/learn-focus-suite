@@ -41,9 +41,10 @@ class ResourceIn(CamelModel):
     id: uuid.UUID | None = None
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     kind: ResourceKind
-    # Lien externe. Les fichiers (`uploadId`) arrivent avec le stockage des médias (jalon J4) ;
-    # une ressource existante sans `url` garde son fichier.
+    # Lien externe, ou fichier déposé (POST /uploads, usage « resource ») ; une ressource
+    # existante sans l'un ni l'autre garde sa source.
     url: Annotated[str, StringConstraints(pattern=r"^https://", max_length=2000)] | None = None
+    upload_id: uuid.UUID | None = None
 
 
 class LessonIn(CamelModel):
@@ -100,6 +101,8 @@ class CourseDraftIn(CamelModel):
     )
     # Prix TTC en centimes ; null ou 0 : cours gratuit (R13). 999 € au plus.
     price_cents: int | None = Field(default=None, ge=0, le=99_900)
+    # Image déposée (POST /uploads, usage « cover ») ; null : couverture par défaut ; absent : inchangée.
+    cover_upload_id: uuid.UUID | None = None
     modules: list[ModuleIn] = Field(min_length=1, max_length=30)
 
     @field_validator("category")
@@ -129,6 +132,13 @@ class ResourceOut(CamelModel):
     has_file: bool
 
 
+class LessonVideoOut(CamelModel):
+    id: uuid.UUID
+    tier: Literal["public", "enrolled", "protected"]
+    status: Literal["uploading", "processing", "awaiting_youtube", "ready", "failed"]
+    youtube_id: str | None = None
+
+
 class LessonDraftOut(CamelModel):
     id: uuid.UUID
     title: str
@@ -140,6 +150,7 @@ class LessonDraftOut(CamelModel):
     quiz: list[QuizQuestionOut]
     resources: list[ResourceOut]
     video_id: uuid.UUID | None = None
+    video: LessonVideoOut | None = None
 
 
 class ModuleDraftOut(CamelModel):
@@ -262,3 +273,27 @@ class InstructorAnalyticsOut(CamelModel):
     totals: InstructorTotalsOut
     distribution: list[DistributionBucketOut]
     per_course: list[CourseStatsOut]
+
+
+# ---------- Vidéos ----------
+
+
+class VideoIn(CamelModel):
+    """Vidéo déposée (POST /uploads, usage « video »). Public : l'équipe LearnHub la publiera sur
+    YouTube et l'admin renseignera son identifiant en modération."""
+
+    tier: Literal["enrolled", "public"]
+    upload_id: uuid.UUID
+    publish_to_youtube: bool = False
+
+    @model_validator(mode="after")
+    def _public_goes_to_youtube(self) -> "VideoIn":
+        if self.tier == "public" and not self.publish_to_youtube:
+            raise ValueError("Une vidéo publique est publiée sur YouTube : cochez la case.")
+        return self
+
+
+class VideoOut(CamelModel):
+    video_id: uuid.UUID
+    tier: Literal["public", "enrolled", "protected"]
+    status: Literal["uploading", "processing", "awaiting_youtube", "ready", "failed"]

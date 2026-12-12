@@ -26,6 +26,11 @@ vault_r2_backups_secret_access_key: <secret de la clé S3>
 # sans elle, aucune restauration n'est possible.
 vault_pgbackrest_cipher_pass: <phrase longue et aléatoire>
 
+# Médias (photos, couvertures, ressources, vidéos), obligatoire : jeton R2 « Object Read & Write »
+# limité au compartiment learnhub-rehearsal-media (identifiant et secret S3).
+vault_r2_media_access_key_id: <identifiant de la clé S3>
+vault_r2_media_secret_access_key: <secret de la clé S3>
+
 # Friendly Captcha, obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
 vault_captcha_api_key: <clé>
 vault_captcha_sitekey: <clé du site>

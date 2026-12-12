@@ -7,7 +7,7 @@ import hmac
 import json
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import Select, and_, func, or_, select
@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import ApiError, not_found, validation_error
+from app.core.storage import media_url
 from app.modules.catalog.models import Course, CourseLevel, CourseStatus, Lesson, Module
 from app.modules.catalog.schemas import (
     CourseCardOut,
@@ -34,12 +35,13 @@ DEFAULT_COVER = "/images/courses/default.svg"
 MIN_REVIEWS_FOR_RATING = 3  # R12 : pas de note moyenne affichée en dessous
 
 
+COVER_TTL = timedelta(hours=24)
+
+
 def cover_url(cover_key: str | None) -> str:
-    # Une clé qui commence par « / » désigne un fichier statique servi par le front (démonstration).
-    # Les couvertures déposées dans R2 arriveront au jalon J4.
-    if cover_key and cover_key.startswith("/"):
-        return cover_key
-    return DEFAULT_COVER
+    """Fichier statique du front (démonstration, clé « /… »), image déposée (URL pré-signée de
+    24 h) ou couverture par défaut."""
+    return media_url(cover_key, COVER_TTL) or DEFAULT_COVER
 
 
 def course_out(course: Course) -> CourseOut:

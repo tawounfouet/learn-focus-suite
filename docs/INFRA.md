@@ -62,7 +62,7 @@ Au quotidien, **`make dev`** (ou `scripts/dev-native.sh`) :
 - applique les migrations en attente ;
 - lance ensemble Mailpit, l'API (`uv run uvicorn app.main:app --reload`) et le front (`npm run dev:api`), avec des journaux préfixés ; Ctrl-C arrête les trois.
 
-Les deux modes utilisent les mêmes ports (5432 pour PostgreSQL, 1025 et 8025 pour Mailpit, 8000 pour l'API) : on lance l'un ou l'autre, pas les deux. Le stockage de fichiers (jalon J4) suivra le même principe : MinIO en binaire ou en conteneur, ou un compartiment R2 de développement.
+Les deux modes utilisent les mêmes ports (5432 pour PostgreSQL, 1025 et 8025 pour Mailpit, 8000 pour l'API) : on lance l'un ou l'autre, pas les deux. Les médias (photos, couvertures, ressources, vidéos) passent par l'API S3 : **s3rver** sur le port 9100 en local, lancé par `make dev` (`npx s3rver`, fichiers dans `.s3data/`, CORS ouvert : `scripts/s3rver-cors.xml`), Cloudflare R2 en recette et en production. Le navigateur envoie les fichiers directement au stockage par URL pré-signée ; l'URL doit donc être joignable depuis le navigateur sous le même nom que depuis l'API (la signature couvre l'hôte). Docker Compose ne lance pas de stockage : les dépôts y répondent `storage_unavailable` (503), sauf à lancer s3rver sur la machine hôte et à donner à l'API une adresse que le navigateur résout aussi. La CI d'intégration lance s3rver de la même façon.
 
 Critère : la procédure du mode natif est vérifiée sur macOS et sur Ubuntu, de bout en bout (inscription, e-mail reçu dans Mailpit, connexion).
 

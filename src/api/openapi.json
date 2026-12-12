@@ -2118,6 +2118,47 @@
         }
       }
     },
+    "/api/v1/instructor/videos": {
+      "post": {
+        "tags": [
+          "Formateur"
+        ],
+        "summary": "Create Video",
+        "operationId": "create_video_api_v1_instructor_videos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/moderation/courses": {
       "get": {
         "tags": [
@@ -2655,6 +2696,100 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminReportsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uploads": {
+      "post": {
+        "tags": [
+          "Fichiers"
+        ],
+        "summary": "Create Upload",
+        "operationId": "create_upload_api_v1_uploads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/uploads/{upload_id}/complete": {
+      "post": {
+        "tags": [
+          "Fichiers"
+        ],
+        "summary": "Complete Upload",
+        "operationId": "complete_upload_api_v1_uploads__upload_id__complete_post",
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompleteOut"
                 }
               }
             }
@@ -3372,6 +3507,54 @@
         ],
         "title": "CommentPage"
       },
+      "CompleteIn": {
+        "properties": {
+          "parts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PartIn"
+                },
+                "type": "array",
+                "maxItems": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CompleteIn"
+      },
+      "CompleteOut": {
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Uploadid"
+          },
+          "status": {
+            "type": "string",
+            "const": "ready",
+            "title": "Status"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "title": "Sizebytes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "uploadId",
+          "status",
+          "sizeBytes"
+        ],
+        "title": "CompleteOut"
+      },
       "CompletionIn": {
         "properties": {
           "completed": {
@@ -3638,6 +3821,18 @@
               }
             ],
             "title": "Pricecents"
+          },
+          "coverUploadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coveruploadid"
           },
           "modules": {
             "items": {
@@ -4811,6 +5006,16 @@
               }
             ],
             "title": "Videoid"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__modules__instructor__schemas__LessonVideoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5017,7 +5222,7 @@
           "video": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LessonVideoOut"
+                "$ref": "#/components/schemas/app__modules__learning__schemas__LessonVideoOut"
               },
               {
                 "type": "null"
@@ -5113,30 +5318,6 @@
           "exercise"
         ],
         "title": "LessonType"
-      },
-      "LessonVideoOut": {
-        "properties": {
-          "tier": {
-            "$ref": "#/components/schemas/VideoTier"
-          },
-          "durationS": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Durations"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "tier"
-        ],
-        "title": "LessonVideoOut"
       },
       "LoginIn": {
         "properties": {
@@ -5524,6 +5705,28 @@
         ],
         "title": "MonthlyHoursOut"
       },
+      "MultipartOut": {
+        "properties": {
+          "partSize": {
+            "type": "integer",
+            "title": "Partsize"
+          },
+          "partUrls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parturls"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "partSize",
+          "partUrls"
+        ],
+        "title": "MultipartOut"
+      },
       "NewUserIn": {
         "properties": {
           "firstName": {
@@ -5647,6 +5850,28 @@
           "unreadCount"
         ],
         "title": "NotificationPage"
+      },
+      "PartIn": {
+        "properties": {
+          "partNumber": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Partnumber"
+          },
+          "etag": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Etag"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "partNumber",
+          "etag"
+        ],
+        "title": "PartIn"
       },
       "PasswordForgotIn": {
         "properties": {
@@ -5941,6 +6166,18 @@
               }
             ],
             "title": "Timezone"
+          },
+          "avatarUploadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avataruploadid"
           }
         },
         "additionalProperties": false,
@@ -6412,6 +6649,18 @@
               }
             ],
             "title": "Url"
+          },
+          "uploadId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploadid"
           }
         },
         "additionalProperties": false,
@@ -6854,6 +7103,81 @@
         ],
         "title": "TokenIn"
       },
+      "UploadIn": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "avatar",
+              "cover",
+              "resource",
+              "video"
+            ],
+            "title": "Purpose"
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Contenttype"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Sizebytes"
+          },
+          "fileName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Filename"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "purpose",
+          "contentType",
+          "sizeBytes",
+          "fileName"
+        ],
+        "title": "UploadIn"
+      },
+      "UploadOut": {
+        "properties": {
+          "uploadId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Uploadid"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "multipart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MultipartOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "uploadId"
+        ],
+        "title": "UploadOut"
+      },
       "UserPatchIn": {
         "properties": {
           "role": {
@@ -6938,6 +7262,73 @@
         ],
         "title": "ValidationError"
       },
+      "VideoIn": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "enrolled",
+              "public"
+            ],
+            "title": "Tier"
+          },
+          "uploadId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Uploadid"
+          },
+          "publishToYoutube": {
+            "type": "boolean",
+            "title": "Publishtoyoutube",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tier",
+          "uploadId"
+        ],
+        "title": "VideoIn",
+        "description": "Vidéo déposée (POST /uploads, usage « video »). Public : l'équipe LearnHub la publiera sur\nYouTube et l'admin renseignera son identifiant en modération."
+      },
+      "VideoOut": {
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Videoid"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "public",
+              "enrolled",
+              "protected"
+            ],
+            "title": "Tier"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "processing",
+              "awaiting_youtube",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "videoId",
+          "tier",
+          "status"
+        ],
+        "title": "VideoOut"
+      },
       "VideoTier": {
         "type": "string",
         "enum": [
@@ -6967,6 +7358,54 @@
           "youtubeId"
         ],
         "title": "YoutubeIdIn"
+      },
+      "app__modules__instructor__schemas__LessonVideoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "public",
+              "enrolled",
+              "protected"
+            ],
+            "title": "Tier"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "processing",
+              "awaiting_youtube",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "youtubeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtubeid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "tier",
+          "status"
+        ],
+        "title": "LessonVideoOut"
       },
       "app__modules__instructor__schemas__QuizQuestionOut": {
         "properties": {
@@ -7045,6 +7484,30 @@
           "hasFile"
         ],
         "title": "ResourceOut"
+      },
+      "app__modules__learning__schemas__LessonVideoOut": {
+        "properties": {
+          "tier": {
+            "$ref": "#/components/schemas/VideoTier"
+          },
+          "durationS": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tier"
+        ],
+        "title": "LessonVideoOut"
       },
       "app__modules__learning__schemas__QuizQuestionOut": {
         "properties": {

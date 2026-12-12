@@ -1,12 +1,13 @@
 """Modération des cours par les admins (R9, R11)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError, not_found, validation_error
+from app.core.storage import media_url
 from app.modules.admin.models import audit
 from app.modules.admin.schemas import ModerationCourseOut, ModerationIn, PendingYoutubeOut
 from app.modules.catalog.models import Course, CourseStatus, Lesson, Video, VideoStatus, VideoTier
@@ -23,8 +24,8 @@ def utcnow() -> datetime:
 
 
 def _download_url(video: Video) -> str | None:
-    # Démonstration : fichier statique du front. Les fichiers R2 arrivent au jalon J4.
-    return video.storage_key if video.storage_key and video.storage_key.startswith("/") else None
+    # Fichier statique (démonstration) ou URL pré-signée de 2 h, téléchargée sous un nom lisible.
+    return media_url(video.storage_key, timedelta(hours=2), download_name=f"video-{video.id}.mp4")
 
 
 async def pending_youtube(

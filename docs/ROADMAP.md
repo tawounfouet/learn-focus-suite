@@ -127,7 +127,7 @@ gantt
 
 **Formateur**
 - [x] Éditeur de cours : création, mise à jour qui conserve les identifiants, duplication, archivage (R10) — couverture et fichiers des ressources avec le stockage des médias (J4)
-- [ ] Choix du niveau de chaque vidéo : Public (case « à publier sur YouTube ») ou Inscrits — **reporté au J4**, avec le dépôt des vidéos (une vidéo n'existe qu'une fois déposée) ; l'API de l'éditeur accepte déjà `videoId` et la modération l'identifiant YouTube
+- [x] Choix du niveau de chaque vidéo : Public (« à publier sur YouTube ») ou Inscrits — fait au J4, avec le dépôt des vidéos
 - [x] Soumission à la modération, revue facultative d'un cours publié (R9, R11) — « Demander une revue » dans la liste des cours du formateur
 - [x] Liste des apprenants avec statut actif, inactif ou terminé (R8), messages aux apprenants (in-app et e-mail)
 - [x] Tableau de bord et statistiques du formateur (revenus avec les paiements, J4)
@@ -151,9 +151,10 @@ gantt
 - [ ] Case obligatoire de renonciation au délai de rétractation ; date du consentement conservée
 - [ ] Webhook `checkout.session.completed` : paiement et inscription créés dans la même transaction, de façon idempotente (R3)
 - [ ] Remboursement par un administrateur, webhook `charge.refunded` : accès retiré, certificat révoqué, avis masqué
-- [ ] Dépôts dans Cloudflare R2 par URL pré-signée : images, PDF, vidéos MP4 (dépôt en plusieurs parties, 4 Go au plus)
-- [ ] Lecture des vidéos réservées aux inscrits par URL pré-signée de 2 h
-- [ ] Contrôle du type et de la taille des fichiers à la finalisation, purge des dépôts abandonnés
+- [x] Dépôts dans Cloudflare R2 par URL pré-signée : images, PDF, vidéos MP4 (dépôt en plusieurs parties, 4 Go au plus) — photo de profil, couverture et vidéos branchées dans le front ; fichiers des ressources prêts côté API (`uploadId`), l'éditeur ne gère pas encore les ressources ; s3rver en local et en CI
+- [x] Lecture des vidéos réservées aux inscrits par URL pré-signée de 2 h ; téléchargement par l'admin pendant la modération
+- [x] Contrôle du type et de la taille des fichiers à la finalisation, purge des dépôts abandonnés
+- [x] Choix du niveau de chaque vidéo (Inscrits, ou Public à publier sur YouTube) dans l'éditeur de cours
 
 **Critère de sortie** : achat TTC, remboursement et lecture YouTube et R2 validés en recette avec Stripe en mode test.
 

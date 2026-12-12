@@ -18,6 +18,8 @@ from app.modules.instructor.schemas import (
     InstructorDashboardOut,
     MessageIn,
     StudentPage,
+    VideoIn,
+    VideoOut,
 )
 from app.modules.notifications.service import NotifierDep
 
@@ -113,3 +115,8 @@ async def instructor_analytics(
     if months not in (3, 6, 12):
         raise validation_error("Période de 3, 6 ou 12 mois.", "months")
     return await dashboard.analytics(db, auth.user, months)
+
+
+@router.post("/videos", response_model=VideoOut, status_code=status.HTTP_201_CREATED)
+async def create_video(body: VideoIn, auth: InstructorAuth, db: DbSession) -> VideoOut:
+    return await service.create_video(db, auth.user, body)

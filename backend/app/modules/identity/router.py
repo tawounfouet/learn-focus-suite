@@ -12,6 +12,7 @@ from app.core.errors import ApiError
 from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
 from app.core.security import verify_password
+from app.core.storage import get_storage
 from app.core.tasks import TaskQueue, Tasks
 from app.modules.catalog.models import Course, Lesson
 from app.modules.community.models import Comment, CourseReview
@@ -38,6 +39,7 @@ from app.modules.identity.schemas import (
     TokenIn,
 )
 from app.modules.learning.models import ActivityDaily, Certificate, Enrollment, LessonProgress
+from app.modules.media.service import ready_upload
 from app.modules.notifications.models import Notification, NotificationKind
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
@@ -218,9 +220,15 @@ async def get_me(auth: CurrentAuth) -> MeOut:
 
 
 @router.patch("/me", response_model=MeOut)
-async def update_me(body: ProfilePatch, auth: CurrentAuth) -> MeOut:
+async def update_me(body: ProfilePatch, auth: CurrentAuth, db: DbSession) -> MeOut:
     user = auth.user
-    for field, value in body.model_dump(exclude_unset=True).items():
+    if "avatar_upload_id" in body.model_fields_set:
+        if body.avatar_upload_id is None:
+            user.avatar_key = None
+        else:
+            upload = await ready_upload(db, user, body.avatar_upload_id, "avatar", "avatarUploadId")
+            user.avatar_key = upload.storage_key
+    for field, value in body.model_dump(exclude_unset=True, exclude={"avatar_upload_id"}).items():
         if value is None:
             raise ApiError(
                 "validation_error",
@@ -343,7 +351,9 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_me(body: DeleteMeIn, auth: CurrentAuth, db: DbSession, response: Response) -> None:
+async def delete_me(
+    body: DeleteMeIn, auth: CurrentAuth, db: DbSession, response: Response, tasks: Tasks
+) -> None:
     # 403 et non 401 : la session reste valide, seul le mot de passe de confirmation est faux
     # (un 401 ferait croire au front que la session a expiré et déconnecterait l'utilisateur).
     await limiter.hit(f"confirm-password:{auth.user.id}", limit=5, window_s=900)
@@ -355,5 +365,9 @@ async def delete_me(body: DeleteMeIn, auth: CurrentAuth, db: DbSession, response
             errors=[{"field": "password", "message": "Mot de passe incorrect."}],
         )
     await service.ensure_not_last_admin(db, auth.user)
+    avatar_key = auth.user.avatar_key
     await service.anonymize(db, auth.user)
+    if avatar_key and get_settings().storage_enabled and not avatar_key.startswith("/"):
+        # Après validation : la photo de profil est effacée du stockage (RGPD).
+        tasks.enqueue(get_storage().delete, avatar_key)
     _clear_session_cookie(response)

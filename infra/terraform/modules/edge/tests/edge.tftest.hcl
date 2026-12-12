@@ -33,6 +33,29 @@ run "ipv4_et_ipv6" {
     condition     = output.r2_endpoint == "https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com"
     error_message = "Point d'accès S3 de juridiction UE attendu."
   }
+
+  assert {
+    condition     = length(cloudflare_r2_bucket_cors.media) == 0
+    error_message = "Sans origine déclarée, aucune règle CORS."
+  }
+}
+
+run "cors_des_medias" {
+  command = plan
+
+  variables {
+    media_cors_origins = ["https://repetition.learnhub.example"]
+  }
+
+  assert {
+    condition     = cloudflare_r2_bucket_cors.media[0].rules[0].allowed.origins[0] == "https://repetition.learnhub.example"
+    error_message = "Envois directs autorisés depuis le site seulement."
+  }
+
+  assert {
+    condition     = contains(cloudflare_r2_bucket_cors.media[0].rules[0].expose_headers, "ETag")
+    error_message = "L'ETag doit être lisible par le front (dépôt en plusieurs parties)."
+  }
 }
 
 run "ipv4_seule" {

@@ -33,3 +33,22 @@ resource "cloudflare_r2_bucket" "this" {
   jurisdiction = "eu"
   location     = "weur"
 }
+
+# Envois directs du navigateur vers le compartiment des médias (URL pré-signées) : PUT et GET depuis
+# le site seulement ; l'ETag de chaque part est lu par le front (dépôt en plusieurs parties).
+resource "cloudflare_r2_bucket_cors" "media" {
+  count        = contains(var.buckets, "media") && length(var.media_cors_origins) > 0 ? 1 : 0
+  account_id   = var.account_id
+  bucket_name  = cloudflare_r2_bucket.this["media"].name
+  jurisdiction = "eu"
+  rules = [{
+    id = "learnhub-direct-uploads"
+    allowed = {
+      methods = ["GET", "PUT", "HEAD"]
+      origins = var.media_cors_origins
+      headers = ["Content-Type"]
+    }
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3600
+  }]
+}
