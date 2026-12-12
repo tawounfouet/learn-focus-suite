@@ -132,7 +132,9 @@ async def test_delete_account_anonymizes_and_frees_the_email(
     wrong = await client.request(
         "DELETE", "/api/v1/me", json={"password": "pas-le-bon-mdp-1"}, headers=csrf(me)
     )
-    assert wrong.status_code == 401
+    assert wrong.status_code == 403  # la session reste valide
+    assert wrong.json()["code"] == "invalid_password"
+    assert (await client.get("/api/v1/me")).status_code == 200
 
     deleted = await client.request("DELETE", "/api/v1/me", json={"password": PASSWORD}, headers=csrf(me))
     assert deleted.status_code == 204

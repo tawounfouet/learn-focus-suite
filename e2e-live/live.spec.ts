@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 // Parcours réels contre l'API (voir playwright.live.config.ts).
@@ -645,6 +646,74 @@ test("formateur : liste des apprenants et message reçu par l'apprenant", async 
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
   await page.getByRole("button", { name: /^Notifications \(\d+ non lues?\)$/ }).click();
   await expect(page.getByText(text)).toBeVisible();
+});
+
+test("compte existant : profil et préférence enregistrés par l'API, puis rétablis", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/profile");
+  const bio = page.getByLabel("Présentation");
+  const before = await bio.inputValue();
+  const text = `Profil vérifié le ${Date.now()}`;
+  await bio.fill(text);
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH" && r.ok(),
+  );
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await saved;
+  await page.reload();
+  await expect(page.getByLabel("Présentation")).toHaveValue(text);
+  await page.getByLabel("Présentation").fill(before);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await page.goto("/settings");
+  const reminders = page.getByRole("switch", { name: "Rappels d'apprentissage" });
+  const initial = await reminders.getAttribute("aria-checked");
+  const toggled = page.waitForResponse((r) => r.url().endsWith("/me/preferences") && r.ok());
+  await reminders.click();
+  await toggled;
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Rappels d'apprentissage" })).not.toHaveAttribute(
+    "aria-checked",
+    initial ?? "",
+  );
+  const restored = page.waitForResponse((r) => r.url().endsWith("/me/preferences") && r.ok());
+  await page.getByRole("switch", { name: "Rappels d'apprentissage" }).click();
+  await restored;
+});
+
+test("RGPD : export de ses données, puis suppression du compte et connexion impossible", async ({ page }) => {
+  const email = `rgpd.${Date.now()}@example.com`;
+  const registered = await page.request.post("/api/v1/auth/register", {
+    data: { firstName: "Nora", lastName: "Export", email, password: PASSWORD },
+  });
+  expect(registered.status()).toBe(201);
+
+  await page.goto("/settings");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Télécharger mes données" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^learnhub-mes-donnees-\d{4}-\d{2}-\d{2}\.json$/);
+  const exported = JSON.parse(readFileSync(await file.path(), "utf8")) as {
+    profile: { email: string };
+    notifications: { title: string }[];
+  };
+  expect(exported.profile.email).toBe(email);
+  expect(exported.notifications.map((n) => n.title)).toContain("Bienvenue sur LearnHub");
+
+  await page.getByRole("button", { name: "Supprimer mon compte" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Confirmez avec votre mot de passe").fill("mauvais-mot-de-passe");
+  await dialog.getByRole("button", { name: "Supprimer définitivement" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Confirmez avec votre mot de passe").fill(PASSWORD);
+  await dialog.getByRole("button", { name: "Supprimer définitivement" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
 });
 
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
