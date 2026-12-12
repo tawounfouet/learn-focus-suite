@@ -12,6 +12,7 @@ from app.modules.catalog.models import Course
 from app.modules.catalog.service import public_user_out
 from app.modules.community.models import CourseReview
 from app.modules.identity.models import User
+from app.modules.payments.models import Payment
 
 PAGE_SIZE = 50
 
@@ -39,6 +40,15 @@ async def _labels(db: AsyncSession, entries: list[AuditLog]) -> dict[tuple[str, 
         )
         for review_id, title, first, last in rows.all():
             labels[("review", review_id)] = f"Avis de {first} {last} sur « {title} »"
+    if ids := by_type.get("payment"):
+        rows = await db.execute(
+            select(Payment.id, Course.title, User.first_name, User.last_name)
+            .join(Course, Course.id == Payment.course_id)
+            .join(User, User.id == Payment.user_id)
+            .where(Payment.id.in_(ids))
+        )
+        for payment_id, title, first, last in rows.all():
+            labels[("payment", payment_id)] = f"Achat de « {title} » par {first} {last}"
     return labels
 
 

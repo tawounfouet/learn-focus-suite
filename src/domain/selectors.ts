@@ -1,4 +1,4 @@
-import type { Course, Db, Enrollment, Lesson, Module, User } from "./types";
+import type { Course, Db, Enrollment, Lesson, Module, Payment, User } from "./types";
 
 // Fonctions pures : toutes les valeurs affichées sont dérivées ici à partir des données brutes.
 
@@ -198,7 +198,7 @@ export function instructorOverview(
   const since = now.getTime() - periodDays * DAY_MS;
   const published = courses.filter((c) => c.status === "published");
   const ratingWeight = published.reduce((s, c) => s + c.reviewCount, 0);
-  const payments = db.payments.filter((p) => courseIds.has(p.courseId));
+  const payments = paidPayments(db).filter((p) => courseIds.has(p.courseId));
   return {
     totalCourses: courses.length,
     publishedCourses: published.length,
@@ -227,6 +227,11 @@ export interface MonthlyCourseActivity {
   revenue: number;
 }
 
+/** Paiements comptés dans les revenus : les remboursés en sont exclus. */
+export function paidPayments(db: Db): Payment[] {
+  return db.payments.filter((p) => p.status !== "refunded");
+}
+
 export function monthlyCourseActivity(db: Db, courseIds: Set<string> | null, months: number, now: Date) {
   return lastMonths(months, now).map<MonthlyCourseActivity>((date) => {
     const key = monthKey(date);
@@ -238,7 +243,7 @@ export function monthlyCourseActivity(db: Db, courseIds: Set<string> | null, mon
       enrollments: enrollments.filter((e) => monthKey(new Date(e.enrolledAt)) === key).length,
       completions: enrollments.filter((e) => e.completedAt && monthKey(new Date(e.completedAt)) === key)
         .length,
-      revenue: db.payments
+      revenue: paidPayments(db)
         .filter((p) => inScope(p.courseId) && monthKey(new Date(p.paidAt)) === key)
         .reduce((s, p) => s + p.amountEur, 0),
     };
@@ -308,10 +313,10 @@ export function adminOverview(db: Db, now: Date): AdminOverview {
   const since30 = now.getTime() - 30 * DAY_MS;
   const newThis = db.users.filter((u) => inCurrentMonthToDate(u.joinedAt, now)).length;
   const newPrev = db.users.filter((u) => inPreviousMonthToDate(u.joinedAt, now)).length;
-  const revThis = db.payments
+  const revThis = paidPayments(db)
     .filter((p) => inCurrentMonthToDate(p.paidAt, now))
     .reduce((s, p) => s + p.amountEur, 0);
-  const revPrev = db.payments
+  const revPrev = paidPayments(db)
     .filter((p) => inPreviousMonthToDate(p.paidAt, now))
     .reduce((s, p) => s + p.amountEur, 0);
   return {
@@ -323,7 +328,7 @@ export function adminOverview(db: Db, now: Date): AdminOverview {
       (c) => c.status === "published" && inMonth(c.publishedAt, thisMonth),
     ).length,
     activeUsers30d: db.users.filter((u) => new Date(u.lastActiveAt).getTime() >= since30).length,
-    revenueTotal: db.payments.reduce((s, p) => s + p.amountEur, 0),
+    revenueTotal: paidPayments(db).reduce((s, p) => s + p.amountEur, 0),
     revenueThisMonth: revThis,
     revenueTrend: trendPct(revThis, revPrev),
     pendingReviews: db.courses.filter((c) => c.status === "review").length,

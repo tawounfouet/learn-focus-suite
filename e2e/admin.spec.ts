@@ -76,3 +76,26 @@ test("avis masqué avec motif, retrouvé dans le journal d'audit", async ({ page
   await expect(row).toContainText(author);
   await expect(row).toContainText(/motif\s:\sPropos hors sujet\./);
 });
+
+test("paiement remboursé avec motif, retrouvé dans le journal d'audit", async ({ page }) => {
+  await asRole(page, "admin");
+  await page.goto("/admin/payments");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Paiements");
+  const first = page.getByRole("tabpanel").getByRole("listitem").first();
+  const course = (await first.getByRole("link").textContent()) ?? "";
+  await first.getByRole("button", { name: /^Rembourser/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Rembourser" }).click();
+  await expect(dialog.getByText("Le motif doit compter au moins 5 caractères.")).toBeVisible();
+  await dialog.getByLabel("Motif du remboursement").fill("Demande de l'apprenant.");
+  await dialog.getByRole("button", { name: "Rembourser" }).click();
+  await expect(page.getByText("Paiement remboursé", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /^Remboursés/ }).click();
+  await expect(page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: course })).toContainText(
+    "Remboursé",
+  );
+
+  await page.goto("/admin/audit");
+  const row = page.getByRole("row").filter({ hasText: "Remboursement demandé" });
+  await expect(row).toContainText(course);
+});

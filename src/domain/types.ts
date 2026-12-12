@@ -229,8 +229,14 @@ export interface Payment {
   id: string;
   userId: string;
   courseId: string;
+  /** Montant TTC. */
   amountEur: number;
+  /** TVA comprise dans le montant (TVA française dans la démo). */
+  taxEur?: number;
   paidAt: string;
+  /** Absent : payé. */
+  status?: "paid" | "refunded";
+  refundedAt?: string;
 }
 
 export interface Db {

@@ -26,6 +26,13 @@ vault_seed_password: <mot de passe>
 vault_r2_media_access_key_id: <identifiant de la clé S3>
 vault_r2_media_secret_access_key: <secret de la clé S3>
 
+# Stripe, obligatoire : clé secrète de test (sk_test_…, une clé de production est refusée), de préférence une clé restreinte
+# (Checkout Sessions et Refunds en écriture), et secret de signature du point de terminaison
+# https://<domaine>/api/v1/webhooks/stripe (événements checkout.session.completed,
+# checkout.session.async_payment_succeeded, checkout.session.expired, charge.refunded).
+vault_stripe_secret_key: <clé secrète Stripe>
+vault_stripe_webhook_secret: <secret de signature du webhook>
+
 # Friendly Captcha, obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
 vault_captcha_api_key: <clé>
 vault_captcha_sitekey: <clé du site>

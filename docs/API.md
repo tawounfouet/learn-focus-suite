@@ -94,6 +94,9 @@ Format RFC 9457 (`application/problem+json`) :
 | `last_admin` | 409 | Rétrograder, suspendre ou supprimer le dernier admin actif |
 | `validation_error` | 422 | Corps ou paramètres invalides, détail par champ |
 | `withdrawal_waiver_required` | 422 | Paiement sans renonciation au délai de rétractation |
+| `invalid_signature` | 400 | Signature de webhook absente, fausse ou trop ancienne |
+| `payment_provider_error` | 502 | Stripe injoignable ou en erreur |
+| `payments_unavailable` | 503 | Paiement en ligne non configuré (aperçu sans clés Stripe) |
 | `unsupported_media` | 415 | Type ou taille de fichier refusé |
 | `rate_limited` | 429 | Limite de débit dépassée (en-tête `Retry-After`) |
 | `storage_unavailable` | 503 | Stockage des médias non configuré (développement sans s3rver) |
@@ -467,9 +470,11 @@ Erreurs : `payment_required` (cours payant : utiliser `checkout`), `not_found` (
 { checkoutUrl: string; sessionId: string }
 ```
 
-Le front redirige vers `checkoutUrl` (Stripe Checkout, prix TTC, Stripe Tax). **Aucune inscription n'est créée à ce stade.** Au retour, le front interroge `GET /courses/{id}` jusqu'à voir l'inscription active.
+Le front redirige vers `checkoutUrl` (Stripe Checkout, prix saisi TTC : `tax_behavior: inclusive` et Stripe Tax, adresse de facturation demandée pour situer la TVA). **Aucune inscription n'est créée à ce stade** : un paiement `pending` garde le montant attendu et la date de la renonciation. Retour sur `/courses/{slug}?checkout=success` (ou `cancelled`) ; le front interroge `GET /courses/{id}` toutes les 2 secondes, une minute au plus, jusqu'à voir l'inscription active.
 
-Erreurs : `withdrawal_waiver_required`, `conflict` (déjà inscrit), `validation_error` (cours gratuit : utiliser `enrollments`).
+Sans clés Stripe en développement et en test, le paiement est **simulé** : `checkoutUrl` vaut `/api/v1/dev/checkout/{sessionId}`, page de l'API qui valide aussitôt l'achat (même code que le webhook, TVA française de 20 % incluse) puis redirige vers le cours. Cette route n'existe pas hors de ce mode. En aperçu sans clés : `payments_unavailable`.
+
+Erreurs : `withdrawal_waiver_required`, `conflict` (déjà inscrit), `validation_error` (cours gratuit : utiliser `enrollments`), `not_found`, `payments_unavailable` (503), `payment_provider_error` (502, Stripe injoignable), `rate_limited` (20 par heure).
 
 ### `POST /webhooks/stripe`
 
@@ -477,10 +482,11 @@ Vérifie la signature `Stripe-Signature`, puis traite l'événement de façon id
 
 | Événement | Effet |
 | --- | --- |
-| `checkout.session.completed` | Crée le paiement `paid` et l'inscription `active` dans la même transaction ; notification « Inscription confirmée » |
-| `charge.refunded` | Paiement `refunded`, inscription `revoked`, certificat révoqué, avis masqué ; notification à l'apprenant (R3) |
+| `checkout.session.completed`, `checkout.session.async_payment_succeeded` | Si `payment_status` vaut `paid` : paiement `paid` (montant TTC, TVA, pays et `payment_intent` lus dans la session) et inscription `active` (réactivée après un remboursement) dans la même transaction ; notification « Paiement confirmé » |
+| `checkout.session.expired` | Supprime le paiement `pending` de la session |
+| `charge.refunded` | Remboursement total seulement (un partiel est ignoré) : paiement `refunded`, inscription `revoked`, certificat révoqué, avis masqué (note recalculée) ; journal `payment.refunded` ; notification à l'apprenant (R3) |
 
-Répond toujours 200 une fois l'événement enregistré ; un événement déjà traité est ignoré.
+Signature vérifiée avec 5 minutes de tolérance (`invalid_signature`, 400). Répond 200 une fois l'événement traité ; rejouer un événement ne change rien (statut du paiement, verrou de ligne). Une session payée sans paiement local (échec juste après l'ouverture chez Stripe) est recréée d'après ses métadonnées. Les paiements `pending` sont purgés après 48 h par la tâche de nuit.
 
 ### `GET /me/courses`
 
@@ -612,7 +618,7 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
   perCourse: { id: string; title: string; learners: number; completionRate: number; rating: number | null; revenueCents: number }[] }
 ```
 
-`months` : 3, 6 ou 12 (`validation_error` sinon). `rating` est nul sous 3 avis visibles (R12). Revenus à 0 jusqu'aux paiements (J4).
+`months` : 3, 6 ou 12 (`validation_error` sinon). `rating` est nul sous 3 avis visibles (R12). Revenus : montant TTC moins la TVA des paiements payés, au mois du paiement ; les remboursés sont exclus.
 
 ### `GET /instructor/courses`
 
@@ -760,7 +766,8 @@ Toutes ces routes exigent le rôle `admin`. Chaque action d'écriture ajoute une
 | `PATCH /admin/users/{id}` | admin | `setUserRole`, `setUserStatus` | 200 |
 | `GET /admin/moderation/courses` | admin | `listModerationCourses` | 200 |
 | `POST /admin/courses/{id}/moderation` | admin | `moderateCourse` | 200 |
-| `POST /admin/payments/{id}/refund` | admin | — | 202 |
+| `GET /admin/payments` | admin | `listAdminPayments` | 200 |
+| `POST /admin/payments/{id}/refund` | admin | `refundPayment` | 202 |
 | `GET /admin/reviews` | admin | `listAdminReviews` | 200 |
 | `PATCH /admin/reviews/{id}` | admin | `setReviewHidden` | 200 |
 | `GET /admin/audit-log` | admin | `listAuditLog` | 200 |
@@ -787,7 +794,7 @@ Toutes ces routes exigent le rôle `admin`. Chaque action d'écriture ajoute une
                revenueCents: number }[] }   // cours publiés, les plus suivis d'abord
 ```
 
-`months` : 3, 6 ou 12. Au jalon J4, les montants se détailleront (brut TTC, taxes, remboursements, net) et `perInstructor` donnera la base du reversement mensuel. Comptes anonymisés exclus des nouveaux comptes.
+`months` : 3, 6 ou 12. Revenus hors taxes des paiements payés (remboursés exclus), au mois du paiement, comme dans le tableau de bord. Le détail (brut TTC, taxes, remboursements) et `perInstructor` (base du reversement mensuel) restent à faire. Comptes anonymisés exclus des nouveaux comptes.
 
 ### `GET /admin/users`
 
@@ -836,14 +843,26 @@ Motif : 10 à 1 000 caractères ; il est enregistré dans `reviewNote` (refus et
 
 Chaque décision notifie le formateur (in-app, et e-mail selon `courseUpdates`, R14) et ajoute une ligne à `audit_log` (`course.publish`, `course.reject`, `course.unpublish`, `course.approve_revision`, avec statut avant et après, motif et vidéos renseignées). Publier ou dépublier efface aussi une revue demandée. Erreurs : `validation_error` (motif manquant, vidéo inconnue), `conflict` (statut de départ incorrect), `youtube_pending` (une vidéo publique attend encore son identifiant).
 
+### `GET /admin/payments`
+
+Paramètres : `status` (`paid`, `refunded` ou `all`, par défaut), `q` (nom, e-mail de l'apprenant ou titre du cours), `cursor`. Réponse 200 : `Page<AdminPayment>`, 50 par page, les plus récents d'abord ; les sessions non payées n'y figurent pas.
+
+```ts
+type AdminPayment = { id; user: { id; firstName; lastName; email }; course: { id; slug; title };
+  amountCents: number; taxCents: number; currency: "EUR"; country: string | null;   // TTC et TVA comprise
+  status: "paid" | "refunded"; paidAt; refundedAt: string | null;
+  refundRequestedAt: string | null;   // demandé à Stripe, en attente du webhook
+  withdrawalWaivedAt: string }
+```
+
 ### `POST /admin/payments/{id}/refund`
 
 ```ts
-{ reason: string }
-// Réponse 202
+{ reason: string }   // 5 à 500 caractères
+// Réponse 202 : AdminPayment
 ```
 
-Lance le remboursement chez Stripe. Le retrait d'accès, la révocation du certificat et le masquage de l'avis n'ont lieu qu'à réception du webhook `charge.refunded`. Erreurs : `conflict` (paiement déjà remboursé ou non payé).
+Lance le remboursement chez Stripe (clé d'idempotence `refund-{id}`) et note `refundRequestedAt` ; journal `payment.refund` avec le motif. Le retrait d'accès, la révocation du certificat et le masquage de l'avis n'ont lieu qu'à réception du webhook `charge.refunded`, qu'un remboursement fait depuis le tableau de bord Stripe déclenche aussi. En mode simulé, ces effets sont immédiats. Erreurs : `not_found` (inconnu ou non payé), `conflict` (déjà remboursé ou remboursement en cours), `payment_provider_error`.
 
 ### `GET /admin/reviews`
 

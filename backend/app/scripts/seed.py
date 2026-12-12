@@ -47,6 +47,7 @@ from app.modules.identity.models import DEFAULT_PREFERENCES, User, UserRole
 from app.modules.identity.service import utcnow
 from app.modules.learning.models import Enrollment
 from app.modules.notifications.models import Notification, NotificationKind
+from app.modules.payments.models import Payment, PaymentStatus
 
 DEMO_ACCOUNTS = (
     ("Marie", "Dupont", "marie.dupont@example.com", UserRole.LEARNER),
@@ -212,9 +213,25 @@ def review_ratings(target: float, count: int = len(DEMO_REVIEWERS)) -> list[int]
 async def _seed_reviews(db: AsyncSession, course: Course, reviewers: list[User], target: float) -> None:
     now = utcnow()
     for index, (reviewer, rating) in enumerate(zip(reviewers, review_ratings(target), strict=True)):
-        db.add(
-            Enrollment(user_id=reviewer.id, course_id=course.id, enrolled_at=now - timedelta(days=60 + index))
-        )
+        enrolled_at = now - timedelta(days=60 + index)
+        db.add(Enrollment(user_id=reviewer.id, course_id=course.id, enrolled_at=enrolled_at))
+        if course.price_cents:
+            # Achat de démonstration (TVA française incluse), visible dans les revenus et les paiements.
+            db.add(
+                Payment(
+                    user_id=reviewer.id,
+                    course_id=course.id,
+                    amount_cents=course.price_cents,
+                    tax_cents=round(course.price_cents * 20 / 120),
+                    country="FR",
+                    status=PaymentStatus.PAID,
+                    stripe_session_id=f"cs_seed_{course.slug}_{index}",
+                    stripe_payment_intent_id=f"pi_seed_{course.slug}_{index}",
+                    withdrawal_waived_at=enrolled_at,
+                    created_at=enrolled_at,
+                    paid_at=enrolled_at,
+                )
+            )
         moment = now - timedelta(days=3 * index + 1)
         db.add(
             CourseReview(

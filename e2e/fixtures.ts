@@ -62,5 +62,6 @@ export const ROUTES: { role: Role; path: string; h1: RegExp }[] = [
   { role: "admin", path: "/admin/courses", h1: /Modération/ },
   { role: "admin", path: "/admin/reports", h1: /Rapports/ },
   { role: "admin", path: "/admin/reviews", h1: /Modération des avis/ },
+  { role: "admin", path: "/admin/payments", h1: /Paiements/ },
   { role: "admin", path: "/admin/audit", h1: /Journal d'audit/ },
 ];

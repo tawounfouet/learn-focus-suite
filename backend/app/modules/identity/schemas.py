@@ -142,6 +142,18 @@ class ExportCertificateOut(CamelModel):
     revoked: bool
 
 
+class ExportPaymentOut(CamelModel):
+    course_title: str
+    amount_cents: int  # TTC
+    tax_cents: int
+    currency: str
+    country: str | None
+    status: str
+    withdrawal_waived_at: datetime
+    paid_at: datetime | None
+    refunded_at: datetime | None
+
+
 class ExportReviewOut(CamelModel):
     course_title: str
     rating: int
@@ -164,7 +176,7 @@ class ExportNotificationOut(CamelModel):
 
 
 class ExportOut(CamelModel):
-    """Droit d'accès RGPD. S'enrichira des paiements au jalon J4."""
+    """Droit d'accès RGPD."""
 
     exported_at: datetime
     profile: ProfileOut
@@ -173,6 +185,7 @@ class ExportOut(CamelModel):
     completed_lessons: int = 0
     activity: list["ExportActivityOut"] = []
     certificates: list[ExportCertificateOut] = []
+    payments: list[ExportPaymentOut] = []
     reviews: list[ExportReviewOut] = []
     comments: list[ExportCommentOut] = []
     notifications: list[ExportNotificationOut] = []

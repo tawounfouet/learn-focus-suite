@@ -6,9 +6,12 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.months import month_keys, previous_period, trend_pct
+from app.modules.catalog.models import Course
+from app.modules.payments.models import Payment, PaymentStatus
 from app.scripts.seed import seed_database
 from tests.helpers import csrf, login
 
@@ -31,12 +34,23 @@ async def _as(client: httpx.AsyncClient, email: str) -> dict[str, str]:
     return csrf(response.json())
 
 
+async def _net_revenue(db: AsyncSession, slug: str) -> int:
+    return int(
+        await db.scalar(
+            select(func.sum(Payment.amount_cents - Payment.tax_cents))
+            .join(Course, Course.id == Payment.course_id)
+            .where(Course.slug == slug, Payment.status == PaymentStatus.PAID)
+        )
+        or 0
+    )
+
+
 def _this_month() -> str:
     return datetime.now(UTC).astimezone(ZoneInfo("Europe/Paris")).strftime("%Y-%m")
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_instructor_dashboard(client: httpx.AsyncClient) -> None:
+async def test_instructor_dashboard(client: httpx.AsyncClient, db: AsyncSession) -> None:
     # Une question d'un apprenant de démonstration sur un cours de Jean.
     learner = await _as(client, "apprenant.demo04@example.com")
     python = (await client.get("/api/v1/courses/python-data-science")).json()
@@ -54,7 +68,11 @@ async def test_instructor_dashboard(client: httpx.AsyncClient) -> None:
     assert overview["totalLearners"] == 10
     assert overview["activeLearners"] == 10
     assert overview["completionRate"] == 0
-    assert overview["revenueCents"] == 0
+    # Achats de démonstration : revenu hors taxes du cours payant de Jean (ML).
+    ml_net = await _net_revenue(db, "ml-fondamentaux")
+    assert ml_net > 0
+    assert overview["revenueCents"] == ml_net
+    assert sum(m["revenueCents"] for m in data["monthly"]) == ml_net
     assert 4.0 <= overview["averageRating"] <= 5.0
     assert [m["month"] for m in data["monthly"]][-1] == _this_month()
     assert len(data["monthly"]) == 6
@@ -73,7 +91,9 @@ async def test_instructor_analytics(client: httpx.AsyncClient) -> None:
     response = await client.get("/api/v1/instructor/analytics", params={"months": 3})
     data = response.json()
     assert len(data["monthly"]) == 3
-    assert data["totals"] == {"enrollments": 20, "completions": 0, "revenueCents": 0}
+    assert data["totals"]["enrollments"] == 20
+    assert data["totals"]["completions"] == 0
+    assert data["totals"]["revenueCents"] == sum(m["revenueCents"] for m in data["monthly"])
     assert [b["label"] for b in data["distribution"]] == [
         "0–24 %",
         "25–49 %",
@@ -94,7 +114,7 @@ async def test_instructor_analytics(client: httpx.AsyncClient) -> None:
 
 
 @pytest.mark.usefixtures("seeded")
-async def test_admin_dashboard_and_reports(client: httpx.AsyncClient) -> None:
+async def test_admin_dashboard_and_reports(client: httpx.AsyncClient, db: AsyncSession) -> None:
     await _as(client, INSTRUCTOR)
     assert (await client.get("/api/v1/admin/dashboard")).status_code == 403
     await _as(client, ADMIN)
@@ -105,8 +125,19 @@ async def test_admin_dashboard_and_reports(client: httpx.AsyncClient) -> None:
     assert overview["newUsersTrend"] is None
     assert overview["publishedCourses"] == 8
     assert overview["pendingReviews"] == 1
-    assert overview["revenueTotalCents"] == 0
+    total = int(
+        await db.scalar(
+            select(func.sum(Payment.amount_cents - Payment.tax_cents)).where(
+                Payment.status == PaymentStatus.PAID
+            )
+        )
+        or 0
+    )
+    assert total > 0
+    assert overview["revenueTotalCents"] == total
+    assert overview["revenueThisMonthCents"] == 0  # achats de démonstration datés de deux mois
     assert data["monthly"][-1] == {"month": _this_month(), "revenueCents": 0, "newUsers": 19}
+    assert sum(m["revenueCents"] for m in data["monthly"]) == total
     assert len(data["recentUsers"]) == 5
     assert all("@" in u["email"] for u in data["recentUsers"])
     assert len(data["latestCourses"]) == 5
@@ -118,6 +149,8 @@ async def test_admin_dashboard_and_reports(client: httpx.AsyncClient) -> None:
     assert len(reports["perCourse"]) == 8
     assert all(c["learners"] == 10 for c in reports["perCourse"])
     assert reports["perCourse"][0]["instructor"]
+    assert sum(c["revenueCents"] for c in reports["perCourse"]) == total
+    assert sum(m["revenueCents"] for m in reports["monthly"]) == total
 
 
 def test_month_helpers() -> None:

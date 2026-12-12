@@ -12,6 +12,7 @@ from app.core.tasks import TaskQueue
 from app.modules.media.service import purge_pending
 from app.modules.notifications.reminders import send_learning_reminders
 from app.modules.notifications.service import Notifier, purge_old
+from app.modules.payments.service import purge_pending as purge_pending_payments
 
 log = logging.getLogger(__name__)
 
@@ -49,5 +50,12 @@ async def nightly_cleanup(timestamp: int) -> None:
     if get_settings().storage_enabled:
         async with get_sessionmaker()() as db, db.begin():
             uploads = await purge_pending(db, now)
+    async with get_sessionmaker()() as db, db.begin():
+        sessions = await purge_pending_payments(db)
     await cleanup_expired_buckets()
-    log.info("Notifications purgées : %s ; dépôts abandonnés supprimés : %s", purged, uploads)
+    log.info(
+        "Notifications purgées : %s ; dépôts abandonnés supprimés : %s ; paiements non aboutis : %s",
+        purged,
+        uploads,
+        sessions,
+    )

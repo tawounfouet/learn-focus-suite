@@ -14,6 +14,10 @@ test("parcours apprenant : catalogue → inscription payante → leçon terminé
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Marketing digital stratégique");
   await page.getByRole("button", { name: "S'inscrire au cours" }).click();
   const dialog = page.getByRole("dialog", { name: "Paiement simulé" });
+  // Renonciation au délai de rétractation : obligatoire avant de payer.
+  await dialog.getByRole("button", { name: /Payer/ }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Cochez cette case");
+  await dialog.getByLabel(/renonce expressément à mon droit de rétractation/).check();
   await dialog.getByRole("button", { name: /Payer/ }).click();
   await expect(page.getByText("Inscription confirmée", { exact: true })).toBeVisible();
   await expect(page.getByText("0 leçon terminée sur 11")).toBeVisible();
