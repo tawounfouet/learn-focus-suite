@@ -8,7 +8,9 @@ from app.core.db import get_sessionmaker
 from app.core.jobs import jobs
 from app.core.mail import get_mailer
 from app.core.rate_limit import cleanup_expired_buckets
+from app.core.storage import get_storage
 from app.core.tasks import TaskQueue
+from app.modules.media.garbage import collect_garbage
 from app.modules.media.service import purge_pending
 from app.modules.notifications.reminders import send_learning_reminders
 from app.modules.notifications.service import Notifier, purge_old
@@ -47,15 +49,20 @@ async def nightly_cleanup(timestamp: int) -> None:
     async with get_sessionmaker()() as db, db.begin():
         purged = await purge_old(db, now)
     uploads = 0
+    erased = 0
     if get_settings().storage_enabled:
         async with get_sessionmaker()() as db, db.begin():
             uploads = await purge_pending(db, now)
+        async with get_sessionmaker()() as db, db.begin():
+            erased = await collect_garbage(db, get_storage(), now)
     async with get_sessionmaker()() as db, db.begin():
         sessions = await purge_pending_payments(db)
     await cleanup_expired_buckets()
     log.info(
-        "Notifications purgées : %s ; dépôts abandonnés supprimés : %s ; paiements non aboutis : %s",
+        "Notifications purgées : %s ; dépôts abandonnés supprimés : %s ; fichiers retirés effacés : %s ; "
+        "paiements non aboutis : %s",
         purged,
         uploads,
+        erased,
         sessions,
     )

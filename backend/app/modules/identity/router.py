@@ -40,6 +40,7 @@ from app.modules.identity.schemas import (
     TokenIn,
 )
 from app.modules.learning.models import ActivityDaily, Certificate, Enrollment, LessonProgress
+from app.modules.media.garbage import discard
 from app.modules.media.service import ready_upload
 from app.modules.notifications.models import Notification, NotificationKind
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
@@ -225,11 +226,14 @@ async def get_me(auth: CurrentAuth) -> MeOut:
 async def update_me(body: ProfilePatch, auth: CurrentAuth, db: DbSession) -> MeOut:
     user = auth.user
     if "avatar_upload_id" in body.model_fields_set:
+        previous = user.avatar_key
         if body.avatar_upload_id is None:
             user.avatar_key = None
         else:
             upload = await ready_upload(db, user, body.avatar_upload_id, "avatar", "avatarUploadId")
             user.avatar_key = upload.storage_key
+        if previous != user.avatar_key:
+            await discard(db, [previous])
     for field, value in body.model_dump(exclude_unset=True, exclude={"avatar_upload_id"}).items():
         if value is None:
             raise ApiError(
@@ -390,6 +394,7 @@ async def delete_me(
     await service.ensure_not_last_admin(db, auth.user)
     avatar_key = auth.user.avatar_key
     await service.anonymize(db, auth.user)
+    await discard(db, [avatar_key])  # filet : retenté par la tâche de nuit si l'effacement échoue
     if avatar_key and get_settings().storage_enabled and not avatar_key.startswith("/"):
         # Après validation : la photo de profil est effacée du stockage (RGPD).
         tasks.enqueue(get_storage().delete, avatar_key)
