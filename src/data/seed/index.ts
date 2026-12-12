@@ -637,5 +637,6 @@ export function buildSeed(now: Date = new Date()): Db {
     notifications,
     activity,
     payments,
+    audit: [],
   };
 }

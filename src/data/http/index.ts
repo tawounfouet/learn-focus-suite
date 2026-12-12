@@ -6,7 +6,10 @@ import type {
   CourseDraft,
   CourseDetail,
   CourseSummary,
+  AdminReviewRow,
   AdminUserRow,
+  AuditEntryView,
+  AuditFilter,
   InstructorCourseRow,
   LearnerProgress,
   NewUserInput,
@@ -16,6 +19,7 @@ import type {
   ProfileInput,
   PublicUser,
   ReviewInput,
+  ReviewState,
   ReviewSummary,
   ReviewView,
 } from "@/data/api";
@@ -617,6 +621,84 @@ async function patchUser(userId: string, body: { role?: Role; status?: UserStatu
 const setUserRole = (userId: string, role: Role) => patchUser(userId, { role });
 const setUserStatus = (userId: string, status: UserStatus) => patchUser(userId, { status });
 
+// ---------- Administration : avis et journal d'audit ----------
+
+function toAdminReview(r: Schemas["AdminReviewOut"]): AdminReviewRow {
+  return {
+    id: r.id,
+    course: { id: r.course.id, title: r.course.title },
+    author: toPublicUser(r.author),
+    rating: r.rating,
+    body: r.body,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    hidden: r.hidden,
+    hiddenReason: r.hiddenReason ?? undefined,
+  };
+}
+
+async function listAdminReviews(state: ReviewState = "all"): Promise<AdminReviewRow[]> {
+  const rows: AdminReviewRow[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await unwrap(client.GET("/api/v1/admin/reviews", { params: { query: { state, cursor } } }));
+    rows.push(...page.items.map(toAdminReview));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return rows;
+}
+
+async function setReviewHidden(reviewId: string, hidden: boolean, reason?: string): Promise<Review> {
+  const r = await unwrap(
+    client.PATCH("/api/v1/admin/reviews/{review_id}", {
+      params: { path: { review_id: reviewId } },
+      body: { hidden, reason: reason ?? null },
+    }),
+  );
+  return {
+    id: r.id,
+    courseId: r.course.id,
+    userId: r.author.id,
+    rating: r.rating,
+    body: r.body,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    hiddenAt: r.hiddenAt ?? undefined,
+    hiddenReason: r.hiddenReason ?? undefined,
+  };
+}
+
+/** Les 200 actions les plus récentes (4 pages) : au-delà, le journal se consulte en base. */
+const AUDIT_PAGES = 4;
+
+async function listAuditLog(filter: AuditFilter = {}): Promise<AuditEntryView[]> {
+  const entries: AuditEntryView[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < AUDIT_PAGES; page += 1) {
+    const data = await unwrap(
+      client.GET("/api/v1/admin/audit-log", {
+        params: { query: { action: filter.action, targetType: filter.targetType, cursor } },
+      }),
+    );
+    entries.push(
+      ...data.items.map((e) => ({
+        id: e.id,
+        actorId: e.actor?.id,
+        actor: e.actor ? toPublicUser(e.actor) : undefined,
+        action: e.action,
+        targetType: e.targetType,
+        targetId: e.targetId,
+        targetLabel: e.targetLabel ?? undefined,
+        details: e.details,
+        createdAt: e.createdAt,
+      })),
+    );
+    cursor = data.nextCursor ?? undefined;
+    if (!cursor) break;
+  }
+  return entries;
+}
+
 // ---------- Tableau de bord et notifications ----------
 
 async function getLearnerDashboard(_userId: string) {
@@ -793,6 +875,9 @@ const AVAILABLE = {
   createUser,
   setUserRole,
   setUserStatus,
+  listAdminReviews,
+  setReviewHidden,
+  listAuditLog,
 };
 
 // ---------- Fonctions à venir ----------

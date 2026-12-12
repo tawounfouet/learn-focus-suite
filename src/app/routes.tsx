@@ -28,6 +28,8 @@ const AdminDashboard = lazy(() => import("@/pages/admin/Dashboard"));
 const AdminUsers = lazy(() => import("@/pages/admin/Users"));
 const Moderation = lazy(() => import("@/pages/admin/Moderation"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
+const AdminReviews = lazy(() => import("@/pages/admin/Reviews"));
+const AuditLog = lazy(() => import("@/pages/admin/AuditLog"));
 const Login = lazy(() => import("@/pages/auth/Login"));
 const Register = lazy(() => import("@/pages/auth/Register"));
 const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
@@ -99,6 +101,8 @@ export const routes: RouteObject[] = [
       { path: "admin/users", element: guard("admin", <AdminUsers />) },
       { path: "admin/courses", element: guard("admin", <Moderation />) },
       { path: "admin/reports", element: guard("admin", <Reports />) },
+      { path: "admin/reviews", element: guard("admin", <AdminReviews />) },
+      { path: "admin/audit", element: guard("admin", <AuditLog />) },
 
       { path: "course/:id", element: <LegacyCourseRedirect /> },
       { path: "lesson/:id", element: <LegacyLessonRedirect /> },

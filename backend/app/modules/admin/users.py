@@ -1,9 +1,6 @@
 """Gestion des comptes par les admins : liste, création sur invitation, rôle, suspension."""
 
-import base64
-import json
 import uuid
-from datetime import datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +9,7 @@ from app.core.errors import ApiError, not_found
 from app.core.mail import Mailer
 from app.core.tasks import TaskQueue
 from app.modules.admin.models import audit
+from app.modules.admin.pagination import decode_cursor, encode_cursor
 from app.modules.admin.schemas import AdminUserOut, AdminUserPage, NewUserIn, UserPatchIn
 from app.modules.catalog.models import Course
 from app.modules.identity.models import DEFAULT_PREFERENCES, EmailTokenPurpose, User, UserRole, UserStatus
@@ -27,18 +25,6 @@ from app.modules.learning.models import Enrollment, EnrollmentStatus
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
 
 PAGE_SIZE = 50
-
-
-def _encode(joined_at: datetime, user_id: uuid.UUID) -> str:
-    return base64.urlsafe_b64encode(json.dumps([joined_at.isoformat(), str(user_id)]).encode()).decode()
-
-
-def _decode(cursor: str) -> tuple[datetime, uuid.UUID]:
-    try:
-        joined_at, user_id = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-        return datetime.fromisoformat(joined_at), uuid.UUID(user_id)
-    except (ValueError, TypeError) as exc:
-        raise ApiError("validation_error", 422, "Curseur invalide.") from exc
 
 
 async def _counts(
@@ -100,7 +86,7 @@ async def list_users(
     if status is not None:
         stmt = stmt.where(User.status == status)
     if cursor:
-        joined_at, user_id = _decode(cursor)
+        joined_at, user_id = decode_cursor(cursor)
         stmt = stmt.where(
             or_(User.joined_at < joined_at, (User.joined_at == joined_at) & (User.id < user_id))
         )
@@ -118,7 +104,7 @@ async def list_users(
             )
             for u in users
         ],
-        next_cursor=_encode(users[-1].joined_at, users[-1].id) if more else None,
+        next_cursor=encode_cursor(users[-1].joined_at, users[-1].id) if more else None,
     )
 
 

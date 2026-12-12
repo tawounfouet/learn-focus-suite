@@ -1,7 +1,14 @@
 import { isLiveApi } from "@/lib/runtime";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
-import type { CourseDraft, ModerationDecision, NewUserInput, ProfileInput, ReviewInput } from "@/data/api";
+import type {
+  AuditFilter,
+  CourseDraft,
+  ModerationDecision,
+  NewUserInput,
+  ProfileInput,
+  ReviewInput,
+} from "@/data/api";
 import type { NotificationPreferences, QuizAnswer, Role, UserStatus } from "@/domain/types";
 import { useDemoSession } from "@/session/DemoSession";
 
@@ -32,6 +39,8 @@ export const keys = {
   adminDashboard: ["admin-dashboard"] as QueryKey,
   adminUsers: ["admin-users"] as QueryKey,
   moderation: ["moderation"] as QueryKey,
+  adminReviews: ["admin-reviews"] as QueryKey,
+  auditLog: (filter: AuditFilter) => ["audit-log", filter.action ?? "", filter.targetType ?? ""] as QueryKey,
   adminReports: (months: number) => ["admin-reports", months] as QueryKey,
 };
 
@@ -322,6 +331,20 @@ export function useModerateCourse() {
       youtubeIds?: { videoId: string; youtubeId: string }[];
     }) => api.moderateCourse(v.courseId, v.decision, v.note, v.youtubeIds),
   );
+}
+
+export function useAdminReviews() {
+  return useQuery({ queryKey: keys.adminReviews, queryFn: () => api.listAdminReviews("all") });
+}
+
+export function useSetReviewHidden() {
+  return useAppMutation((v: { reviewId: string; hidden: boolean; reason?: string }) =>
+    api.setReviewHidden(v.reviewId, v.hidden, v.reason),
+  );
+}
+
+export function useAuditLog(filter: AuditFilter) {
+  return useQuery({ queryKey: keys.auditLog(filter), queryFn: () => api.listAuditLog(filter) });
 }
 
 export function useRequestCourseReview() {

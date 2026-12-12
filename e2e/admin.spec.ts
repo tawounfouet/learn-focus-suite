@@ -55,3 +55,24 @@ test("création d'utilisateur avec validation @mobile", async ({ page }) => {
   await page.getByLabel("Rechercher un utilisateur").fill("ines.moreau.test");
   await expect(page.getByText("1 utilisateur", { exact: true })).toBeVisible();
 });
+
+test("avis masqué avec motif, retrouvé dans le journal d'audit", async ({ page }) => {
+  await asRole(page, "admin");
+  await page.goto("/admin/reviews");
+  const first = page.getByRole("tabpanel").getByRole("listitem").first();
+  const author = (await first.locator("span.font-medium").first().textContent()) ?? "";
+  await first.getByRole("button", { name: /^Masquer/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Masquer l'avis" }).click();
+  await expect(dialog.getByText("Le motif doit compter au moins 5 caractères.")).toBeVisible();
+  await dialog.getByLabel("Motif du masquage").fill("Propos hors sujet.");
+  await dialog.getByRole("button", { name: "Masquer l'avis" }).click();
+  await expect(page.getByText("Avis masqué", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: /^Masqués/ }).click();
+  await expect(page.getByRole("tabpanel").getByText(/Masqué\s:\sPropos hors sujet\./)).toBeVisible();
+
+  await page.goto("/admin/audit");
+  const row = page.getByRole("row").filter({ hasText: "Avis masqué" });
+  await expect(row).toContainText(author);
+  await expect(row).toContainText(/motif\s:\sPropos hors sujet\./);
+});

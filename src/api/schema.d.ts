@@ -742,10 +742,98 @@ export interface paths {
     patch: operations["update_user_api_v1_admin_users__user_id__patch"];
     trace?: never;
   };
+  "/api/v1/admin/reviews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Reviews */
+    get: operations["list_reviews_api_v1_admin_reviews_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/reviews/{review_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Set Review Hidden */
+    patch: operations["set_review_hidden_api_v1_admin_reviews__review_id__patch"];
+    trace?: never;
+  };
+  "/api/v1/admin/audit-log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Audit Log */
+    get: operations["list_audit_log_api_v1_admin_audit_log_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AdminReviewOut */
+    AdminReviewOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      course: components["schemas"]["ReviewCourseOut"];
+      author: components["schemas"]["PublicUserOut"];
+      /** Rating */
+      rating: number;
+      /** Body */
+      body: string;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      /**
+       * Updatedat
+       * Format: date-time
+       */
+      updatedAt: string;
+      /** Hidden */
+      hidden: boolean;
+      /** Hiddenat */
+      hiddenAt?: string | null;
+      /** Hiddenreason */
+      hiddenReason?: string | null;
+    };
+    /** AdminReviewPage */
+    AdminReviewPage: {
+      /** Items */
+      items: components["schemas"]["AdminReviewOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
+    };
     /**
      * AdminUserOut
      * @description `ProfileOut` plus les informations utiles à l'admin.
@@ -766,6 +854,42 @@ export interface components {
     AdminUserPage: {
       /** Items */
       items: components["schemas"]["AdminUserOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
+    };
+    /** AuditEntryOut */
+    AuditEntryOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      actor?: components["schemas"]["PublicUserOut"] | null;
+      /** Action */
+      action: string;
+      /** Targettype */
+      targetType: string;
+      /**
+       * Targetid
+       * Format: uuid
+       */
+      targetId: string;
+      /** Targetlabel */
+      targetLabel?: string | null;
+      /** Details */
+      details: {
+        [key: string]: unknown;
+      };
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+    };
+    /** AuditPage */
+    AuditPage: {
+      /** Items */
+      items: components["schemas"]["AuditEntryOut"][];
       /** Nextcursor */
       nextCursor: string | null;
     };
@@ -1864,6 +1988,18 @@ export interface components {
      * @enum {string}
      */
     ResourceKind: "pdf" | "zip" | "link";
+    /** ReviewCourseOut */
+    ReviewCourseOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
+    };
     /** ReviewDistribution */
     ReviewDistribution: {
       /** 1 */
@@ -1922,6 +2058,13 @@ export interface components {
       /** Nextcursor */
       nextCursor: string | null;
       mine?: components["schemas"]["ReviewOut"] | null;
+    };
+    /** ReviewPatchIn */
+    ReviewPatchIn: {
+      /** Hidden */
+      hidden: boolean;
+      /** Reason */
+      reason?: string | null;
     };
     /** SessionOut */
     SessionOut: {
@@ -3540,6 +3683,107 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AdminUserOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_reviews_api_v1_admin_reviews_get: {
+    parameters: {
+      query?: {
+        state?: "visible" | "hidden" | "all";
+        q?: string | null;
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminReviewPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_review_hidden_api_v1_admin_reviews__review_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        review_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewPatchIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminReviewOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_audit_log_api_v1_admin_audit_log_get: {
+    parameters: {
+      query?: {
+        action?: string | null;
+        targetType?: string | null;
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AuditPage"];
         };
       };
       /** @description Validation Error */

@@ -188,6 +188,21 @@ export interface Review {
   body: string;
   createdAt: string;
   updatedAt: string;
+  /** Avis masqué par un admin : absent de la fiche du cours et de la note (R12). */
+  hiddenAt?: string;
+  hiddenReason?: string;
+}
+
+/** Ligne du journal d'audit des actions d'administration. */
+export interface AuditEntry {
+  id: string;
+  /** Absent : action système. */
+  actorId?: string;
+  action: string;
+  targetType: "course" | "user" | "review" | string;
+  targetId: string;
+  details: Record<string, unknown>;
+  createdAt: string;
 }
 
 export type NotificationKind = "info" | "success" | "warning";
@@ -231,4 +246,5 @@ export interface Db {
   notifications: Notification[];
   activity: ActivityEntry[];
   payments: Payment[];
+  audit: AuditEntry[];
 }

@@ -747,7 +747,9 @@ Toutes ces routes exigent le rôle `admin`. Chaque action d'écriture ajoute une
 | `GET /admin/moderation/courses` | admin | `listModerationCourses` | 200 |
 | `POST /admin/courses/{id}/moderation` | admin | `moderateCourse` | 200 |
 | `POST /admin/payments/{id}/refund` | admin | — | 202 |
-| `PATCH /admin/reviews/{id}` | admin | — | 200 |
+| `GET /admin/reviews` | admin | `listAdminReviews` | 200 |
+| `PATCH /admin/reviews/{id}` | admin | `setReviewHidden` | 200 |
+| `GET /admin/audit-log` | admin | `listAuditLog` | 200 |
 
 ### `GET /admin/dashboard`
 
@@ -820,14 +822,22 @@ Chaque décision notifie le formateur (in-app, et e-mail selon `courseUpdates`, 
 
 Lance le remboursement chez Stripe. Le retrait d'accès, la révocation du certificat et le masquage de l'avis n'ont lieu qu'à réception du webhook `charge.refunded`. Erreurs : `conflict` (paiement déjà remboursé ou non payé).
 
+### `GET /admin/reviews`
+
+Paramètres : `state` (`visible`, `hidden` ou `all`, par défaut), `q` (texte, titre du cours ou nom de l'auteur), `cursor`. Réponse 200 : `Page<{ id; course: { id; slug; title }; author: PublicUser; rating; body; createdAt; updatedAt; hidden: boolean; hiddenAt?; hiddenReason? }>`, 50 par page, les plus récemment modifiés d'abord.
+
 ### `PATCH /admin/reviews/{id}`
 
 ```ts
-{ hidden: boolean; reason?: string }   // motif obligatoire pour masquer
-// Réponse 200 : l'avis
+{ hidden: boolean; reason?: string }   // motif obligatoire pour masquer (5 à 500 caractères)
+// Réponse 200 : l'avis, même forme que la liste
 ```
 
-La note moyenne du cours est recalculée.
+La note moyenne et le nombre d'avis du cours sont recalculés sur les avis visibles (R12) ; l'avis masqué disparaît de `GET /courses/{id}/reviews`. Idempotent. Journal d'audit : `review.hide` (motif), `review.show`.
+
+### `GET /admin/audit-log`
+
+Paramètres : `action` (préfixe, par exemple `course.`), `targetType` (`course`, `user`, `review`), `cursor`. Réponse 200 : `Page<{ id; actor: PublicUser | null; action; targetType; targetId; targetLabel?: string; details: object; createdAt }>`, 50 par page, les plus récentes d'abord. `targetLabel` est calculé à la lecture (titre du cours, nom et e-mail du compte, auteur et cours de l'avis). Lecture seule : aucune route ne modifie le journal.
 
 ---
 

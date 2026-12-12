@@ -121,6 +121,25 @@ describe("actions formateur", () => {
   });
 });
 
+describe("modération des avis et journal d'audit", () => {
+  it("masque un avis avec motif, le retire de la fiche puis le réaffiche", async () => {
+    const [first] = await api.listAdminReviews("visible");
+    await expect(api.setReviewHidden(first.id, true)).rejects.toThrow(/motif/);
+    await api.setReviewHidden(first.id, true, "Hors sujet.");
+    expect((await api.listAdminReviews("hidden")).map((r) => r.id)).toEqual([first.id]);
+    const summary = await api.listReviews(first.course.id, "u-camille");
+    expect(summary.items.some((r) => r.id === first.id)).toBe(false);
+    await api.setReviewHidden(first.id, false);
+    expect(await api.listAdminReviews("hidden")).toEqual([]);
+
+    const log = await api.listAuditLog();
+    expect(log.slice(0, 2).map((e) => e.action)).toEqual(["review.show", "review.hide"]);
+    expect(log[1].details.reason).toBe("Hors sujet.");
+    expect(log[1].targetLabel).toContain(first.course.title);
+    expect((await api.listAuditLog({ targetType: "user" })).every((e) => e.targetType === "user")).toBe(true);
+  });
+});
+
 describe("notifications, préférences, certificats", () => {
   it("marque les notifications comme lues", async () => {
     const before = await api.listNotifications("u-marie");

@@ -558,6 +558,43 @@ test("invitation : le compte créé par un admin choisit son mot de passe", asyn
   expect(account).toMatchObject({ role: "instructor", emailVerified: true });
 });
 
+test("admin : avis masqué puis réaffiché, note recalculée, actions au journal d'audit", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  await page.goto("/admin/reviews");
+  const item = page.getByRole("tabpanel").getByRole("listitem").first();
+  const courseHref = (await item.getByRole("link").first().getAttribute("href")) ?? "";
+  const reviewsUrl = `/api/v1${courseHref}/reviews`;
+  const count = async () =>
+    ((await (await page.request.get(reviewsUrl)).json()) as { reviewCount: number }).reviewCount;
+  const before = await count();
+
+  await item.getByRole("button", { name: /^Masquer/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Motif du masquage").fill("Propos hors sujet.");
+  const hidden = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await dialog.getByRole("button", { name: "Masquer l'avis" }).click();
+  await hidden;
+  expect(await count()).toBe(before - 1);
+
+  await page.getByRole("tab", { name: /^Masqués/ }).click();
+  const shown = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await page
+    .getByRole("tabpanel")
+    .getByRole("listitem")
+    .first()
+    .getByRole("button", { name: /^Réafficher/ })
+    .click();
+  await shown;
+  expect(await count()).toBe(before);
+
+  await page.goto("/admin/audit");
+  await expect(page.getByRole("row").filter({ hasText: "Avis réaffiché" }).first()).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Avis masqué" }).first()).toContainText(
+    "Camille Laurent",
+  );
+});
+
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
