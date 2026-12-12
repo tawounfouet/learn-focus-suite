@@ -435,7 +435,7 @@ export default function StudioCourses() {
                         <td className="max-w-[22rem] px-3 py-3 align-top">
                           <Link
                             to={`/studio/courses/${course.id}/edit`}
-                            className="font-semibold text-foreground hover:text-primary hover:underline focus-ring"
+                            className="inline-flex min-h-6 items-center font-semibold text-foreground hover:text-primary hover:underline focus-ring"
                           >
                             {course.title}
                           </Link>
@@ -452,12 +452,12 @@ export default function StudioCourses() {
                           )}
                           <ul
                             aria-label={`Actions pour ${course.title}`}
-                            className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground"
+                            className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"
                           >
                             <li>
                               <Link
                                 to={`/studio/courses/${course.id}/edit`}
-                                className="text-primary hover:underline focus-ring"
+                                className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
                               >
                                 Modifier<span className="sr-only"> {course.title}</span>
                               </Link>
@@ -465,7 +465,7 @@ export default function StudioCourses() {
                             <li>
                               <Link
                                 to={`/courses/${course.id}`}
-                                className="text-primary hover:underline focus-ring"
+                                className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
                               >
                                 {course.status === "published" ? "Voir" : "Aperçu"}
                                 <span className="sr-only"> {course.title}</span>
@@ -475,7 +475,7 @@ export default function StudioCourses() {
                               <button
                                 type="button"
                                 onClick={() => onDuplicate(row)}
-                                className="text-primary hover:underline focus-ring"
+                                className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
                               >
                                 Dupliquer<span className="sr-only"> {course.title}</span>
                               </button>
@@ -485,7 +485,7 @@ export default function StudioCourses() {
                                 <button
                                   type="button"
                                   onClick={() => onRequestReview(row)}
-                                  className="text-primary hover:underline focus-ring"
+                                  className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
                                 >
                                   Demander une revue<span className="sr-only"> pour {course.title}</span>
                                 </button>
@@ -496,7 +496,7 @@ export default function StudioCourses() {
                                 <button
                                   type="button"
                                   onClick={() => onArchive(row, false)}
-                                  className="text-primary hover:underline focus-ring"
+                                  className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
                                 >
                                   Restaurer<span className="sr-only"> {course.title}</span>
                                 </button>
@@ -506,7 +506,7 @@ export default function StudioCourses() {
                                 <button
                                   type="button"
                                   onClick={() => setToArchive(row)}
-                                  className="text-destructive-strong hover:underline focus-ring"
+                                  className="inline-flex min-h-6 items-center text-destructive-strong hover:underline focus-ring"
                                 >
                                   Archiver<span className="sr-only"> {course.title}</span>
                                 </button>

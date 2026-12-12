@@ -283,7 +283,7 @@ export default function StudioLessons() {
                         <td className="max-w-[22rem] px-3 py-3 align-top">
                           <Link
                             to={`/studio/lessons/${row.id}`}
-                            className="font-semibold text-foreground hover:text-primary hover:underline focus-ring"
+                            className="inline-flex min-h-6 items-center font-semibold text-foreground hover:text-primary hover:underline focus-ring"
                           >
                             {row.title}
                           </Link>
@@ -295,7 +295,7 @@ export default function StudioLessons() {
                           <td className="max-w-[16rem] px-3 py-3 align-top">
                             <Link
                               to={`/studio/courses/${row.course.id}/edit`}
-                              className="text-primary hover:underline focus-ring"
+                              className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
                             >
                               {row.course.title}
                             </Link>
