@@ -609,7 +609,7 @@ Réponse 200 : `(CourseSummary & { completionRate: number; revenueCents: number;
 
 ### `POST /instructor/courses` et `PUT /instructor/courses/{id}`
 
-Le corps décrit le cours complet, modules et leçons compris (même forme que le `CourseDraft` de la maquette). Un élément **avec** `id` est mis à jour, un élément **sans** `id` est créé, un élément existant absent est supprimé.
+Le corps décrit le cours complet, modules et leçons compris (même forme que le `CourseDraft` de la maquette). Un élément **avec** `id` est mis à jour, un élément **sans** `id` est créé, un élément existant absent est supprimé. Dans une leçon, `access`, `summary`, `content`, `quiz`, `resources` et `videoId` laissés **absents** gardent leur valeur : l'éditeur actuel n'envoie que titre, type et durée sans rien effacer. `videoId: null` retire la vidéo.
 
 ```ts
 interface CourseDraft {
@@ -625,14 +625,20 @@ interface CourseDraft {
                videoId?: string | null }[];
   }[];
 }
-// Réponse : 201 (création) ou 200 (mise à jour) avec le cours complet, identifiants compris
+// Réponse : 201 (création) ou 200 (mise à jour) avec le cours complet, identifiants compris :
+// { course: Course; reviewNote: string | null; revisionRequestedAt: string | null;
+//   modules: { id; title; lessons: { id; …; quiz: { id; …; answerIndex }[]; resources: { id; name; kind; url?; hasFile }[] }[] }[] }
 ```
+
+Limites : 30 modules, 50 leçons par module, 50 questions et 20 ressources par leçon, contenu de 100 Ko par leçon (blocs `heading`, `paragraph`, `list`, `code`, `callout`). Prix TTC de 0 à 999 € ; 0 vaut gratuit. Une ressource nouvelle est un lien `https://` : le dépôt de fichiers arrive au jalon J4 (`coverUploadId` aussi).
 
 Règles :
 - un cours créé est toujours en `draft` ;
 - un cours publié reste publié après modification (R10) ;
-- supprimer une leçon déjà suivie par un apprenant : `lesson_in_use` (409) ;
-- modifier un cours en `review` : `course_in_review` (409).
+- supprimer une leçon déjà suivie par un apprenant : `lesson_in_use` (409), et rien n'est enregistré ;
+- modifier un cours en `review` : `course_in_review` (409) ;
+- un identifiant de module, de leçon, de question ou de ressource qui n'appartient pas au cours : `validation_error` ;
+- le slug est tiré du titre à la création (suffixe `-2`, `-3`… s'il est pris) et ne change plus ensuite.
 
 ### `GET /instructor/courses/{id}`
 
@@ -640,7 +646,7 @@ Réponse 200 : le `CourseDraft` complet, avec `status` et `reviewNote` (motif du
 
 ### `POST /instructor/courses/{id}/submit`
 
-Passe un brouillon en `review` et notifie les admins. Erreurs : `validation_error` (aucune leçon), `conflict` (statut autre que `draft`).
+Passe un brouillon en `review` et notifie les admins (in-app). Réponse 200 : le cours complet, comme `GET`. Erreurs : `validation_error` (aucune leçon), `conflict` (statut autre que `draft`).
 
 ### `POST /instructor/courses/{id}/request-review`
 
@@ -652,7 +658,9 @@ Réponse 201 : la copie, en `draft`, titre suffixé « (copie) ». Avis, inscrip
 
 ### `POST /instructor/courses/{id}/archive` et `/unarchive`
 
-Archive le cours (hors catalogue, les inscrits gardent l'accès) ou le remet en `draft`. Réponse 200 : le cours.
+Archive le cours (hors catalogue, les inscrits gardent l'accès) ou le remet en `draft`. Réponse 200 : le cours complet. Erreurs : `course_in_review`, `conflict` (déjà archivé, ou pas archivé).
+
+Toutes ces routes répondent `not_found` pour le cours d'un autre formateur ; un admin peut lire un brouillon (`GET`), pas le modifier. La duplication copie aussi quiz, ressources et une fiche vidéo par leçon (même fichier).
 
 ### `GET /instructor/students`
 

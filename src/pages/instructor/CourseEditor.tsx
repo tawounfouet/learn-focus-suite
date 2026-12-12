@@ -35,6 +35,7 @@ import { LESSON_TYPE_LABELS, LEVEL_LABELS, LEVEL_ORDER } from "@/domain/labels";
 import { errorMessage } from "@/lib/errors";
 import { readImageFile } from "@/lib/image";
 import { formatDuration } from "@/lib/format";
+import { isLiveApi } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 
 const LESSON_TYPES: LessonType[] = ["video", "reading", "quiz", "exercise"];
@@ -539,13 +540,14 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
             />
             <button
               type="button"
+              disabled={isLiveApi}
               onClick={() => fileRef.current?.click()}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
                 onPickCover(e.dataTransfer.files?.[0]);
               }}
-              className="group relative block w-full overflow-hidden rounded-lg border-2 border-dashed border-border text-center transition-colors hover:border-primary/60 focus-ring"
+              className="group relative block w-full overflow-hidden rounded-lg border-2 border-dashed border-border text-center transition-colors enabled:hover:border-primary/60 disabled:cursor-not-allowed focus-ring"
               aria-describedby="cover-hint"
             >
               {cover ? (
@@ -556,7 +558,7 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
                   Glissez une image ici ou cliquez pour en choisir une
                 </span>
               )}
-              {cover && (
+              {cover && !isLiveApi && (
                 <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                   <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
                   Changer l'image
@@ -564,9 +566,11 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
               )}
             </button>
             <p id="cover-hint" className="text-xs text-muted-foreground">
-              PNG, JPEG, WebP ou GIF, 5 Mo maximum. Format conseillé : 16:9.
+              {isLiveApi
+                ? "Le dépôt d'images arrive avec le stockage des médias : la couverture actuelle est conservée."
+                : "PNG, JPEG, WebP ou GIF, 5 Mo maximum. Format conseillé : 16:9."}
             </p>
-            {cover && (
+            {cover && !isLiveApi && (
               <Button
                 type="button"
                 variant="ghost"
