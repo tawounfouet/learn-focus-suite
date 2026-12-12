@@ -270,6 +270,9 @@ describe("erreurs et session", () => {
       "createUser",
       "setUserRole",
       "setUserStatus",
+      "listAdminReviews",
+      "setReviewHidden",
+      "listAuditLog",
     ]);
     await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
     await expect(httpApi.getAdminDashboard()).rejects.toBeInstanceOf(NotAvailableError);

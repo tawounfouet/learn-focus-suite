@@ -134,10 +134,10 @@ gantt
 
 **Administrateur**
 - [x] Modération des cours : publier, refuser avec motif, dépublier, valider une revue ; renseigner l'identifiant YouTube des vidéos publiques
-- [ ] Modération des avis (masquer, réafficher)
+- [x] Modération des avis (masquer avec motif, réafficher) — note du cours recalculée
 - [x] Gestion des utilisateurs : création sur invitation, rôle, suspension avec révocation immédiate des sessions, dernier admin protégé
 - [ ] Rapports globaux, dont le revenu hors taxes par formateur pour le reversement mensuel manuel
-- [ ] Journal d'audit de toutes les actions d'administration — table `audit_log` en place, alimentée par la modération ; consultation et autres actions avec les lots suivants
+- [x] Journal d'audit de toutes les actions d'administration : décisions de modération, comptes, avis ; écran de consultation filtrable (les remboursements s'y ajouteront au jalon J4)
 
 **Critère de sortie** : les 88 tests Playwright de la maquette passent contre l'API, sans mode démo.
 

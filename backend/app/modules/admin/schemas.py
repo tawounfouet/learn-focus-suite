@@ -2,11 +2,11 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import EmailStr, Field, StringConstraints
 
-from app.modules.catalog.schemas import CourseCardOut
+from app.modules.catalog.schemas import CourseCardOut, PublicUserOut
 from app.modules.identity.models import UserRole, UserStatus
 from app.modules.identity.schemas import CamelModel, Name, ProfileOut
 
@@ -66,3 +66,55 @@ class NewUserIn(CamelModel):
 class UserPatchIn(CamelModel):
     role: UserRole | None = None
     status: UserStatus | None = None
+
+
+# ---------- Avis ----------
+
+
+class ReviewCourseOut(CamelModel):
+    id: uuid.UUID
+    slug: str
+    title: str
+
+
+class AdminReviewOut(CamelModel):
+    id: uuid.UUID
+    course: ReviewCourseOut
+    author: PublicUserOut
+    rating: int
+    body: str
+    created_at: datetime
+    updated_at: datetime
+    hidden: bool
+    hidden_at: datetime | None = None
+    hidden_reason: str | None = None
+
+
+class AdminReviewPage(CamelModel):
+    items: list[AdminReviewOut]
+    next_cursor: str | None
+
+
+class ReviewPatchIn(CamelModel):
+    hidden: bool
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+# ---------- Journal d'audit ----------
+
+
+class AuditEntryOut(CamelModel):
+    id: uuid.UUID
+    actor: PublicUserOut | None = None  # null : action système (webhook)
+    action: str
+    target_type: str
+    target_id: uuid.UUID
+    # Libellé lisible de la cible (titre du cours, nom du compte) au moment de la lecture.
+    target_label: str | None = None
+    details: dict[str, Any]
+    created_at: datetime
+
+
+class AuditPage(CamelModel):
+    items: list[AuditEntryOut]
+    next_cursor: str | None

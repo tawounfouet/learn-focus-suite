@@ -1,4 +1,5 @@
 import type {
+  AuditEntry,
   Category,
   Certificate,
   CertificateVerification,
@@ -457,7 +458,7 @@ export function listReviews(courseId: string, userId: string): Promise<ReviewSum
     const course = requireCourse(db, courseId);
     if (!canView(db, course, userId)) throw new NotFoundError("Cours");
     const items = db.reviews
-      .filter((r) => r.courseId === course.id)
+      .filter((r) => r.courseId === course.id && !r.hiddenAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((r) => ({ ...r, author: publicUser(db, r.userId) }));
     const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -1024,6 +1025,123 @@ export function setCourseArchived(instructorId: string, courseId: string, archiv
 
 // ---------- Administration ----------
 
+/** Démonstration : les actions sont attribuées au premier compte admin. */
+function logAudit(
+  db: Db,
+  action: string,
+  targetType: AuditEntry["targetType"],
+  targetId: string,
+  details: Record<string, unknown> = {},
+) {
+  db.audit.unshift({
+    id: newId("a"),
+    actorId: db.users.find((u) => u.role === "admin")?.id,
+    action,
+    targetType,
+    targetId,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export interface AdminReviewRow {
+  id: string;
+  course: { id: string; title: string };
+  author: PublicUser;
+  rating: number;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+  hidden: boolean;
+  hiddenReason?: string;
+}
+
+export type ReviewState = "visible" | "hidden" | "all";
+
+export function listAdminReviews(state: ReviewState = "all"): Promise<AdminReviewRow[]> {
+  return query((db) =>
+    db.reviews
+      .filter((r) => state === "all" || (state === "hidden") === Boolean(r.hiddenAt))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((r) => {
+        const course = requireCourse(db, r.courseId);
+        return {
+          id: r.id,
+          course: { id: course.id, title: course.title },
+          author: publicUser(db, r.userId),
+          rating: r.rating,
+          body: r.body,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt,
+          hidden: Boolean(r.hiddenAt),
+          hiddenReason: r.hiddenReason,
+        };
+      }),
+  );
+}
+
+export function setReviewHidden(reviewId: string, hidden: boolean, reason?: string) {
+  return mutate((db) => {
+    const review = db.reviews.find((r) => r.id === reviewId);
+    if (!review) throw new NotFoundError("Avis");
+    const course = requireCourse(db, review.courseId);
+    if (hidden) {
+      if ((reason?.trim().length ?? 0) < 5)
+        throw new ValidationError("Indiquez le motif (5 caractères au moins).");
+      if (!review.hiddenAt) {
+        review.hiddenAt = new Date().toISOString();
+        review.hiddenReason = reason?.trim();
+        logAudit(db, "review.hide", "review", review.id, {
+          reason: review.hiddenReason,
+          course: course.title,
+        });
+      }
+    } else if (review.hiddenAt) {
+      review.hiddenAt = undefined;
+      review.hiddenReason = undefined;
+      logAudit(db, "review.show", "review", review.id, { course: course.title });
+    }
+    return review;
+  });
+}
+
+export interface AuditEntryView extends AuditEntry {
+  actor?: PublicUser;
+  /** Libellé lisible de la cible (titre du cours, nom du compte). */
+  targetLabel?: string;
+}
+
+export interface AuditFilter {
+  /** Préfixe d'action, par exemple « course. ». */
+  action?: string;
+  targetType?: string;
+}
+
+export function listAuditLog(filter: AuditFilter = {}): Promise<AuditEntryView[]> {
+  return query((db) =>
+    db.audit
+      .filter(
+        (e) =>
+          (!filter.action || e.action.startsWith(filter.action)) &&
+          (!filter.targetType || e.targetType === filter.targetType),
+      )
+      .map((e) => {
+        let targetLabel: string | undefined;
+        if (e.targetType === "course") targetLabel = db.courses.find((c) => c.id === e.targetId)?.title;
+        if (e.targetType === "user") {
+          const u = db.users.find((x) => x.id === e.targetId);
+          if (u) targetLabel = `${fullName(u)} (${u.email})`;
+        }
+        if (e.targetType === "review") {
+          const r = db.reviews.find((x) => x.id === e.targetId);
+          const c = r && db.courses.find((x) => x.id === r.courseId);
+          if (r && c) targetLabel = `Avis de ${fullName(publicUser(db, r.userId))} sur « ${c.title} »`;
+        }
+        return { ...e, actor: e.actorId ? publicUser(db, e.actorId) : undefined, targetLabel };
+      }),
+  );
+}
+
 export function getAdminDashboard() {
   return query((db) => {
     const now = new Date();
@@ -1097,6 +1215,7 @@ export function createUser(input: NewUserInput) {
       preferences: { courseUpdates: true, learningReminders: true, promotions: false, newsletter: false },
     };
     db.users.push(user);
+    logAudit(db, "user.create", "user", user.id, { role: user.role });
     return user;
   });
 }
@@ -1108,6 +1227,7 @@ export function setUserRole(userId: string, role: Role) {
     if (PROTECTED_USERS.has(userId))
       throw new ValidationError("Les comptes de démonstration ne peuvent pas changer de rôle.");
     const u = requireUser(db, userId);
+    if (u.role !== role) logAudit(db, "user.role", "user", u.id, { before: u.role, after: role });
     u.role = role;
     return u;
   });
@@ -1118,6 +1238,8 @@ export function setUserStatus(userId: string, status: UserStatus) {
     if (PROTECTED_USERS.has(userId))
       throw new ValidationError("Les comptes de démonstration ne peuvent pas être suspendus.");
     const u = requireUser(db, userId);
+    if (u.status !== status)
+      logAudit(db, status === "suspended" ? "user.suspend" : "user.reactivate", "user", u.id);
     u.status = status;
     return u;
   });
@@ -1167,6 +1289,7 @@ export function moderateCourse(
           ? course.status === "published" && Boolean(course.revisionRequestedAt)
           : course.status === "review";
     if (!allowed) throw new ValidationError("Cette décision ne s'applique pas au statut actuel du cours.");
+    const before = course.status;
     if (decision === "publish") {
       course.status = "published";
       course.publishedAt = now;
@@ -1180,6 +1303,11 @@ export function moderateCourse(
       course.revisionRequestedAt = undefined;
     }
     course.updatedAt = now;
+    logAudit(db, `course.${decision}`, "course", course.id, {
+      before,
+      after: course.status,
+      ...(note?.trim() && (decision === "reject" || decision === "unpublish") ? { note: note.trim() } : {}),
+    });
     db.notifications.unshift({
       id: newId("n"),
       userId: course.instructorId,

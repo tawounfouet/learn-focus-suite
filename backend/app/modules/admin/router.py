@@ -1,20 +1,24 @@
 """Routes d'administration (docs/API.md, section 5)."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.db import DbSession
 from app.core.mail import Mailer, get_mailer
 from app.core.tasks import Tasks
-from app.modules.admin import moderation, users
+from app.modules.admin import audit_log, moderation, reviews, users
 from app.modules.admin.schemas import (
+    AdminReviewOut,
+    AdminReviewPage,
     AdminUserOut,
     AdminUserPage,
+    AuditPage,
     ModerationCourseOut,
     ModerationIn,
     NewUserIn,
+    ReviewPatchIn,
     UserPatchIn,
 )
 from app.modules.identity.deps import AdminAuth
@@ -62,3 +66,32 @@ async def create_user(
 @router.patch("/users/{user_id}", response_model=AdminUserOut)
 async def update_user(user_id: uuid.UUID, body: UserPatchIn, auth: AdminAuth, db: DbSession) -> AdminUserOut:
     return await users.update_user(db, auth.user, user_id, body)
+
+
+@router.get("/reviews", response_model=AdminReviewPage)
+async def list_reviews(
+    auth: AdminAuth,
+    db: DbSession,
+    state: Literal["visible", "hidden", "all"] = "all",
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> AdminReviewPage:
+    return await reviews.list_reviews(db, state=state, q=q, cursor=cursor)
+
+
+@router.patch("/reviews/{review_id}", response_model=AdminReviewOut)
+async def set_review_hidden(
+    review_id: uuid.UUID, body: ReviewPatchIn, auth: AdminAuth, db: DbSession
+) -> AdminReviewOut:
+    return await reviews.set_hidden(db, auth.user, review_id, body)
+
+
+@router.get("/audit-log", response_model=AuditPage)
+async def list_audit_log(
+    auth: AdminAuth,
+    db: DbSession,
+    action: Annotated[str | None, Query(max_length=50)] = None,
+    target_type: Annotated[str | None, Query(alias="targetType", max_length=30)] = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> AuditPage:
+    return await audit_log.list_entries(db, action=action, target_type=target_type, cursor=cursor)

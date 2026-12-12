@@ -7,6 +7,8 @@ import {
   LayoutDashboard,
   LineChart,
   Settings,
+  MessageSquareWarning,
+  ScrollText,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -38,7 +40,9 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { icon: LayoutDashboard, label: "Tableau de bord", to: "/admin", end: true },
     { icon: Users, label: "Utilisateurs", to: "/admin/users" },
     { icon: ShieldCheck, label: "Modération", to: "/admin/courses" },
+    { icon: MessageSquareWarning, label: "Avis", to: "/admin/reviews" },
     { icon: BarChart3, label: "Rapports", to: "/admin/reports" },
+    { icon: ScrollText, label: "Journal d'audit", to: "/admin/audit" },
   ],
 };
 
