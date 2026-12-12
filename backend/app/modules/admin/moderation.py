@@ -197,7 +197,7 @@ async def moderate(
             kind=kind,
             title=title,
             message=message,
-            link=f"/instructor/courses/{course.id}/edit",
+            link=f"/studio/courses/{course.id}/edit",
             email="courseUpdates",
         )
     await db.flush()

@@ -25,7 +25,7 @@ export default function InstructorDashboard() {
         description="Suivez l'activité de vos cours et de vos apprenants."
         actions={
           <Button asChild>
-            <Link to="/instructor/courses/new">
+            <Link to="/studio/courses/new">
               <Plus aria-hidden="true" />
               Créer un cours
             </Link>
@@ -161,7 +161,7 @@ export default function InstructorDashboard() {
                     Vos cours publiés
                   </h2>
                   <Link
-                    to="/instructor/courses"
+                    to="/studio/courses"
                     className="rounded text-sm font-medium text-primary hover:underline focus-ring"
                   >
                     Gérer mes cours

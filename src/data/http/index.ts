@@ -11,6 +11,15 @@ import type {
   CheckoutResult,
   LessonSave,
   StudioLesson,
+  BulkOutcome,
+  CourseBulkAction,
+  LessonBulkAction,
+  SearchHit,
+  StudioCourseQuery,
+  StudioCourseRow,
+  StudioLessonQuery,
+  StudioLessonRow,
+  StudioPage,
   AdminUserRow,
   AuditEntryView,
   AuditFilter,
@@ -1286,7 +1295,112 @@ const AVAILABLE = {
   getInstructorAnalytics,
   getAdminDashboard,
   getAdminReports,
+  listStudioCourses,
+  listStudioLessons,
+  bulkStudioCourses,
+  bulkStudioLessons,
+  studioSearch,
 };
+
+// ---------- Studio : listes, actions groupées, recherche ----------
+
+async function listStudioCourses(
+  _userId: string,
+  q: StudioCourseQuery = {},
+): Promise<StudioPage<StudioCourseRow>> {
+  const page = await unwrap(
+    client.GET("/api/v1/studio/courses", {
+      params: {
+        query: {
+          tab: q.tab,
+          q: q.q || undefined,
+          category: q.category,
+          instructorId: q.instructorId,
+          sort: q.sort,
+          order: q.order,
+          page: q.page,
+          pageSize: q.pageSize,
+        },
+      },
+    }),
+  );
+  return {
+    ...page,
+    items: page.items.map((r) => ({
+      course: {
+        ...toCourse(r.course),
+        reviewNote: r.reviewNote ?? undefined,
+        revisionRequestedAt: r.revisionRequestedAt ?? undefined,
+      },
+      instructor: toPublicUser(r.instructor),
+      lessonCount: r.lessonCount,
+      learnerCount: r.learnerCount,
+      revenue: r.revenueCents / 100,
+    })),
+  };
+}
+
+async function listStudioLessons(
+  _userId: string,
+  q: StudioLessonQuery = {},
+): Promise<StudioPage<StudioLessonRow>> {
+  const page = await unwrap(
+    client.GET("/api/v1/studio/lessons", {
+      params: {
+        query: {
+          tab: q.tab,
+          q: q.q || undefined,
+          courseId: q.courseId,
+          access: q.access,
+          page: q.page,
+          pageSize: q.pageSize,
+        },
+      },
+    }),
+  );
+  return {
+    ...page,
+    items: page.items.map((r) => ({
+      ...r,
+      course: { id: r.course.id, slug: r.course.slug, title: r.course.title, status: r.course.status },
+    })),
+  };
+}
+
+function toOutcome(out: Schemas["BulkOut"]): BulkOutcome {
+  return {
+    done: out.done,
+    failed: out.failed,
+    results: out.results.map((r) => ({
+      id: r.id,
+      ok: r.ok,
+      code: r.code ?? undefined,
+      message: r.message ?? undefined,
+    })),
+  };
+}
+
+async function bulkStudioCourses(
+  _userId: string,
+  ids: string[],
+  action: CourseBulkAction,
+): Promise<BulkOutcome> {
+  return toOutcome(await unwrap(client.POST("/api/v1/studio/courses/bulk", { body: { ids, ...action } })));
+}
+
+async function bulkStudioLessons(
+  _userId: string,
+  ids: string[],
+  action: LessonBulkAction,
+): Promise<BulkOutcome> {
+  return toOutcome(await unwrap(client.POST("/api/v1/studio/lessons/bulk", { body: { ids, ...action } })));
+}
+
+async function studioSearch(_userId: string, term: string): Promise<SearchHit[]> {
+  if (term.trim().length < 2) return [];
+  const out = await unwrap(client.GET("/api/v1/studio/search", { params: { query: { q: term.trim() } } }));
+  return out.hits;
+}
 
 // ---------- Fonctions à venir ----------
 

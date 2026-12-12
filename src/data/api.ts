@@ -105,6 +105,26 @@ function requireCourse(db: Db, id: string): Course {
   return c;
 }
 
+/** Le formateur du cours, ou un administrateur (Studio). */
+function canEdit(db: Db, course: Course, userId: string): boolean {
+  return course.instructorId === userId || db.users.find((u) => u.id === userId)?.role === "admin";
+}
+
+/** Un admin qui modifie le cours d'un formateur : journalisé (comme l'API). */
+function auditAdminEdit(db: Db, course: Course, userId: string, action: string, details = {}) {
+  if (course.instructorId === userId) return;
+  if (db.users.find((u) => u.id === userId)?.role !== "admin") return;
+  db.audit.unshift({
+    id: newId("a"),
+    actorId: userId,
+    action,
+    targetType: "course",
+    targetId: course.id,
+    details: { title: course.title, ...details },
+    createdAt: new Date().toISOString(),
+  });
+}
+
 /** Un cours non publié n'est visible que par son formateur, les administrateurs et les apprenants déjà inscrits. */
 function canView(db: Db, course: Course, viewerId: string): boolean {
   if (course.status === "published") return true;
@@ -858,7 +878,7 @@ export function getCourseDraft(
 ): Promise<CourseDraft & { status: CourseStatus; reviewNote?: string }> {
   return query((db) => {
     const course = requireCourse(db, courseId);
-    if (course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    if (!canEdit(db, course, instructorId)) throw new NotFoundError("Cours");
     return {
       id: course.id,
       title: course.title,
@@ -955,7 +975,7 @@ function studioLesson(db: Db, course: Course, lessonId: string): StudioLesson {
 function lessonOfInstructor(db: Db, lessonId: string, instructorId: string) {
   const lesson = db.lessons.find((l) => l.id === lessonId);
   const course = lesson && db.courses.find((c) => c.id === lesson.courseId);
-  if (!lesson || !course || course.instructorId !== instructorId) throw new NotFoundError("Leçon");
+  if (!lesson || !course || !canEdit(db, course, instructorId)) throw new NotFoundError("Leçon");
   return { lesson, course };
 }
 
@@ -995,6 +1015,7 @@ export function saveStudioLesson(
       throw new ValidationError(
         "Ce cours est en cours de modération : attendez la décision pour le modifier.",
       );
+    auditAdminEdit(db, course, instructorId, "course.edit", { lessonId });
     if (data.title.trim().length < 3) throw new ValidationError("Titre trop court (3 caractères minimum).");
     for (const block of data.content) {
       if (blockTexts(block).some((t) => UNSAFE_LINK.test(t)))
@@ -1059,7 +1080,8 @@ export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Co
     const now = new Date().toISOString();
     let course = draft.id ? db.courses.find((c) => c.id === draft.id) : undefined;
     if (draft.id && !course) throw new NotFoundError("Cours");
-    if (course && course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    if (course && !canEdit(db, course, instructorId)) throw new NotFoundError("Cours");
+    if (course) auditAdminEdit(db, course, instructorId, "course.edit");
     if (draft.status === "review" && !draft.modules.some((m) => m.lessons.length > 0)) {
       throw new ValidationError("Ajoutez au moins une leçon avant de soumettre le cours.");
     }
@@ -1176,7 +1198,7 @@ export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Co
           kind: "warning",
           read: false,
           createdAt: now,
-          link: "/admin/courses",
+          link: "/studio/moderation",
         });
       }
     }
@@ -1187,7 +1209,7 @@ export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Co
 export function duplicateCourse(instructorId: string, courseId: string): Promise<Course> {
   return mutate((db) => {
     const source = requireCourse(db, courseId);
-    if (source.instructorId !== instructorId) throw new NotFoundError("Cours");
+    if (!canEdit(db, source, instructorId)) throw new NotFoundError("Cours");
     const now = new Date().toISOString();
     const id = slugId(`${source.title} copie`, db);
     const moduleIds: string[] = [];
@@ -1243,7 +1265,7 @@ export function requestCourseReview(instructorId: string, courseId: string) {
         kind: "warning",
         read: false,
         createdAt: now,
-        link: "/admin/courses",
+        link: "/studio/moderation",
       });
     }
     return course;
@@ -1253,7 +1275,12 @@ export function requestCourseReview(instructorId: string, courseId: string) {
 export function setCourseArchived(instructorId: string, courseId: string, archived: boolean) {
   return mutate((db) => {
     const course = requireCourse(db, courseId);
-    if (course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    if (!canEdit(db, course, instructorId)) throw new NotFoundError("Cours");
+    if (course.status === "review")
+      throw new ValidationError("Un cours en cours de modération ne peut pas être archivé.");
+    if (archived === (course.status === "archived"))
+      throw new ValidationError(archived ? "Ce cours est déjà archivé." : "Ce cours n'est pas archivé.");
+    auditAdminEdit(db, course, instructorId, archived ? "course.archive" : "course.unarchive");
     course.status = archived ? "archived" : "draft";
     course.updatedAt = new Date().toISOString();
     return course;
@@ -1651,7 +1678,7 @@ export function moderateCourse(
       kind: decision === "publish" || decision === "approve_revision" ? "success" : "warning",
       read: false,
       createdAt: now,
-      link: `/instructor/courses/${course.id}/edit`,
+      link: `/studio/courses/${course.id}/edit`,
     });
     return course;
   });
@@ -1731,5 +1758,320 @@ export function getAdminReports(months: number) {
         }))
         .sort((a, b) => b.learners - a.learners),
     };
+  });
+}
+
+// ---------- Studio : listes, actions groupées, recherche ----------
+
+export type StudioCourseTab = "all" | "published" | "draft" | "review" | "archived";
+export type StudioCourseSort = "updated" | "title" | "learners" | "created";
+export type SortOrder = "asc" | "desc";
+export type StudioPageSize = 10 | 25 | 50 | 100;
+
+export interface StudioCourseQuery {
+  tab?: StudioCourseTab;
+  q?: string;
+  category?: Category;
+  instructorId?: string;
+  sort?: StudioCourseSort;
+  order?: SortOrder;
+  page?: number;
+  pageSize?: StudioPageSize;
+}
+
+export interface StudioCourseRow {
+  course: Course;
+  instructor: PublicUser;
+  lessonCount: number;
+  learnerCount: number;
+  /** Chiffre d'affaires hors taxes, en euros (paiements non remboursés). */
+  revenue: number;
+}
+
+/** Page d'une liste du Studio : `counts` donne le total de chaque onglet (sans la recherche). */
+export interface StudioPage<T> {
+  items: T[];
+  total: number;
+  counts: Record<string, number>;
+  page: number;
+  pageSize: number;
+}
+
+export type StudioLessonTab = "all" | LessonType;
+
+export interface StudioLessonQuery {
+  tab?: StudioLessonTab;
+  q?: string;
+  courseId?: string;
+  access?: LessonAccess;
+  page?: number;
+  pageSize?: StudioPageSize;
+}
+
+export interface StudioLessonRow {
+  id: string;
+  title: string;
+  type: LessonType;
+  access: LessonAccess;
+  durationMin: number;
+  hasVideo: boolean;
+  quizCount: number;
+  course: { id: string; slug: string; title: string; status: CourseStatus };
+  module: { id: string; title: string; position: number };
+  /** Rang dans le module, à partir de 1. */
+  position: number;
+}
+
+export type CourseBulkAction =
+  { action: "archive" } | { action: "unarchive" } | { action: "set_category"; category: Category };
+export type LessonBulkAction = { action: "set_access"; access: LessonAccess };
+
+export interface BulkResult {
+  id: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+
+export interface BulkOutcome {
+  results: BulkResult[];
+  done: number;
+  failed: number;
+}
+
+export type SearchKind = "course" | "lesson" | "user" | "certificate" | "payment";
+
+export interface SearchHit {
+  kind: SearchKind;
+  id: string;
+  title: string;
+  subtitle: string;
+  /** Adresse dans l'application. */
+  href: string;
+}
+
+const COURSE_TABS: StudioCourseTab[] = ["all", "published", "draft", "review", "archived"];
+const LESSON_TYPES: LessonType[] = ["video", "reading", "quiz", "exercise"];
+
+function inScope(db: Db, userId: string): Course[] {
+  const user = requireUser(db, userId);
+  return user.role === "admin" ? db.courses : db.courses.filter((c) => c.instructorId === userId);
+}
+
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const matches = (term: string, ...texts: string[]) => texts.some((t) => fold(t).includes(fold(term)));
+
+function paginate<T>(rows: T[], page = 1, pageSize: StudioPageSize = 25) {
+  const start = (Math.max(1, page) - 1) * pageSize;
+  return { items: rows.slice(start, start + pageSize), page: Math.max(1, page), pageSize };
+}
+
+export function listStudioCourses(
+  userId: string,
+  q: StudioCourseQuery = {},
+): Promise<StudioPage<StudioCourseRow>> {
+  return query((db) => {
+    let base = inScope(db, userId);
+    if (q.category) base = base.filter((c) => c.category === q.category);
+    if (q.instructorId) base = base.filter((c) => c.instructorId === q.instructorId);
+    const counts = Object.fromEntries(
+      COURSE_TABS.map((t) => [t, t === "all" ? base.length : base.filter((c) => c.status === t).length]),
+    );
+    const tab = q.tab ?? "all";
+    const term = q.q?.trim();
+    const rows = base
+      .filter((c) => tab === "all" || c.status === tab)
+      .filter((c) => !term || matches(term, c.title, c.id))
+      .map((c) => ({
+        course: c,
+        instructor: publicUser(db, c.instructorId),
+        lessonCount: courseLessons(db, c).length,
+        learnerCount: courseLearnerCount(db, c.id),
+        revenue: sumNet(paidPayments(db).filter((p) => p.courseId === c.id)),
+      }));
+    const sort = q.sort ?? "updated";
+    const key = (r: StudioCourseRow): string | number =>
+      sort === "title"
+        ? r.course.title.toLowerCase()
+        : sort === "learners"
+          ? r.learnerCount
+          : sort === "created"
+            ? r.course.createdAt
+            : r.course.updatedAt;
+    const dir = (q.order ?? (sort === "title" ? "asc" : "desc")) === "asc" ? 1 : -1;
+    rows.sort((a, b) => (key(a) < key(b) ? -dir : key(a) > key(b) ? dir : 0));
+    return { ...paginate(rows, q.page, q.pageSize), total: rows.length, counts };
+  });
+}
+
+export function listStudioLessons(
+  userId: string,
+  q: StudioLessonQuery = {},
+): Promise<StudioPage<StudioLessonRow>> {
+  return query((db) => {
+    let courses = inScope(db, userId);
+    if (q.courseId) courses = courses.filter((c) => c.id === q.courseId);
+    const term = q.q?.trim();
+    const all: StudioLessonRow[] = [...courses]
+      .sort((a, b) => a.title.localeCompare(b.title, "fr"))
+      .flatMap((course) =>
+        courseModules(db, course).flatMap((m, mi) =>
+          moduleLessons(db, m).map((l, li) => ({
+            id: l.id,
+            title: l.title,
+            type: l.type,
+            access: l.access ?? "enrolled",
+            durationMin: l.durationMin,
+            hasVideo: l.type === "video",
+            quizCount: l.quiz.length,
+            course: { id: course.id, slug: course.id, title: course.title, status: course.status },
+            module: { id: m.id, title: m.title, position: mi + 1 },
+            position: li + 1,
+          })),
+        ),
+      )
+      .filter((l) => !q.access || l.access === q.access);
+    const counts = Object.fromEntries([
+      ["all", all.length],
+      ...LESSON_TYPES.map((t) => [t, all.filter((l) => l.type === t).length]),
+    ]);
+    const tab = q.tab ?? "all";
+    const rows = all.filter((l) => (tab === "all" || l.type === tab) && (!term || matches(term, l.title)));
+    return { ...paginate(rows, q.page, q.pageSize), total: rows.length, counts };
+  });
+}
+
+function bulkFailure(id: string, e: unknown): BulkResult {
+  const code = e instanceof NotFoundError ? "not_found" : "validation_error";
+  return { id, ok: false, code, message: e instanceof Error ? e.message : "Action impossible." };
+}
+
+function outcome(results: BulkResult[]): BulkOutcome {
+  const done = results.filter((r) => r.ok).length;
+  return { results, done, failed: results.length - done };
+}
+
+/** Chaque cours est traité à part : un échec n'annule pas les autres. */
+export async function bulkStudioCourses(
+  userId: string,
+  ids: string[],
+  action: CourseBulkAction,
+): Promise<BulkOutcome> {
+  const results: BulkResult[] = [];
+  for (const id of ids) {
+    try {
+      if (action.action === "set_category") {
+        await mutate((db) => {
+          const course = requireCourse(db, id);
+          if (!canEdit(db, course, userId)) throw new NotFoundError("Cours");
+          if (course.status === "review") throw new ValidationError("Ce cours est en cours de modération.");
+          auditAdminEdit(db, course, userId, "course.edit", { category: action.category });
+          course.category = action.category;
+          course.updatedAt = new Date().toISOString();
+        });
+      } else {
+        await setCourseArchived(userId, id, action.action === "archive");
+      }
+      results.push({ id, ok: true });
+    } catch (e) {
+      results.push(bulkFailure(id, e));
+    }
+  }
+  return outcome(results);
+}
+
+export async function bulkStudioLessons(
+  userId: string,
+  ids: string[],
+  action: LessonBulkAction,
+): Promise<BulkOutcome> {
+  const results: BulkResult[] = [];
+  for (const id of ids) {
+    try {
+      await mutate((db) => {
+        const { lesson, course } = lessonOfInstructor(db, id, userId);
+        if (course.status === "review") throw new ValidationError("Ce cours est en cours de modération.");
+        auditAdminEdit(db, course, userId, "course.edit", { lessonId: id, access: action.access });
+        lesson.access = action.access;
+        course.updatedAt = new Date().toISOString();
+      });
+      results.push({ id, ok: true });
+    } catch (e) {
+      results.push(bulkFailure(id, e));
+    }
+  }
+  return outcome(results);
+}
+
+const SEARCH_LIMIT = 5;
+const STATUS_WORDS: Record<CourseStatus, string> = {
+  draft: "Brouillon",
+  review: "En modération",
+  published: "Publié",
+  archived: "Archivé",
+};
+
+/** Recherche globale du Studio : cours et leçons du périmètre, personnes, certificats et paiements. */
+export function studioSearch(userId: string, term: string): Promise<SearchHit[]> {
+  return query((db) => {
+    const t = term.trim();
+    if (t.length < 2) return [];
+    const user = requireUser(db, userId);
+    const courses = inScope(db, userId);
+    const hits: SearchHit[] = [];
+    for (const c of courses.filter((c) => matches(t, c.title, c.id)).slice(0, SEARCH_LIMIT))
+      hits.push({
+        kind: "course",
+        id: c.id,
+        title: c.title,
+        subtitle: `${STATUS_WORDS[c.status]} · ${c.category}`,
+        href: `/studio/courses/${c.id}/edit`,
+      });
+    const lessons = courses
+      .flatMap((c) => courseLessons(db, c).map((l) => ({ l, c })))
+      .filter(({ l }) => matches(t, l.title))
+      .slice(0, SEARCH_LIMIT);
+    for (const { l, c } of lessons)
+      hits.push({
+        kind: "lesson",
+        id: l.id,
+        title: l.title,
+        subtitle: c.title,
+        href: `/studio/lessons/${l.id}`,
+      });
+    const people =
+      user.role === "admin"
+        ? db.users
+        : db.users.filter((u) =>
+            db.enrollments.some((e) => e.userId === u.id && courses.some((c) => c.id === e.courseId)),
+          );
+    for (const u of people.filter((u) => matches(t, fullName(u), u.email)).slice(0, SEARCH_LIMIT))
+      hits.push({
+        kind: "user",
+        id: u.id,
+        title: fullName(u),
+        subtitle: u.email,
+        href:
+          user.role === "admin"
+            ? `/studio/users?q=${encodeURIComponent(u.email)}`
+            : `/studio/students?q=${encodeURIComponent(u.email)}`,
+      });
+    if (user.role === "admin") {
+      for (const cert of db.certificates
+        .filter((x) => x.code.toLowerCase().startsWith(t.toLowerCase()))
+        .slice(0, SEARCH_LIMIT))
+        hits.push({
+          kind: "certificate",
+          id: cert.id,
+          title: cert.code,
+          subtitle: `${fullName(publicUser(db, cert.userId))} · ${requireCourse(db, cert.courseId).title}`,
+          href: `/verify/${cert.code}`,
+        });
+    }
+    return hits;
   });
 }

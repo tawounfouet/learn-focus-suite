@@ -58,7 +58,7 @@ export default function AdminDashboard() {
               Exporter les données
             </Button>
             <Button asChild>
-              <Link to="/admin/users?new=1">Ajouter un utilisateur</Link>
+              <Link to="/studio/users?new=1">Ajouter un utilisateur</Link>
             </Button>
           </>
         }
@@ -82,7 +82,7 @@ export default function AdminDashboard() {
                     {plural(overview.pendingReviews, "cours attend", "cours attendent")} votre validation.
                   </p>
                   <Button asChild size="sm">
-                    <Link to="/admin/courses">Ouvrir la modération</Link>
+                    <Link to="/studio/moderation">Ouvrir la modération</Link>
                   </Button>
                 </div>
               )}
@@ -217,7 +217,7 @@ export default function AdminDashboard() {
                       Derniers inscrits
                     </h2>
                     <Button asChild variant="outline" size="sm">
-                      <Link to="/admin/users">Tous les utilisateurs</Link>
+                      <Link to="/studio/users">Tous les utilisateurs</Link>
                     </Button>
                   </div>
                   <ul className="divide-y divide-border">
@@ -252,7 +252,7 @@ export default function AdminDashboard() {
                       Formations récemment modifiées
                     </h2>
                     <Button asChild variant="outline" size="sm">
-                      <Link to="/admin/courses">Modération</Link>
+                      <Link to="/studio/moderation">Modération</Link>
                     </Button>
                   </div>
                   <ul className="divide-y divide-border">

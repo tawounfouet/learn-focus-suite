@@ -174,7 +174,7 @@ function CourseDetailView({ data, refetch }: { data: CourseDetailData; refetch: 
           <CourseStatusBadge status={course.status} />
           {isOwner && (
             <Button asChild size="sm" variant="outline">
-              <Link to={`/instructor/courses/${course.id}/edit`}>Modifier</Link>
+              <Link to={`/studio/courses/${course.id}/edit`}>Modifier</Link>
             </Button>
           )}
         </div>
@@ -445,7 +445,7 @@ function CourseDetailView({ data, refetch }: { data: CourseDetailData; refetch: 
                   <>
                     Vous êtes le formateur de ce cours.
                     <Button asChild variant="outline" className="mt-3 w-full">
-                      <Link to={`/instructor/courses/${course.id}/edit`}>Modifier le cours</Link>
+                      <Link to={`/studio/courses/${course.id}/edit`}>Modifier le cours</Link>
                     </Button>
                   </>
                 ) : (

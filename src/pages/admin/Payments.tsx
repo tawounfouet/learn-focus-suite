@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchText } from "@/hooks/use-search-text";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { CreditCard, RotateCcw, Search } from "lucide-react";
@@ -33,7 +34,7 @@ function buyer(row: AdminPaymentRow): string {
 export default function AdminPayments() {
   const query = useAdminPayments();
   const refund = useRefundPayment();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useSearchText();
   const [target, setTarget] = useState<AdminPaymentRow | null>(null);
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);

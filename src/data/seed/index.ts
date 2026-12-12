@@ -600,7 +600,7 @@ export function buildSeed(now: Date = new Date()): Db {
       kind: "info",
       read: false,
       createdAt: ago(3).toISOString(),
-      link: "/instructor/courses",
+      link: "/studio/courses",
     },
     {
       id: "n-5",
@@ -620,7 +620,7 @@ export function buildSeed(now: Date = new Date()): Db {
       kind: "warning",
       read: false,
       createdAt: ago(3).toISOString(),
-      link: "/admin/courses",
+      link: "/studio/moderation",
     },
   ];
 

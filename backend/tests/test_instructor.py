@@ -262,7 +262,7 @@ async def test_submit_review_and_lifecycle(client: httpx.AsyncClient, db: AsyncS
     assert submitted.status_code == 200
     assert submitted.json()["course"]["status"] == "review"
     admin_notes = list(
-        await db.scalars(select(Notification.title).where(Notification.link == "/admin/courses"))
+        await db.scalars(select(Notification.title).where(Notification.link == "/studio/moderation"))
     )
     assert admin_notes == ["Nouveau cours à modérer"]
     # En modération : ni modification, ni nouvelle soumission, ni archivage.
@@ -360,11 +360,14 @@ async def test_access_rules(client: httpx.AsyncClient) -> None:
     assert (
         await client.post(f"/api/v1/instructor/courses/{course_id}/duplicate", headers=other)
     ).status_code == 404
-    # Un admin lit le brouillon (modération) sans pouvoir le modifier.
+    # Studio : un admin lit et modifie le cours d'un formateur (journalisé) ; le cours reste au formateur.
     admin = await _as(client, ADMIN)
     assert (await client.get(f"/api/v1/instructor/courses/{course_id}")).status_code == 200
     response = await client.put(f"/api/v1/instructor/courses/{course_id}", json=_draft(), headers=admin)
-    assert response.status_code == 404
+    assert response.status_code == 200
+    assert response.json()["course"]["instructorId"] != (await client.get("/api/v1/me")).json()["id"]
+    log = (await client.get("/api/v1/admin/audit-log", params={"targetType": "course"})).json()["items"]
+    assert log[0]["action"] == "course.edit"
 
     # Identifiants d'un autre cours refusés.
     headers = await _as(client, INSTRUCTOR)

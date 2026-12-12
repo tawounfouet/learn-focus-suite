@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchText } from "@/hooks/use-search-text";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, Mail, MoreHorizontal, Search, Users } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -51,7 +52,7 @@ const SORT_LABELS: Record<SortKey, string> = {
 
 export default function Students() {
   const query = useInstructorStudents();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useSearchText();
   const [status, setStatus] = useState<"all" | StudentStatus>("all");
   const [course, setCourse] = useState("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({

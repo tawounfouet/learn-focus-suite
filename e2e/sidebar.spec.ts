@@ -40,6 +40,6 @@ test("barre latérale repliée : changement de vue depuis le menu", async ({ pag
   await page.goto("/admin");
   await page.getByRole("button", { name: /Changer de vue \(démo\)/ }).click();
   await page.getByRole("menuitemradio", { name: "Formateur" }).click();
-  await expect(page).toHaveURL(/\/instructor$/);
+  await expect(page).toHaveURL(/\/studio$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Bonjour, Jean/);
 });

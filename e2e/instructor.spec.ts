@@ -5,7 +5,7 @@ test("parcours formateur : création validée, brouillon, édition préremplie @
   consoleErrors,
 }) => {
   await asRole(page, "instructor");
-  await page.goto("/instructor/courses/new");
+  await page.goto("/studio/courses/new");
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
   await expect(page.getByText("Le titre doit compter au moins 5 caractères.")).toBeVisible();
   await expect(page.getByText("Décrivez le cours en au moins 50 caractères.")).toBeVisible();
@@ -20,11 +20,13 @@ test("parcours formateur : création validée, brouillon, édition préremplie @
   await page.getByLabel("Titre de la leçon 2 du module 1").fill("Moyenne et médiane");
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
 
-  await expect(page).toHaveURL(/\/instructor\/courses$/);
+  await expect(page).toHaveURL(/\/studio\/courses$/);
   await expect(page.getByText("Cours créé")).toBeVisible();
-  await page.getByRole("button", { name: /^Brouillon/ }).click();
-  const card = page.getByRole("listitem").filter({ hasText: "Statistiques pour débutants" });
-  await card.getByRole("link", { name: /Modifier Statistiques pour débutants/ }).click();
+  await page
+    .getByRole("group", { name: "Filtrer par statut" })
+    .getByRole("button", { name: /^Brouillons/ })
+    .click();
+  await page.getByRole("link", { name: "Modifier Statistiques pour débutants", exact: true }).click();
   await expect(page.getByLabel("Titre du cours")).toHaveValue("Statistiques pour débutants");
   await expect(page.getByLabel("Titre de la leçon 2 du module 1")).toHaveValue("Moyenne et médiane");
   expect(consoleErrors).toEqual([]);
@@ -32,7 +34,7 @@ test("parcours formateur : création validée, brouillon, édition préremplie @
 
 test("soumission refusée sans leçon", async ({ page }) => {
   await asRole(page, "instructor");
-  await page.goto("/instructor/courses/new");
+  await page.goto("/studio/courses/new");
   await page.getByRole("button", { name: "Supprimer la leçon 1 du module 1" }).click();
   await page.getByLabel("Titre du cours").fill("Cours sans leçon");
   await page
@@ -45,7 +47,7 @@ test("soumission refusée sans leçon", async ({ page }) => {
 
 test("ressources d'une leçon : lien ajouté, vérifié, conservé à la réouverture", async ({ page }) => {
   await asRole(page, "instructor");
-  await page.goto("/instructor/courses/new");
+  await page.goto("/studio/courses/new");
   await page.getByLabel("Titre du cours").fill("Cours avec ressources");
   await page
     .getByLabel("Description")
@@ -61,9 +63,11 @@ test("ressources d'une leçon : lien ajouté, vérifié, conservé à la réouve
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
   await expect(page.getByText("Cours créé")).toBeVisible();
 
-  await page.getByRole("button", { name: /^Brouillon/ }).click();
-  const card = page.getByRole("listitem").filter({ hasText: "Cours avec ressources" });
-  await card.getByRole("link", { name: /Modifier Cours avec ressources/ }).click();
+  await page
+    .getByRole("group", { name: "Filtrer par statut" })
+    .getByRole("button", { name: /^Brouillons/ })
+    .click();
+  await page.getByRole("link", { name: "Modifier Cours avec ressources", exact: true }).click();
   await page.getByRole("button", { name: "Ressources (1) de la leçon 1 du module 1" }).click();
   await expect(page.getByLabel("Lien de la ressource 1 de la leçon 1 du module 1")).toHaveValue(
     "https://exemple.org/docs",

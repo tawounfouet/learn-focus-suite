@@ -15,12 +15,16 @@ const AUDIENCE: Record<Role, string> = {
   admin: "aux administrateurs",
 };
 
+const audience = (roles: Role[]) => roles.map((r) => AUDIENCE[r]).join(" et ");
+
 /** Garde de démonstration : sur une page d'un autre rôle, explique et propose de changer de vue. */
-export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+export function RequireRole({ role, children }: { role: Role | Role[]; children: ReactNode }) {
   const session = useDemoSession();
   const switchRole = useSwitchRole();
   const location = useLocation();
-  const allowed = session.role === role;
+  const roles = Array.isArray(role) ? role : [role];
+  const allowed = roles.includes(session.role);
+  const target = roles[0];
   useDocumentTitle(allowed ? undefined : "Accès réservé");
   if (allowed) return <>{children}</>;
   return (
@@ -30,13 +34,13 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
       title="Accès réservé"
       description={
         session.mode === "demo"
-          ? `Cette page est réservée ${AUDIENCE[role]}. Vous êtes actuellement en vue ${ROLE_LABELS[session.role].toLowerCase()}.`
-          : `Cette page est réservée ${AUDIENCE[role]}. Votre compte a le rôle ${ROLE_LABELS[session.role].toLowerCase()}.`
+          ? `Cette page est réservée ${audience(roles)}. Vous êtes actuellement en vue ${ROLE_LABELS[session.role].toLowerCase()}.`
+          : `Cette page est réservée ${audience(roles)}. Votre compte a le rôle ${ROLE_LABELS[session.role].toLowerCase()}.`
       }
       action={
         session.mode === "demo" ? (
-          <Button onClick={() => switchRole(role, location.pathname + location.search)}>
-            Passer en vue {ROLE_LABELS[role].toLowerCase()} (démo)
+          <Button onClick={() => switchRole(target, location.pathname + location.search)}>
+            Passer en vue {ROLE_LABELS[target].toLowerCase()} (démo)
           </Button>
         ) : undefined
       }

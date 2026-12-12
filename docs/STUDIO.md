@@ -70,6 +70,18 @@ Modèle commun à Cours, Leçons, Médiathèque, Apprenants, Commentaires, Codes
 - « Options de l'écran » : colonnes visibles et nombre de lignes, mémorisés par utilisateur ;
 - pagination par curseur (déjà utilisée par l'API).
 
+**Livré au lot 2** (cours et leçons) :
+
+- adresses : `/studio`, `/studio/courses`, `/studio/courses/new`, `/studio/courses/:id/edit`, `/studio/lessons`, `/studio/lessons/:id`, `/studio/students`, `/studio/analytics` ; pour l'admin `/studio/moderation`, `/studio/users`, `/studio/reviews`, `/studio/payments`, `/studio/reports`, `/studio/audit`. Les anciennes adresses redirigent en gardant les paramètres ;
+- barre latérale en groupes (formateur : Studio, Suivi ; admin : Studio, Communauté, Ventes, Système) ;
+- recherche globale dans la palette (Ctrl + K, ou le champ du bandeau) : cours et leçons du périmètre, apprenants du formateur ou tous les comptes pour l'admin, certificats par début de code et paiements par identifiant Stripe (`cs_`, `pi_`) pour l'admin ; « + Nouveau » (cours ; utilisateur pour l'admin) ;
+- liste des cours : onglets de statut avec compteurs, recherche, filtres catégorie et formateur (admin), tri par titre, apprenants et date de modification, actions de ligne (Modifier, Voir ou Aperçu, Dupliquer, Demander une revue, Archiver ou Restaurer), actions groupées (archiver, restaurer en brouillon, changer de catégorie), motif du dernier refus visible sur la ligne ;
+- liste des leçons : onglets par type, filtres cours et accès, action groupée sur l'accès (aperçu gratuit ou inscrits) ;
+- options d'écran (colonnes, 10, 25, 50 ou 100 lignes) gardées dans le navigateur ; état des filtres dans l'adresse ;
+- pagination par numéro de page (l'API renvoie le total et les compteurs), et non par curseur : les volumes d'un catalogue de formation le permettent ;
+- pas encore de corbeille ni de planification (lot 3) ;
+- l'admin modifie le cours d'un formateur dans les mêmes écrans ; le cours reste au formateur, et chaque modification (cours, leçon, archivage, action groupée) est inscrite au journal d'audit (`course.edit`, `course.archive`, `course.unarchive`).
+
 ### 4.3 Écran d'édition d'un cours
 
 - **Colonne principale** : titre, sous-titre, description, objectifs, puis le **programme** (modules et leçons) en glisser-déposer, avec une alternative au clavier (déplacer avec les flèches, ou boutons « Monter » et « Descendre »).
@@ -191,7 +203,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 
 - **Éditeur de blocs** : TipTap 3 (cœur sous licence MIT, sur ProseMirror), configuré avec nos seuls types de blocs et de mise en forme, et converti vers notre format JSON à l'enregistrement (`src/lib/content/tiptap.ts`, aller-retour testé sur tous les types). Essai du 12 décembre 2026 : saisie et raccourcis au clavier, structure annoncée au lecteur d'écran (zone de texte, titres, listes, gras), aucune violation axe ; environ 150 Ko compressés, chargés seulement dans l'éditeur. Tab quitte l'éditeur (pas de liste imbriquée, pas de Tab dans les tableaux) : aucun piège au clavier.
 - **Glisser-déposer** : dnd-kit, qui prend en charge le clavier et les annonces au lecteur d'écran.
-- **Listes** : TanStack Table pour la sélection, les colonnes, le tri et les options d'écran, avec les composants existants (shadcn/ui).
+- **Listes** : tableau HTML natif et petites briques maison (`src/pages/studio/list/`) pour les onglets, la sélection, le tri, les options d'écran et la pagination ; TanStack Table n'a pas été nécessaire au lot 2 (tri et pagination faits par l'API).
 - **Nettoyage du texte riche** : liste blanche côté API (`nh3`), jamais de HTML libre stocké.
 - **Codes promo** : objets Stripe `Coupon` et `PromotionCode`, créés par l'API ; `allow_promotion_codes` ou réduction appliquée à la session Checkout.
 
@@ -200,7 +212,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 | Lot | Contenu | Estimation | Quand |
 | --- | --- | --- | --- |
 | 1. Éditeur de leçon | Essai TipTap, écran de leçon, éditeur de blocs (blocs existants et nouveaux), constructeur de quiz, aperçu, API leçon seule, sauvegarde automatique | 6 jours | **livré** |
-| 2. Coquille du Studio et listes | Barre latérale, recherche globale, listes à onglets et actions groupées (cours, leçons), options de l'écran, redirections depuis `/instructor` et `/admin`, édition d'un cours par un admin | 4 jours | v1 |
+| 2. Coquille du Studio et listes | Barre latérale, recherche globale, listes à onglets et actions groupées (cours, leçons), options de l'écran, redirections depuis `/instructor` et `/admin`, édition d'un cours par un admin | 4 jours | **livré** |
 | 3. Programme et panneau Publier | Glisser-déposer des modules et leçons, planification, corbeille, aperçu du cours | 3 jours | v1 |
 | — | **Recette du J4** (comptes à fournir), avec le socle du back-office SQLAdmin (`docs/BACKOFFICE.md`) | — | après le lot 3 |
 | 4. Médiathèque | Liste, fiche, « Utilisé dans », fenêtre de sélection depuis l'éditeur, suppression contrôlée | 3 jours | v1 |

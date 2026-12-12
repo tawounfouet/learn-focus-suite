@@ -163,7 +163,7 @@ gantt
 
 **Ensuite, spécifiés le 12 décembre 2026** :
 
-- [ ] Studio, espace d'administration des contenus à la WordPress (`docs/STUDIO.md`) : lots 1 à 3 (éditeur de leçon et quiz, coquille et listes, programme et publication) avant la recette, le reste selon les besoins — lot 1 (éditeur de leçon par blocs, quiz, aperçu, sauvegarde automatique) livré
+- [ ] Studio, espace d'administration des contenus à la WordPress (`docs/STUDIO.md`) : lots 1 à 3 (éditeur de leçon et quiz, coquille et listes, programme et publication) avant la recette, le reste selon les besoins — lot 1 (éditeur de leçon par blocs, quiz, aperçu, sauvegarde automatique) livré ; lot 2 (coquille `/studio`, barre latérale groupée, recherche globale, listes des cours et des leçons à onglets, actions groupées et options d'écran, redirections, édition par l'admin journalisée) livré
 - [ ] Back-office technique en lecture seule, SQLAdmin (`docs/BACKOFFICE.md`) : socle juste avant la recette
 
 ## J5 — Durcissement (S13 à S15)

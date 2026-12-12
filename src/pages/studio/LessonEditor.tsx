@@ -230,13 +230,13 @@ function LessonEditorForm({ initial }: { initial: StudioLesson }) {
       <nav aria-label="Fil d'Ariane" className="mb-4 text-sm text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1">
           <li>
-            <Link to="/instructor/courses" className="hover:underline">
-              Mes cours
+            <Link to="/studio/courses" className="hover:underline">
+              Cours
             </Link>
             <span aria-hidden="true"> › </span>
           </li>
           <li>
-            <Link to={`/instructor/courses/${course.id}/edit`} className="hover:underline">
+            <Link to={`/studio/courses/${course.id}/edit`} className="hover:underline">
               {course.title}
             </Link>
             <span aria-hidden="true"> › </span>

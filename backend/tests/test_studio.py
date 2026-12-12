@@ -18,6 +18,7 @@ from app.core.storage import get_storage
 from app.modules.catalog.models import Course, CourseStatus, Lesson, MediaUpload
 from app.modules.media.garbage import collect_garbage
 from app.modules.media.models import StorageGarbage
+from app.modules.payments.models import Payment
 from app.scripts.seed import seed_database
 from tests.helpers import csrf, login
 
@@ -227,3 +228,128 @@ async def test_content_images(client: httpx.AsyncClient, db: AsyncSession, s3: A
     later = datetime.now(UTC) + timedelta(hours=25)
     assert await collect_garbage(db, get_storage(), later) == 0
     assert s3.head_object(Bucket=BUCKET, Key=block["key"])["ContentLength"] == len(PNG)
+
+
+ADMIN = "camille.laurent@example.com"
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_course_list_tabs_filters_and_bulk(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    headers = await _as(client, INSTRUCTOR)
+    page = (await client.get("/api/v1/studio/courses")).json()
+    # Jean : 4 cours (2 publiés, 1 brouillon, 1 en révision) ; les autres formateurs ne sont pas visibles.
+    assert page["counts"] == {"all": 4, "draft": 1, "review": 1, "published": 2, "archived": 0}
+    assert page["total"] == 4
+    assert {row["instructor"]["firstName"] for row in page["items"]} == {"Jean"}
+    published = (await client.get("/api/v1/studio/courses", params={"tab": "published"})).json()
+    assert {row["course"]["status"] for row in published["items"]} == {"published"}
+    by_title = (await client.get("/api/v1/studio/courses", params={"sort": "title", "order": "asc"})).json()
+    titles = [row["course"]["title"] for row in by_title["items"]]
+    assert titles == sorted(titles, key=str.lower)
+    found = (await client.get("/api/v1/studio/courses", params={"q": "python"})).json()
+    assert [row["course"]["slug"] for row in found["items"]] == [COURSE]
+    assert found["counts"]["all"] == 4  # les compteurs ignorent la recherche
+    assert (await client.get("/api/v1/studio/courses", params={"pageSize": 7})).status_code == 422
+
+    # Actions groupées : chaque cours à part ; en révision et cours d'autrui refusés.
+    rows = {row["course"]["status"]: row["course"]["id"] for row in page["items"]}
+    sophie = await db.scalar(select(Course.id).where(Course.category == "Design"))
+    result = await client.post(
+        "/api/v1/studio/courses/bulk",
+        json={"ids": [rows["draft"], rows["review"], str(sophie)], "action": "archive"},
+        headers=headers,
+    )
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert (body["done"], body["failed"]) == (1, 2)
+    assert [r["code"] for r in body["results"]] == [None, "course_in_review", "not_found"]
+    archived = (await client.get("/api/v1/studio/courses", params={"tab": "archived"})).json()
+    assert [row["course"]["id"] for row in archived["items"]] == [rows["draft"]]
+    bad = await client.post(
+        "/api/v1/studio/courses/bulk",
+        json={"ids": [rows["draft"]], "action": "set_category", "category": "Cuisine"},
+        headers=headers,
+    )
+    assert bad.status_code == 422
+
+    # Admin : tous les cours, filtre par formateur ; changer la catégorie d'un cours d'autrui est journalisé.
+    await _as(client, ADMIN)
+    response = await client.get("/api/v1/studio/courses", params={"pageSize": 10})
+    assert response.status_code == 200, response.text
+    everything = response.json()
+    assert everything["counts"]["all"] == 10
+    assert len(everything["items"]) == 10
+    admin_headers = csrf((await client.get("/api/v1/me")).json())
+    changed = await client.post(
+        "/api/v1/studio/courses/bulk",
+        json={"ids": [str(sophie)], "action": "set_category", "category": "Data Science"},
+        headers=admin_headers,
+    )
+    assert changed.json()["done"] == 1
+    log = (await client.get("/api/v1/admin/audit-log", params={"targetType": "course"})).json()["items"]
+    assert log[0]["action"] == "course.edit"
+    sophie_courses = (
+        await client.get(
+            "/api/v1/studio/courses", params={"instructorId": str(everything["items"][0]["instructor"]["id"])}
+        )
+    ).json()
+    assert {row["instructor"]["id"] for row in sophie_courses["items"]} == {
+        everything["items"][0]["instructor"]["id"]
+    }
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_lesson_list_and_bulk_access(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    lessons = await _lessons(db)
+    headers = await _as(client, INSTRUCTOR)
+    page = (await client.get("/api/v1/studio/lessons", params={"courseId": str(lessons[0].course_id)})).json()
+    assert page["total"] == len(lessons)
+    assert page["counts"]["all"] == len(lessons)
+    assert sum(page["counts"][t] for t in ("video", "reading", "quiz", "exercise")) == len(lessons)
+    first = page["items"][0]
+    assert first["module"]["position"] == 1
+    assert first["position"] == 1
+    assert first["course"]["slug"] == COURSE
+    quizzes = (await client.get("/api/v1/studio/lessons", params={"tab": "quiz"})).json()
+    assert {row["type"] for row in quizzes["items"]} == {"quiz"}
+    assert all(row["quizCount"] > 0 for row in quizzes["items"])
+
+    ids = [row["id"] for row in page["items"][:2]]
+    done = await client.post(
+        "/api/v1/studio/lessons/bulk",
+        json={"ids": ids, "action": "set_access", "access": "public"},
+        headers=headers,
+    )
+    assert done.json()["done"] == 2
+    public = (
+        await client.get(
+            "/api/v1/studio/lessons", params={"courseId": str(lessons[0].course_id), "access": "public"}
+        )
+    ).json()
+    assert set(ids) <= {row["id"] for row in public["items"]}
+
+    await _as(client, OTHER_INSTRUCTOR)
+    assert (
+        await client.get("/api/v1/studio/lessons", params={"courseId": str(lessons[0].course_id)})
+    ).json()["total"] == 0
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_global_search(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    await _as(client, INSTRUCTOR)
+    hits = (await client.get("/api/v1/studio/search", params={"q": "python"})).json()["hits"]
+    assert {"course", "lesson"} <= {h["kind"] for h in hits}
+    course_hit = next(h for h in hits if h["kind"] == "course")
+    assert course_hit["href"].endswith("/edit")
+    design = (await client.get("/api/v1/studio/search", params={"q": "design"})).json()["hits"]
+    assert not any(h["kind"] == "course" and "Design" in h["subtitle"] for h in design)
+    assert (await client.get("/api/v1/studio/search", params={"q": "x"})).json()["hits"] == []
+
+    await _as(client, ADMIN)
+    people = (await client.get("/api/v1/studio/search", params={"q": "marie.dupont"})).json()["hits"]
+    assert people[0]["kind"] == "user"
+    assert people[0]["href"] == "/studio/users?q=marie.dupont%40example.com"
+    payment = await db.scalar(select(Payment.stripe_session_id).limit(1))
+    assert payment is not None
+    paid = (await client.get("/api/v1/studio/search", params={"q": payment[:12]})).json()["hits"]
+    assert any(h["kind"] == "payment" for h in paid)
