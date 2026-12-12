@@ -52,6 +52,7 @@ import { ROLE_LABELS, USER_STATUS_LABELS } from "@/domain/labels";
 import { fullName } from "@/domain/selectors";
 import { downloadCsv } from "@/lib/csv";
 import { errorMessage } from "@/lib/errors";
+import { isLiveApi } from "@/lib/runtime";
 import { formatDate, formatRelative, normalizeText, plural } from "@/lib/format";
 
 const ROLES: Role[] = ["learner", "instructor", "admin"];
@@ -425,7 +426,9 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
     create.mutate(values, {
       onSuccess: (u) => {
         toast.success("Utilisateur créé", {
-          description: `${fullName(u)} (${ROLE_LABELS[u.role].toLowerCase()})`,
+          description: isLiveApi
+            ? `${fullName(u)} (${ROLE_LABELS[u.role].toLowerCase()}) · une invitation lui a été envoyée par e-mail pour choisir son mot de passe.`
+            : `${fullName(u)} (${ROLE_LABELS[u.role].toLowerCase()})`,
         });
         close(false);
       },

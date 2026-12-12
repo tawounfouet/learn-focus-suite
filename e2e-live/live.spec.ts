@@ -486,6 +486,78 @@ test("modération : l'admin refuse puis publie un cours soumis, le formateur est
   expect(catalog.items.map((c) => c.course.title)).toContain(title);
 });
 
+test("admin : compte créé sur invitation, rôle modifié, suspension puis réactivation", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  const email = `ines.${Date.now()}@example.com`;
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  await page.goto("/admin/users");
+  await page.getByRole("button", { name: "Ajouter un utilisateur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ajouter un utilisateur" });
+  await dialog.getByLabel("Prénom").fill("Inès");
+  await dialog.getByLabel("Nom", { exact: true }).fill("Moreau");
+  await dialog.getByLabel("Adresse e-mail").fill(email);
+  const created = page.waitForResponse((r) => r.url().endsWith("/admin/users") && r.status() === 201);
+  await dialog.getByRole("button", { name: "Créer le compte" }).click();
+  await created;
+  await expect(page.getByText(/une invitation lui a été envoyée/)).toBeVisible();
+
+  await page.getByLabel("Rechercher un utilisateur").fill(email);
+  await expect(page.getByText("1 utilisateur", { exact: true })).toBeVisible();
+  const actions = page.getByRole("button", { name: "Actions pour Inès Moreau" }).first();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Changer le rôle" }).click();
+  const roleChanged = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await page.getByRole("menuitemradio", { name: "Formateur" }).click();
+  await roleChanged;
+  await expect(page.getByText("Rôle modifié")).toBeVisible();
+
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Suspendre le compte" }).click();
+  const suspended = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await page.getByRole("button", { name: "Suspendre", exact: true }).click();
+  await suspended;
+  await expect(page.getByText("Compte suspendu")).toBeVisible();
+  await actions.click();
+  const reactivated = page.waitForResponse((r) => r.request().method() === "PATCH" && r.ok());
+  await page.getByRole("menuitem", { name: "Réactiver le compte" }).click();
+  await reactivated;
+  await expect(page.getByText("Compte réactivé")).toBeVisible();
+
+  // L'admin ne peut pas se retirer ses propres droits.
+  const me = (await (await page.request.get("/api/v1/me")).json()) as { id: string; csrfToken: string };
+  const self = await page.request.patch(`/api/v1/admin/users/${me.id}`, {
+    headers: { "X-CSRF-Token": me.csrfToken },
+    data: { role: "learner" },
+  });
+  expect(self.status()).toBe(409);
+});
+
+test("invitation : le compte créé par un admin choisit son mot de passe", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  const email = `invite.${Date.now()}@example.com`;
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  const me = (await (await page.request.get("/api/v1/me")).json()) as { csrfToken: string };
+  const created = await page.request.post("/api/v1/admin/users", {
+    headers: { "X-CSRF-Token": me.csrfToken },
+    data: { firstName: "Hugo", lastName: "Invité", email, role: "instructor" },
+  });
+  expect(created.status()).toBe(201);
+  await page.context().clearCookies();
+
+  const link = new URL(await lastLinkSentTo(email, "/reset-password"));
+  await page.goto(link.pathname + link.search);
+  await page.getByLabel("Nouveau mot de passe").fill(PASSWORD);
+  await page.getByLabel("Confirmez le mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await login(page, email, PASSWORD);
+  const account = (await (await page.request.get("/api/v1/me")).json()) as {
+    role: string;
+    emailVerified: boolean;
+  };
+  expect(account).toMatchObject({ role: "instructor", emailVerified: true });
+});
+
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
