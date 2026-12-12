@@ -161,6 +161,11 @@ gantt
 
 **Critère de sortie** : achat TTC, remboursement et lecture YouTube et R2 validés en recette avec Stripe en mode test.
 
+**Ensuite, spécifiés le 12 décembre 2026** :
+
+- [ ] Studio, espace d'administration des contenus à la WordPress (`docs/STUDIO.md`) : lots 1 à 3 (éditeur de leçon et quiz, coquille et listes, programme et publication) avant la recette, le reste selon les besoins
+- [ ] Back-office technique en lecture seule, SQLAdmin (`docs/BACKOFFICE.md`) : socle juste avant la recette
+
 ## J5 — Durcissement (S13 à S15)
 
 **Objectif** : une production sûre, supervisée et conforme.
