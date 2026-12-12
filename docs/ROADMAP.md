@@ -129,7 +129,7 @@ gantt
 - [x] Éditeur de cours : création, mise à jour qui conserve les identifiants, duplication, archivage (R10) — couverture et fichiers des ressources avec le stockage des médias (J4)
 - [ ] Choix du niveau de chaque vidéo : Public (case « à publier sur YouTube ») ou Inscrits
 - [x] Soumission à la modération, revue facultative d'un cours publié (R9, R11) — « Demander une revue » dans la liste des cours du formateur
-- [ ] Liste des apprenants avec statut actif, inactif ou terminé (R8), messages aux apprenants
+- [x] Liste des apprenants avec statut actif, inactif ou terminé (R8), messages aux apprenants (in-app et e-mail)
 - [ ] Tableau de bord et statistiques du formateur
 
 **Administrateur**

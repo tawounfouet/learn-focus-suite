@@ -595,6 +595,40 @@ test("admin : avis masqué puis réaffiché, note recalculée, actions au journa
   );
 });
 
+test("formateur : liste des apprenants et message reçu par l'apprenant", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  // Marie s'inscrit à un cours de Jean pour figurer dans sa liste.
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/python-data-science");
+  const enrollButton = page.getByRole("button", { name: "S'inscrire gratuitement" });
+  const startLink = page.getByRole("link", { name: /Commencer le cours|Reprendre le cours|Revoir le cours/ });
+  await expect(enrollButton.or(startLink)).toBeVisible();
+  if (await enrollButton.isVisible()) await enrollButton.click();
+  await expect(startLink).toBeVisible();
+
+  await page.context().clearCookies();
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  await page.goto("/instructor/students");
+  await page.getByLabel("Rechercher un apprenant").fill("marie.dupont");
+  await expect(page.getByText(/^1\s+inscription/)).toBeVisible();
+  await page.getByRole("button", { name: "Actions pour Marie Dupont" }).first().click();
+  await page.getByRole("menuitem", { name: "Envoyer un message" }).click();
+  const text = `Bienvenue dans le cours ${Date.now()} !`;
+  await page.getByRole("dialog").getByLabel("Message").fill(text);
+  const sent = page.waitForResponse((r) => r.url().endsWith("/messages") && r.status() === 202);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Envoyer/ })
+    .click();
+  await sent;
+  await expect(page.getByText("Message envoyé")).toBeVisible();
+
+  await page.context().clearCookies();
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.getByRole("button", { name: /^Notifications \(\d+ non lues?\)$/ }).click();
+  await expect(page.getByText(text)).toBeVisible();
+});
+
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);

@@ -8,12 +8,12 @@ et un élément existant absent de la liste est supprimé. Les champs facultatif
 import json
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from app.modules.catalog.models import CATEGORIES, CourseLevel, LessonAccess, LessonType, ResourceKind
-from app.modules.catalog.schemas import CourseCardOut, CourseOut
+from app.modules.catalog.schemas import CourseCardOut, CourseOut, PublicUserOut
 from app.modules.identity.schemas import CamelModel
 
 Text120 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
@@ -160,3 +160,36 @@ class InstructorCourseOut(CourseCardOut):
     revenue_cents: int  # hors taxes ; paiements au jalon J4
     review_note: str | None = None
     revision_requested_at: datetime | None = None
+
+
+# ---------- Apprenants ----------
+
+StudentStatus = Literal["active", "inactive", "completed"]
+
+
+class StudentUserOut(PublicUserOut):
+    email: str
+
+
+class StudentCourseOut(CamelModel):
+    id: uuid.UUID
+    title: str
+
+
+class StudentOut(CamelModel):
+    enrollment_id: uuid.UUID
+    user: StudentUserOut
+    course: StudentCourseOut
+    progress: int
+    enrolled_at: datetime
+    last_activity_at: datetime
+    status: StudentStatus
+
+
+class StudentPage(CamelModel):
+    items: list[StudentOut]
+    next_cursor: str | None
+
+
+class MessageIn(CamelModel):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=2000)]

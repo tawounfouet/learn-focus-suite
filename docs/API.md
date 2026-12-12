@@ -670,7 +670,7 @@ Toutes ces routes répondent `not_found` pour le cours d'un autre formateur ; un
 | `status` | `active`, `inactive` (aucune activité depuis 30 jours) ou `completed` (R8) |
 | `q` | Recherche par nom ou e-mail |
 
-Réponse 200 : `Page<{ enrollmentId: string; user: PublicUser & { email: string }; course: { id: string; title: string }; progress: number; enrolledAt: string; lastActivityAt: string; status: "active" | "inactive" | "completed" }>`.
+Paramètre supplémentaire : `cursor`. Réponse 200 : `Page<{ enrollmentId: string; user: PublicUser & { email: string }; course: { id: string; title: string }; progress: number; enrolledAt: string; lastActivityAt: string; status: "active" | "inactive" | "completed" }>`, 50 par page, inscriptions actives seulement, les plus récemment actives d'abord. Seuls les cours du formateur appelant sont couverts.
 
 ### `POST /instructor/students/{userId}/messages`
 
@@ -678,7 +678,7 @@ Réponse 200 : `Page<{ enrollmentId: string; user: PublicUser & { email: string 
 { body: string }   // 2 à 2 000 caractères
 ```
 
-Réponse 202 : notification in-app et e-mail envoyés par le worker. `not_found` si l'utilisateur n'est inscrit à aucun cours du formateur.
+Réponse 202 : notification in-app (message abrégé à 300 caractères) et e-mail avec le texte complet si l'apprenant garde `courseUpdates`, envoyé par l'outbox. `not_found` si l'utilisateur n'a d'inscription active à aucun cours du formateur. Limite : 30 messages par heure et par formateur.
 
 ### `POST /uploads`
 

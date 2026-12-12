@@ -20,6 +20,7 @@ import type {
   PublicUser,
   ReviewInput,
   ReviewState,
+  StudentRow,
   ReviewSummary,
   ReviewView,
 } from "@/data/api";
@@ -541,6 +542,41 @@ async function requestCourseReview(_instructorId: string, courseId: string): Pro
   return { ...toDraftCourse(out), revisionRequestedAt: out.revisionRequestedAt ?? undefined };
 }
 
+// ---------- Espace formateur : apprenants ----------
+
+/** Toutes les inscriptions aux cours du formateur (pages de 50 enchaînées) : l'écran filtre lui-même. */
+async function listInstructorStudents(_instructorId: string): Promise<StudentRow[]> {
+  const rows: StudentRow[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await unwrap(client.GET("/api/v1/instructor/students", { params: { query: { cursor } } }));
+    rows.push(
+      ...page.items.map((r) => ({
+        enrollmentId: r.enrollmentId,
+        user: { ...toPublicUser(r.user), email: r.user.email },
+        course: r.course,
+        progress: r.progress,
+        enrolledAt: r.enrolledAt,
+        lastActivityAt: r.lastActivityAt,
+        status: r.status,
+      })),
+    );
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return rows;
+}
+
+/** Notification in-app, et e-mail avec le texte complet si l'apprenant l'accepte. */
+async function sendMessageToLearner(_fromId: string, toId: string, body: string) {
+  await unwrap(
+    client.POST("/api/v1/instructor/students/{user_id}/messages", {
+      params: { path: { user_id: toId } },
+      body: { body },
+    }),
+  );
+  return true;
+}
+
 // ---------- Administration : modération ----------
 
 function toModerationItem(m: Schemas["ModerationCourseOut"]): ModerationItem {
@@ -878,6 +914,8 @@ const AVAILABLE = {
   listAdminReviews,
   setReviewHidden,
   listAuditLog,
+  listInstructorStudents,
+  sendMessageToLearner,
 };
 
 // ---------- Fonctions à venir ----------

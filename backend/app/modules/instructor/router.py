@@ -1,13 +1,21 @@
 """Routes de l'éditeur de cours (docs/API.md, section 4)."""
 
 import uuid
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.core.db import DbSession
+from app.core.rate_limit import limiter
 from app.modules.identity.deps import InstructorAuth
-from app.modules.instructor import service
-from app.modules.instructor.schemas import CourseDraftIn, CourseDraftOut, InstructorCourseOut
+from app.modules.instructor import service, students
+from app.modules.instructor.schemas import (
+    CourseDraftIn,
+    CourseDraftOut,
+    InstructorCourseOut,
+    MessageIn,
+    StudentPage,
+)
 from app.modules.notifications.service import NotifierDep
 
 router = APIRouter(prefix="/instructor", tags=["Formateur"])
@@ -64,3 +72,27 @@ async def archive(course_id: uuid.UUID, auth: InstructorAuth, db: DbSession) -> 
 @router.post("/courses/{course_id}/unarchive", response_model=CourseDraftOut)
 async def unarchive(course_id: uuid.UUID, auth: InstructorAuth, db: DbSession) -> CourseDraftOut:
     return await service.set_archived(db, auth.user, course_id, archived=False)
+
+
+@router.get("/students", response_model=StudentPage)
+async def list_students(
+    auth: InstructorAuth,
+    db: DbSession,
+    course_id: Annotated[uuid.UUID | None, Query(alias="courseId")] = None,
+    student_status: Annotated[
+        Literal["active", "inactive", "completed"] | None, Query(alias="status")
+    ] = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> StudentPage:
+    return await students.list_students(
+        db, auth.user, course_id=course_id, status=student_status, q=q, cursor=cursor
+    )
+
+
+@router.post("/students/{user_id}/messages", status_code=status.HTTP_202_ACCEPTED)
+async def send_message(
+    user_id: uuid.UUID, body: MessageIn, auth: InstructorAuth, db: DbSession, notifier: NotifierDep
+) -> None:
+    await limiter.hit(f"message:{auth.user.id}", limit=30, window_s=3600)
+    await students.send_message(db, auth.user, user_id, body, notifier)
