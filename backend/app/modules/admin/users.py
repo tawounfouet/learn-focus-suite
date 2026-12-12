@@ -5,11 +5,11 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.errors import ApiError, not_found
 from app.core.mail import Mailer
 from app.core.tasks import TaskQueue
 from app.modules.admin.models import audit
-from app.modules.admin.pagination import decode_cursor, encode_cursor
 from app.modules.admin.schemas import AdminUserOut, AdminUserPage, NewUserIn, UserPatchIn
 from app.modules.catalog.models import Course
 from app.modules.identity.models import DEFAULT_PREFERENCES, EmailTokenPurpose, User, UserRole, UserStatus

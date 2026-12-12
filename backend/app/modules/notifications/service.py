@@ -67,8 +67,11 @@ class Notifier:
         message: str,
         link: str | None = None,
         email: str | None = None,
+        email_body: str | None = None,
     ) -> Notification:
-        """Crée la notification in-app ; `email` (une clé de préférence) ajoute l'e-mail si autorisé."""
+        """Crée la notification in-app ; `email` (une clé de préférence) ajoute l'e-mail si autorisé.
+
+        `email_body` remplace le message dans l'e-mail (texte complet, quand la notification l'abrège)."""
         if len(message) > MESSAGE_MAX:
             message = message[: MESSAGE_MAX - 1] + "…"
         notification = Notification(user_id=user.id, kind=kind, title=title, message=message, link=link)
@@ -76,15 +79,19 @@ class Notifier:
         await self.db.flush()
         if email is not None and wants_email(user, email):
             event_id = await enqueue_mail(
-                self.db, notification_mail(user, notification, email), ttl_seconds=EMAIL_TTL_SECONDS
+                self.db,
+                notification_mail(user, notification, email, body=email_body),
+                ttl_seconds=EMAIL_TTL_SECONDS,
             )
             self.tasks.enqueue(process_outbox_batch, self.mailer, only_id=event_id)
         return notification
 
 
-def notification_mail(user: User, notification: Notification, preference: str) -> Mail:
+def notification_mail(
+    user: User, notification: Notification, preference: str, *, body: str | None = None
+) -> Mail:
     front = get_settings().frontend_url.rstrip("/")
-    parts = [f"Bonjour {user.first_name},", notification.message]
+    parts = [f"Bonjour {user.first_name},", body or notification.message]
     if notification.link:
         parts.append(f"{front}{notification.link}")
     parts.append(

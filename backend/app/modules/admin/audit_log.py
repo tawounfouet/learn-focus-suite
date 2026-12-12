@@ -5,8 +5,8 @@ import uuid
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.modules.admin.models import AuditLog
-from app.modules.admin.pagination import decode_cursor, encode_cursor
 from app.modules.admin.schemas import AuditEntryOut, AuditPage
 from app.modules.catalog.models import Course
 from app.modules.catalog.service import public_user_out

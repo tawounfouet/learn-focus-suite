@@ -273,6 +273,8 @@ describe("erreurs et session", () => {
       "listAdminReviews",
       "setReviewHidden",
       "listAuditLog",
+      "listInstructorStudents",
+      "sendMessageToLearner",
     ]);
     await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
     await expect(httpApi.getAdminDashboard()).rejects.toBeInstanceOf(NotAvailableError);

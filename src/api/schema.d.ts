@@ -673,6 +673,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/instructor/students": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Students */
+    get: operations["list_students_api_v1_instructor_students_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/instructor/students/{user_id}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send Message */
+    post: operations["send_message_api_v1_instructor_students__user_id__messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/moderation/courses": {
     parameters: {
       query?: never;
@@ -1638,6 +1672,11 @@ export interface components {
       /** Csrftoken */
       csrfToken: string;
     };
+    /** MessageIn */
+    MessageIn: {
+      /** Body */
+      body: string;
+    };
     /** ModerationCourseOut */
     ModerationCourseOut: {
       course: components["schemas"]["CourseOut"];
@@ -2084,6 +2123,69 @@ export interface components {
       userAgent: string | null;
       /** Current */
       current: boolean;
+    };
+    /** StudentCourseOut */
+    StudentCourseOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+    };
+    /** StudentOut */
+    StudentOut: {
+      /**
+       * Enrollmentid
+       * Format: uuid
+       */
+      enrollmentId: string;
+      user: components["schemas"]["StudentUserOut"];
+      course: components["schemas"]["StudentCourseOut"];
+      /** Progress */
+      progress: number;
+      /**
+       * Enrolledat
+       * Format: date-time
+       */
+      enrolledAt: string;
+      /**
+       * Lastactivityat
+       * Format: date-time
+       */
+      lastActivityAt: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "active" | "inactive" | "completed";
+    };
+    /** StudentPage */
+    StudentPage: {
+      /** Items */
+      items: components["schemas"]["StudentOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
+    };
+    /** StudentUserOut */
+    StudentUserOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Firstname */
+      firstName: string;
+      /** Lastname */
+      lastName: string;
+      role: components["schemas"]["UserRole"];
+      /** Bio */
+      bio: string;
+      /** Avatarurl */
+      avatarUrl?: string | null;
+      /** Email */
+      email: string;
     };
     /** TokenIn */
     TokenIn: {
@@ -3526,6 +3628,75 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CourseDraftOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_students_api_v1_instructor_students_get: {
+    parameters: {
+      query?: {
+        courseId?: string | null;
+        status?: ("active" | "inactive" | "completed") | null;
+        q?: string | null;
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudentPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_message_api_v1_instructor_students__user_id__messages_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        user_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
         };
       };
       /** @description Validation Error */

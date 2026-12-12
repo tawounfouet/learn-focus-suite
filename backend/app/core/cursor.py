@@ -1,4 +1,4 @@
-"""Curseur keyset (date, identifiant) partagé par les listes d'administration."""
+"""Curseur keyset (date, identifiant) partagé par les listes paginées."""
 
 import base64
 import json
