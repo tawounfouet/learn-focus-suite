@@ -136,7 +136,7 @@ gantt
 - [x] Modération des cours : publier, refuser avec motif, dépublier, valider une revue ; renseigner l'identifiant YouTube des vidéos publiques
 - [x] Modération des avis (masquer avec motif, réafficher) — note du cours recalculée
 - [x] Gestion des utilisateurs : création sur invitation, rôle, suspension avec révocation immédiate des sessions, dernier admin protégé
-- [x] Rapports globaux et tableau de bord admin — le revenu hors taxes par formateur pour le reversement arrive avec les paiements (J4)
+- [x] Rapports globaux et tableau de bord admin — base du reversement par formateur ajoutée au J4
 - [x] Journal d'audit de toutes les actions d'administration : décisions de modération, comptes, avis ; écran de consultation filtrable (les remboursements s'y ajouteront au jalon J4)
 
 **Critère de sortie** : les trois rôles travaillent sans le mode démo, vérifié par la suite Playwright contre l'API réelle (`e2e-live`, en CI à chaque PR) qui parcourt chaque écran en mode réel.
@@ -152,6 +152,7 @@ gantt
 - [x] Webhook `checkout.session.completed` : paiement et inscription créés dans la même transaction, de façon idempotente (R3) ; signature vérifiée
 - [x] Remboursement par un administrateur (page Paiements), webhook `charge.refunded` : accès retiré, certificat révoqué, avis masqué
 - [x] Revenus hors taxes dans les tableaux de bord, statistiques et rapports ; paiements dans l'export RGPD
+- [x] Rapports : détail mensuel (ventes, brut TTC, TVA, remboursements, net HT) et base du reversement par formateur, mois par mois, exports CSV
 - [x] Dépôts dans Cloudflare R2 par URL pré-signée : images, PDF, vidéos MP4 (dépôt en plusieurs parties, 4 Go au plus) — photo de profil, couverture, vidéos et ressources des leçons (liens https, fichiers PDF ou ZIP) branchées dans l'éditeur ; s3rver en local et en CI
 - [x] Suppression dans le stockage des fichiers remplacés ou retirés (ressources, couvertures, photos) : notés dans la même transaction, effacés par la tâche de nuit après 24 h, sauf s'ils servent encore (cours dupliqué)
 - [x] Lecture des vidéos réservées aux inscrits par URL pré-signée de 2 h ; téléchargement par l'admin pendant la modération

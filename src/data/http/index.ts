@@ -43,6 +43,7 @@ import type {
   User,
   UserStatus,
 } from "@/domain/types";
+import type { MoneyBreakdown } from "@/domain/selectors";
 import { NotAvailableError } from "@/lib/errors";
 import { dataUrlToBlob, extensionFor, uploadFile } from "./uploads";
 import { client, setCsrfToken, unwrap, type Schemas } from "./client";
@@ -956,6 +957,17 @@ async function getAdminDashboard() {
   };
 }
 
+function toMoney(m: Schemas["ReportTotalOut"]): MoneyBreakdown {
+  return {
+    sales: m.sales,
+    gross: euros(m.grossCents),
+    tax: euros(m.taxCents),
+    refunds: m.refunds,
+    refundsAmount: euros(m.refundsCents),
+    net: euros(m.netCents),
+  };
+}
+
 async function getAdminReports(months: number) {
   const d = await unwrap(client.GET("/api/v1/admin/reports", { params: { query: { months } } }));
   return {
@@ -966,6 +978,15 @@ async function getAdminReports(months: number) {
       completions: m.completions,
       revenue: euros(m.revenueCents),
       newUsers: m.newUsers,
+      money: toMoney(m.money),
+    })),
+    totals: toMoney(d.totals),
+    perInstructor: d.perInstructor.map((p) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      monthly: p.monthly.map((m) => ({ key: m.month, ...toMoney(m) })),
+      total: toMoney(p.total),
     })),
     perCourse: d.perCourse.map((c) => ({
       id: c.id,

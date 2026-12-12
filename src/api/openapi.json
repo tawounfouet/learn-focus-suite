@@ -3328,13 +3328,25 @@
             },
             "type": "array",
             "title": "Percourse"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReportTotalOut"
+          },
+          "perInstructor": {
+            "items": {
+              "$ref": "#/components/schemas/ReportInstructorOut"
+            },
+            "type": "array",
+            "title": "Perinstructor"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "monthly",
-          "perCourse"
+          "perCourse",
+          "totals",
+          "perInstructor"
         ],
         "title": "AdminReportsOut"
       },
@@ -7137,6 +7149,88 @@
         ],
         "title": "ReportCourseOut"
       },
+      "ReportInstructorOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/ReportMoneyOut"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "total": {
+            "$ref": "#/components/schemas/ReportTotalOut"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "monthly",
+          "total"
+        ],
+        "title": "ReportInstructorOut",
+        "description": "Base du reversement : net hors taxes des ventes de ses cours, mois par mois."
+      },
+      "ReportMoneyOut": {
+        "properties": {
+          "sales": {
+            "type": "integer",
+            "title": "Sales"
+          },
+          "grossCents": {
+            "type": "integer",
+            "title": "Grosscents"
+          },
+          "taxCents": {
+            "type": "integer",
+            "title": "Taxcents"
+          },
+          "refunds": {
+            "type": "integer",
+            "title": "Refunds"
+          },
+          "refundsCents": {
+            "type": "integer",
+            "title": "Refundscents"
+          },
+          "netCents": {
+            "type": "integer",
+            "title": "Netcents"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sales",
+          "grossCents",
+          "taxCents",
+          "refunds",
+          "refundsCents",
+          "netCents",
+          "month"
+        ],
+        "title": "ReportMoneyOut"
+      },
       "ReportMonthOut": {
         "properties": {
           "month": {
@@ -7158,6 +7252,9 @@
           "newUsers": {
             "type": "integer",
             "title": "Newusers"
+          },
+          "money": {
+            "$ref": "#/components/schemas/ReportMoneyOut"
           }
         },
         "additionalProperties": false,
@@ -7167,9 +7264,50 @@
           "enrollments",
           "completions",
           "revenueCents",
-          "newUsers"
+          "newUsers",
+          "money"
         ],
         "title": "ReportMonthOut"
+      },
+      "ReportTotalOut": {
+        "properties": {
+          "sales": {
+            "type": "integer",
+            "title": "Sales"
+          },
+          "grossCents": {
+            "type": "integer",
+            "title": "Grosscents"
+          },
+          "taxCents": {
+            "type": "integer",
+            "title": "Taxcents"
+          },
+          "refunds": {
+            "type": "integer",
+            "title": "Refunds"
+          },
+          "refundsCents": {
+            "type": "integer",
+            "title": "Refundscents"
+          },
+          "netCents": {
+            "type": "integer",
+            "title": "Netcents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sales",
+          "grossCents",
+          "taxCents",
+          "refunds",
+          "refundsCents",
+          "netCents"
+        ],
+        "title": "ReportTotalOut",
+        "description": "Montants d'une période : ventes encaissées (TTC, TVA), remboursements (TTC), net hors taxes."
       },
       "ResourceIn": {
         "properties": {

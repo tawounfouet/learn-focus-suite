@@ -618,7 +618,7 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
   perCourse: { id: string; title: string; learners: number; completionRate: number; rating: number | null; revenueCents: number }[] }
 ```
 
-`months` : 3, 6 ou 12 (`validation_error` sinon). `rating` est nul sous 3 avis visibles (R12). Revenus : montant TTC moins la TVA des paiements payés, au mois du paiement ; les remboursés sont exclus.
+`months` : 3, 6 ou 12 (`validation_error` sinon). `rating` est nul sous 3 avis visibles (R12). Revenus hors taxes (montant TTC moins la TVA) : par mois, ventes encaissées moins remboursements du mois, comme les rapports de l'admin ; par cours et en total, paiements encore payés.
 
 ### `GET /instructor/courses`
 
@@ -789,12 +789,21 @@ Toutes ces routes exigent le rôle `admin`. Chaque action d'écriture ajoute une
 
 ```ts
 // Réponse 200
-{ monthly: { month: string; enrollments: number; completions: number; revenueCents: number; newUsers: number }[];
+type Money = { sales: number; grossCents: number; taxCents: number;      // ventes encaissées, TTC et TVA
+                refunds: number; refundsCents: number;                   // remboursements, TTC
+                netCents: number };                                      // (brut − TVA) − (remboursé − sa TVA)
+{ monthly: { month: string; enrollments: number; completions: number; newUsers: number;
+             revenueCents: number;                     // = money.netCents
+             money: Money & { month: string } }[];
+  totals: Money;                                       // sur la période
   perCourse: { id: string; title: string; instructor: string; learners: number; completionRate: number;
-               revenueCents: number }[] }   // cours publiés, les plus suivis d'abord
+               revenueCents: number }[];               // cours publiés, les plus suivis d'abord ; HT payé, toutes périodes
+  perInstructor: { id; name; email;                    // formateurs ayant vendu ou remboursé sur la période
+                   monthly: (Money & { month: string })[];   // mêmes mois que `monthly`
+                   total: Money }[] }                  // net décroissant
 ```
 
-`months` : 3, 6 ou 12. Revenus hors taxes des paiements payés (remboursés exclus), au mois du paiement, comme dans le tableau de bord. Le détail (brut TTC, taxes, remboursements) et `perInstructor` (base du reversement mensuel) restent à faire. Comptes anonymisés exclus des nouveaux comptes.
+`months` : 3, 6 ou 12. Montants en trésorerie, au mois local de l'admin : une vente compte au mois de l'encaissement, un remboursement au mois où il a lieu. Le net d'un mois d'un formateur (`perInstructor[].monthly[].netCents`) est la base de son reversement mensuel ; la part reversée dépend de son contrat (virement manuel en v1). Sur toute la durée, la somme des nets égale le hors taxes des paiements encore payés. Comptes anonymisés exclus des nouveaux comptes.
 
 ### `GET /admin/users`
 

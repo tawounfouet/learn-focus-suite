@@ -99,3 +99,19 @@ test("paiement remboursé avec motif, retrouvé dans le journal d'audit", async 
   const row = page.getByRole("row").filter({ hasText: "Remboursement demandé" });
   await expect(row).toContainText(course);
 });
+
+test("rapports : détail des montants et base du reversement par formateur", async ({ page }) => {
+  await asRole(page, "admin");
+  await page.goto("/admin/reports");
+  const money = page.getByRole("region", { name: "Détail des montants" });
+  await expect(money.getByRole("columnheader", { name: "Net HT" })).toBeVisible();
+  await expect(money.getByRole("rowheader", { name: "Total" })).toBeVisible();
+
+  const payouts = page.getByRole("region", { name: "Base du reversement aux formateurs" });
+  await page.getByRole("combobox", { name: "Mois du reversement" }).click();
+  await page.getByRole("option", { name: "Toute la période" }).click();
+  await expect(payouts.getByRole("rowheader").first()).toBeVisible();
+  const download = page.waitForEvent("download");
+  await payouts.getByRole("button", { name: "CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("reversements-all.csv");
+});

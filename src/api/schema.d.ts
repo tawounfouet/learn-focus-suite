@@ -1116,6 +1116,9 @@ export interface components {
       monthly: components["schemas"]["ReportMonthOut"][];
       /** Percourse */
       perCourse: components["schemas"]["ReportCourseOut"][];
+      totals: components["schemas"]["ReportTotalOut"];
+      /** Perinstructor */
+      perInstructor: components["schemas"]["ReportInstructorOut"][];
     };
     /** AdminReviewOut */
     AdminReviewOut: {
@@ -2564,6 +2567,41 @@ export interface components {
       /** Revenuecents */
       revenueCents: number;
     };
+    /**
+     * ReportInstructorOut
+     * @description Base du reversement : net hors taxes des ventes de ses cours, mois par mois.
+     */
+    ReportInstructorOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Email */
+      email: string;
+      /** Monthly */
+      monthly: components["schemas"]["ReportMoneyOut"][];
+      total: components["schemas"]["ReportTotalOut"];
+    };
+    /** ReportMoneyOut */
+    ReportMoneyOut: {
+      /** Sales */
+      sales: number;
+      /** Grosscents */
+      grossCents: number;
+      /** Taxcents */
+      taxCents: number;
+      /** Refunds */
+      refunds: number;
+      /** Refundscents */
+      refundsCents: number;
+      /** Netcents */
+      netCents: number;
+      /** Month */
+      month: string;
+    };
     /** ReportMonthOut */
     ReportMonthOut: {
       /** Month */
@@ -2576,6 +2614,25 @@ export interface components {
       revenueCents: number;
       /** Newusers */
       newUsers: number;
+      money: components["schemas"]["ReportMoneyOut"];
+    };
+    /**
+     * ReportTotalOut
+     * @description Montants d'une période : ventes encaissées (TTC, TVA), remboursements (TTC), net hors taxes.
+     */
+    ReportTotalOut: {
+      /** Sales */
+      sales: number;
+      /** Grosscents */
+      grossCents: number;
+      /** Taxcents */
+      taxCents: number;
+      /** Refunds */
+      refunds: number;
+      /** Refundscents */
+      refundsCents: number;
+      /** Netcents */
+      netCents: number;
     };
     /** ResourceIn */
     ResourceIn: {

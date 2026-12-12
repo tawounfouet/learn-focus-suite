@@ -164,3 +164,85 @@ def test_month_helpers() -> None:
     assert current == datetime(2027, 3, 1, tzinfo=zone)
     assert prev_start == datetime(2027, 2, 1, tzinfo=zone)
     assert prev_end.date() == date(2027, 2, 28)
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_report_amounts_and_instructor_payouts(client: httpx.AsyncClient, db: AsyncSession) -> None:
+    """Brut TTC, TVA, remboursements et net par mois ; base du reversement par formateur."""
+    course = await db.scalar(select(Course).where(Course.slug == "ml-fondamentaux"))
+    assert course is not None
+    assert course.price_cents
+    # Ce mois-ci : un achat de démonstration (daté de deux mois) remboursé, et une nouvelle vente.
+    refunded = await db.scalar(
+        select(Payment).where(Payment.course_id == course.id).order_by(Payment.paid_at).limit(1)
+    )
+    assert refunded is not None
+    now = datetime.now(UTC)
+    refunded.status, refunded.refunded_at = PaymentStatus.REFUNDED, now
+    buyer = refunded.user_id
+    db.add(
+        Payment(
+            user_id=buyer,
+            course_id=course.id,
+            amount_cents=6000,
+            tax_cents=1000,
+            country="BE",
+            status=PaymentStatus.PAID,
+            stripe_session_id="cs_test_report",
+            withdrawal_waived_at=now,
+            paid_at=now,
+        )
+    )
+    await db.commit()
+
+    await _as(client, ADMIN)
+    data = (await client.get("/api/v1/admin/reports", params={"months": 6})).json()
+    current = data["monthly"][-1]
+    refund_net = refunded.amount_cents - refunded.tax_cents
+    assert current["money"] == {
+        "month": _this_month(),
+        "sales": 1,
+        "grossCents": 6000,
+        "taxCents": 1000,
+        "refunds": 1,
+        "refundsCents": refunded.amount_cents,
+        "netCents": 5000 - refund_net,
+    }
+    assert current["revenueCents"] == current["money"]["netCents"]
+
+    # Sur la période : ventes de démonstration comprises ; la somme des nets égale les paiements payés.
+    still_paid = int(
+        await db.scalar(
+            select(func.sum(Payment.amount_cents - Payment.tax_cents)).where(
+                Payment.status == PaymentStatus.PAID
+            )
+        )
+        or 0
+    )
+    totals = data["totals"]
+    assert totals["netCents"] == still_paid == sum(m["money"]["netCents"] for m in data["monthly"])
+    assert totals["sales"] == 31
+    assert totals["refunds"] == 1
+    assert totals["grossCents"] == sum(m["money"]["grossCents"] for m in data["monthly"])
+
+    # Reversements : Jean (cours ML) en tête de ses ventes ; mois par mois, total de la période.
+    jean = next(p for p in data["perInstructor"] if p["email"] == INSTRUCTOR)
+    assert [m["month"] for m in jean["monthly"]] == [m["month"] for m in data["monthly"]]
+    assert jean["monthly"][-1]["netCents"] == 5000 - refund_net
+    jean_paid = int(
+        await db.scalar(
+            select(func.sum(Payment.amount_cents - Payment.tax_cents))
+            .join(Course, Course.id == Payment.course_id)
+            .where(Course.instructor_id == course.instructor_id, Payment.status == PaymentStatus.PAID)
+        )
+        or 0
+    )
+    assert jean["total"]["netCents"] == jean_paid
+    assert sum(p["total"]["netCents"] for p in data["perInstructor"]) == still_paid
+    nets = [p["total"]["netCents"] for p in data["perInstructor"]]
+    assert nets == sorted(nets, reverse=True)
+
+    # Tableau de bord : même définition du mois en cours (ventes moins remboursements).
+    overview = (await client.get("/api/v1/admin/dashboard")).json()["overview"]
+    assert overview["revenueThisMonthCents"] == 5000 - refund_net
+    assert overview["revenueTotalCents"] == still_paid

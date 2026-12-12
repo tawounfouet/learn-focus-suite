@@ -252,6 +252,52 @@ describe("compte", () => {
   });
 });
 
+describe("rapports (admin)", () => {
+  it("convertit les montants et la base du reversement en euros", async () => {
+    const money = (month: string) => ({
+      month,
+      sales: 2,
+      grossCents: 11800,
+      taxCents: 1966,
+      refunds: 1,
+      refundsCents: 5900,
+      netCents: 4917,
+    });
+    const { month: _m, ...total } = money("");
+    fetchMock.mockResolvedValueOnce(
+      json({
+        monthly: [
+          {
+            month: "2026-12",
+            enrollments: 3,
+            completions: 1,
+            revenueCents: 4917,
+            newUsers: 2,
+            money: money("2026-12"),
+          },
+        ],
+        perCourse: [],
+        totals: total,
+        perInstructor: [
+          { id: "u1", name: "Jean Martin", email: "jean@example.com", monthly: [money("2026-12")], total },
+        ],
+      }),
+    );
+    const reports = await httpApi.getAdminReports(3);
+    expect(reports.monthly[0].money).toEqual({
+      sales: 2,
+      gross: 118,
+      tax: 19.66,
+      refunds: 1,
+      refundsAmount: 59,
+      net: 49.17,
+    });
+    expect(reports.totals.net).toBe(49.17);
+    expect(reports.perInstructor[0]).toMatchObject({ name: "Jean Martin", total: { gross: 118 } });
+    expect(reports.perInstructor[0].monthly[0].key).toBe("2026-12");
+  });
+});
+
 describe("paiements", () => {
   it("ouvre le paiement et renvoie la page Stripe", async () => {
     fetchMock.mockResolvedValueOnce(

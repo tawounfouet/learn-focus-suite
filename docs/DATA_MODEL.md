@@ -435,7 +435,7 @@ Rappels d'apprentissage envoyés, pour n'en envoyer qu'un par jour local.
 | `refund_requested_at` | `timestamptz` | oui | | Remboursement demandé à Stripe par un admin, en attente du webhook |
 
 **Index** : unique `stripe_session_id` ; unique `stripe_payment_intent_id` ; `(course_id, paid_at)` pour les rapports ; `user_id`.
-**Revenu hors taxes** (calculé) : `amount_cents − tax_cents` des paiements `paid`. Base du reversement mensuel aux formateurs. Conservation : 10 ans.
+**Revenu hors taxes** (calculé) : `amount_cents − tax_cents`. Par mois, en trésorerie : hors taxes des paiements encaissés (`paid_at`) moins celui des paiements remboursés (`refunded_at`) dans le mois ; c'est la base du reversement mensuel aux formateurs. En total : paiements encore `paid`. Conservation : 10 ans.
 
 ### `audit_log`
 

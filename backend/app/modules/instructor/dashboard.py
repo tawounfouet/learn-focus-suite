@@ -32,7 +32,7 @@ from app.modules.instructor.service import list_courses
 from app.modules.learning.models import Enrollment, EnrollmentStatus
 from app.modules.learning.service import user_zone
 from app.modules.payments.models import Payment
-from app.modules.payments.stats import monthly_revenue, revenue_by_course, revenue_total
+from app.modules.payments.stats import monthly_revenue, net_between, revenue_by_course
 
 ACTIVE_WINDOW = timedelta(days=30)
 BUCKETS = (
@@ -102,9 +102,8 @@ async def _revenue_this_month(db: AsyncSession, instructor: User, course_ids: li
         return 0
     zone = user_zone(instructor)
     today = datetime.now(UTC).astimezone(zone).date()
-    return await revenue_total(
-        db, Payment.course_id.in_(course_ids), Payment.paid_at >= local_midnight(month_start(today, 0), zone)
-    )
+    start = local_midnight(month_start(today, 0), zone)
+    return await net_between(db, zone, start, None, Payment.course_id.in_(course_ids))
 
 
 async def dashboard(db: AsyncSession, instructor: User) -> InstructorDashboardOut:

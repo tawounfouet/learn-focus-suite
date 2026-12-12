@@ -32,7 +32,7 @@ describe("catalogue et inscriptions", () => {
     const mine = await api.listMyCourses("u-marie");
     expect(mine.filter((m) => m.course.id === "aws-architecte")).toHaveLength(1);
     const after = await api.getAdminDashboard();
-    expect(after.overview.revenueTotal - before.overview.revenueTotal).toBe(99);
+    expect(after.overview.revenueTotal - before.overview.revenueTotal).toBe(82.5); // 99 € TTC, 16,50 € de TVA
   });
 
   it("rembourse : accès retiré, revenu déduit, action au journal", async () => {
@@ -42,6 +42,7 @@ describe("catalogue et inscriptions", () => {
       (p) => p.course.id === "aws-architecte" && p.user.id === "u-marie",
     );
     expect(payment.status).toBe("paid");
+    const reportsBefore = await api.getAdminReports(3);
     await expect(api.refundPayment(payment.id, "x")).rejects.toBeInstanceOf(api.ValidationError);
     const refunded = await api.refundPayment(payment.id, "Demande de l'apprenant");
     expect(refunded.status).toBe("refunded");
@@ -51,7 +52,16 @@ describe("catalogue et inscriptions", () => {
     const mine = await api.listMyCourses("u-marie");
     expect(mine.some((m) => m.course.id === "aws-architecte")).toBe(false);
     const after = await api.getAdminDashboard();
-    expect(before.overview.revenueTotal - after.overview.revenueTotal).toBe(99);
+    expect(before.overview.revenueTotal - after.overview.revenueTotal).toBe(82.5);
+    // Rapport : remboursement déduit au mois où il a lieu, chez le formateur aussi.
+    const reports = await api.getAdminReports(3);
+    const current = reports.monthly.at(-1)!.money;
+    expect(current.refunds - reportsBefore.monthly.at(-1)!.money.refunds).toBe(1);
+    expect(current.refundsAmount - reportsBefore.monthly.at(-1)!.money.refundsAmount).toBe(99);
+    expect(reportsBefore.monthly.at(-1)!.money.net - current.net).toBeCloseTo(82.5);
+    expect(current.sales).toBe(reportsBefore.monthly.at(-1)!.money.sales);
+    expect(reports.totals.net).toBeCloseTo(reports.monthly.reduce((s, m) => s + m.money.net, 0));
+    expect(reports.perInstructor.reduce((s, p) => s + p.total.net, 0)).toBeCloseTo(reports.totals.net);
     const [entry] = await api.listAuditLog({ targetType: "payment" });
     expect(entry.action).toBe("payment.refund");
     expect(entry.targetLabel).toContain("Achat de");
