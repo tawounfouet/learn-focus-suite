@@ -141,6 +141,31 @@ describe("édition de cours", () => {
   });
 });
 
+describe("ressources des leçons (éditeur)", () => {
+  it("ajoute, renomme et retire des ressources ; un lien doit être en https", async () => {
+    const draft = await api.getCourseDraft("nlp-avance", "u-jean");
+    const lesson = draft.modules[0].lessons[0];
+    const [support, ...others] = lesson.resources ?? [];
+    expect(support).toMatchObject({ kind: "pdf", hasFile: true });
+    lesson.resources = [
+      { ...support, name: "Diapositives" },
+      { name: "Article", kind: "link", url: "https://example.org/article" },
+    ];
+    await api.saveCourse("u-jean", { ...draft, status: "draft" });
+    const after = await api.getCourseDraft("nlp-avance", "u-jean");
+    expect(after.modules[0].lessons[0].resources?.map((r) => [r.name, r.kind])).toEqual([
+      ["Diapositives", "pdf"],
+      ["Article", "link"],
+    ]);
+    expect(others.length).toBeGreaterThan(0);
+
+    after.modules[0].lessons[0].resources = [{ name: "Non sécurisé", kind: "link", url: "http://x.org" }];
+    await expect(api.saveCourse("u-jean", { ...after, status: "draft" })).rejects.toBeInstanceOf(
+      api.ValidationError,
+    );
+  });
+});
+
 describe("modération et administration", () => {
   it("publie un cours en révision et prévient le formateur", async () => {
     await api.moderateCourse("nlp-avance", "publish");

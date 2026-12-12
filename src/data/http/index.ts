@@ -489,6 +489,13 @@ async function getCourseDraft(courseId: string, _instructorId: string) {
         video: l.video
           ? { tier: l.video.tier, status: l.video.status, youtubeId: l.video.youtubeId ?? undefined }
           : null,
+        resources: l.resources.map((r) => ({
+          id: r.id,
+          name: r.name,
+          kind: r.kind,
+          url: r.url ?? undefined,
+          hasFile: r.hasFile,
+        })),
       })),
     })),
   };
@@ -523,7 +530,19 @@ async function saveCourse(_instructorId: string, draft: CourseDraft): Promise<Co
         type: l.type,
         durationMin: l.durationMin,
         // Absent : vidéo inchangée ; null : retirée.
-        ...(l.videoId !== undefined ? { videoId: l.videoId } : {}),
+        ...(l.videoId === null ? { removeVideo: true } : l.videoId ? { videoId: l.videoId } : {}),
+        // Liste complète (absente : ressources inchangées). Un fichier existant garde sa source.
+        ...(l.resources
+          ? {
+              resources: l.resources.map((r) => ({
+                ...(r.id ? { id: r.id } : {}),
+                name: r.name,
+                kind: r.kind,
+                ...(r.kind === "link" ? { url: r.url } : {}),
+                ...(r.uploadId ? { uploadId: r.uploadId } : {}),
+              })),
+            }
+          : {}),
       })),
     })),
   };

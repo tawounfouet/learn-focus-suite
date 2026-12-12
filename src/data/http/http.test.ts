@@ -709,6 +709,56 @@ describe("éditeur de cours", () => {
     expect(course).toMatchObject({ id: "c1", status: "review", priceEur: 29, moduleIds: ["m1"] });
   });
 
+  it("envoie les ressources et le retrait de la vidéo de chaque leçon", async () => {
+    fetchMock.mockResolvedValueOnce(json(draftOut("draft")));
+    await httpApi.saveCourse("u1", {
+      id: "c1",
+      title: "Docker pour tous",
+      subtitle: "",
+      description: "…",
+      category: "Cloud",
+      level: "beginner",
+      tags: [],
+      priceEur: null,
+      coverUrl: "/images/courses/default.svg",
+      objectives: [],
+      status: "draft",
+      modules: [
+        {
+          id: "m1",
+          title: "Intro",
+          lessons: [
+            {
+              id: "l1",
+              title: "Bienvenue",
+              type: "video",
+              durationMin: 5,
+              videoId: null,
+              resources: [
+                { id: "r1", name: "Support", kind: "pdf", hasFile: true },
+                { name: "Exemples", kind: "zip", uploadId: "up-1", fileName: "exemples.zip" },
+                { id: "r2", name: "Docs", kind: "link", url: "https://docs.docker.com" },
+              ],
+            },
+            { id: "l2", title: "Suite", type: "video", durationMin: 5, videoId: "v-1" },
+          ],
+        },
+      ],
+    });
+    const body = await (fetchMock.mock.calls[0][0] as Request).json();
+    const [first, second] = body.modules[0].lessons;
+    expect(first.removeVideo).toBe(true);
+    expect(first).not.toHaveProperty("videoId");
+    expect(first.resources).toEqual([
+      { id: "r1", name: "Support", kind: "pdf" }, // fichier existant : source conservée
+      { name: "Exemples", kind: "zip", uploadId: "up-1" },
+      { id: "r2", name: "Docs", kind: "link", url: "https://docs.docker.com" },
+    ]);
+    expect(second.videoId).toBe("v-1");
+    expect(second).not.toHaveProperty("resources"); // absentes : inchangées
+    expect(body).not.toHaveProperty("coverUploadId");
+  });
+
   it("liste les cours du formateur avec revenu en euros et motif de refus", async () => {
     fetchMock.mockResolvedValueOnce(
       json([

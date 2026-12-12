@@ -647,7 +647,7 @@ interface CourseDraft {
 //   modules: { id; title; lessons: { id; …; quiz: { id; …; answerIndex }[]; resources: { id; name; kind; url?; hasFile }[] }[] }[] }
 ```
 
-Limites : 30 modules, 50 leçons par module, 50 questions et 20 ressources par leçon, contenu de 100 Ko par leçon (blocs `heading`, `paragraph`, `list`, `code`, `callout`). Prix TTC de 0 à 999 € ; 0 vaut gratuit. Une ressource nouvelle est un lien `https://` : le dépôt de fichiers arrive au jalon J4 (`coverUploadId` aussi).
+Limites : 30 modules, 50 leçons par module, 50 questions et 20 ressources par leçon, contenu de 100 Ko par leçon (blocs `heading`, `paragraph`, `list`, `code`, `callout`). Prix TTC de 0 à 999 € ; 0 vaut gratuit. Une ressource nouvelle a un lien `https://` (`url`) ou un fichier déposé (`uploadId`, PDF ou ZIP, de type accordé à `kind`) ; une ressource existante envoyée sans l'un ni l'autre garde sa source ; `resources` absent laisse les ressources inchangées. Une vidéo se retire par `removeVideo: true`.
 
 Règles :
 - un cours créé est toujours en `draft` ;

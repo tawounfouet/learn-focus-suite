@@ -10,6 +10,7 @@ import type {
   CourseStatus,
   Db,
   Payment,
+  ResourceKind,
   Enrollment,
   Lesson,
   LessonType,
@@ -801,6 +802,22 @@ export interface LessonDraft {
   /** Mode réel : vidéo placée sur la leçon (absent : inchangée ; null : aucune). */
   videoId?: string | null;
   video?: LessonVideoInfo | null;
+  /** Ressources à télécharger (absent : inchangées). */
+  resources?: ResourceDraft[];
+}
+
+/** Ressource d'une leçon dans l'éditeur : lien https, ou fichier PDF/ZIP (mode réel). */
+export interface ResourceDraft {
+  id?: string;
+  name: string;
+  kind: ResourceKind;
+  /** Lien d'une ressource `link`. */
+  url?: string;
+  /** Fichier déjà enregistré sur la ressource. */
+  hasFile?: boolean;
+  /** Fichier déposé, à placer sur la ressource à l'enregistrement. */
+  uploadId?: string;
+  fileName?: string;
 }
 
 export interface LessonVideoInfo {
@@ -858,6 +875,11 @@ export function getCourseDraft(
           title: l.title,
           type: l.type,
           durationMin: l.durationMin,
+          resources: l.resources.map((r) =>
+            r.kind === "link"
+              ? { id: r.id, name: r.name, kind: r.kind, url: r.url }
+              : { id: r.id, name: r.name, kind: r.kind, hasFile: true },
+          ),
         })),
       })),
     };
@@ -972,6 +994,21 @@ export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Co
         if (!lesson.summary || typeChanged) lesson.summary = `Leçon « ${lesson.title} ».`;
         if (lesson.content.length === 0 || typeChanged)
           lesson.content = defaultContent(lesson.title, ld.type);
+        if (ld.resources) {
+          const previous = lesson.resources;
+          lesson.resources = ld.resources.map((r) => {
+            const kept = r.id ? previous.find((p) => p.id === r.id) : undefined;
+            if (r.kind === "link" && !r.url?.startsWith("https://"))
+              throw new ValidationError("Le lien d'une ressource doit commencer par https://.");
+            return {
+              ...kept,
+              id: kept?.id ?? newId(`${lesson.id}-r`),
+              name: r.name.trim() || "Ressource",
+              kind: r.kind,
+              url: r.kind === "link" ? (r.url ?? "") : (kept?.url ?? "#"),
+            };
+          });
+        }
         keptLessonIds.add(lesson.id);
         return lesson.id;
       });
