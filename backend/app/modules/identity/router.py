@@ -344,8 +344,16 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_me(body: DeleteMeIn, auth: CurrentAuth, db: DbSession, response: Response) -> None:
+    # 403 et non 401 : la session reste valide, seul le mot de passe de confirmation est faux
+    # (un 401 ferait croire au front que la session a expiré et déconnecterait l'utilisateur).
+    await limiter.hit(f"confirm-password:{auth.user.id}", limit=5, window_s=900)
     if not verify_password(auth.user.password_hash, body.password):
-        raise ApiError("invalid_credentials", 401, "Mot de passe incorrect.")
+        raise ApiError(
+            "invalid_password",
+            403,
+            "Mot de passe incorrect.",
+            errors=[{"field": "password", "message": "Mot de passe incorrect."}],
+        )
     await service.ensure_not_last_admin(db, auth.user)
     await service.anonymize(db, auth.user)
     _clear_session_cookie(response)

@@ -13,6 +13,7 @@ import { QueryState } from "@/components/common/QueryState";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ResetDemoDialog, resetDemoAndReload } from "@/components/layout/ResetDemoDialog";
 import { DeleteAccountDialog } from "@/components/layout/DeleteAccountDialog";
+import { client, unwrap } from "@/data/http/client";
 import { isLiveApi } from "@/lib/runtime";
 import { useCurrentUser, useUpdatePreferences } from "@/hooks/queries";
 import type { NotificationPreferences, User as UserT } from "@/domain/types";
@@ -122,6 +123,24 @@ function NotificationSettings({ user }: { user: UserT }) {
   );
 }
 
+/** Droit d'accès (RGPD) : l'export de l'API, enregistré comme fichier JSON. */
+async function downloadMyData() {
+  try {
+    const data = await unwrap(client.GET("/api/v1/me/export"));
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `learnhub-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    toast.error("Téléchargement impossible", { description: errorMessage(e) });
+  }
+}
+
 export default function Settings() {
   const user = useCurrentUser();
   const { theme, setTheme } = useTheme();
@@ -228,6 +247,20 @@ export default function Settings() {
             D'autres langues seront disponibles dans la version complète.
           </p>
         </Section>
+
+        {isLiveApi && (
+          <Section id="mes-donnees" title="Mes données" icon={Database}>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                Téléchargez une copie de vos données{"\u00a0"}: profil, préférences, inscriptions,
+                progression, certificats, avis, commentaires et notifications (fichier JSON).
+              </p>
+              <Button variant="outline" onClick={() => void downloadMyData()}>
+                Télécharger mes données
+              </Button>
+            </div>
+          </Section>
+        )}
 
         {!isLiveApi && (
           <Section id="donnees" title="Données de démonstration" icon={Database}>

@@ -80,6 +80,7 @@ Format RFC 9457 (`application/problem+json`) :
 | --- | --- | --- |
 | `unauthenticated` | 401 | Pas de session, ou session expirée |
 | `invalid_credentials` | 401 | E-mail ou mot de passe incorrect |
+| `invalid_password` | 403 | Mot de passe de confirmation incorrect ; la session reste ouverte |
 | `account_suspended` | 401 | Compte suspendu |
 | `csrf_failed` | 403 | En-tête `X-CSRF-Token` absent ou invalide |
 | `email_not_verified` | 403 | Action réservée aux comptes vérifiés |
@@ -309,7 +310,7 @@ Réponse 200 : export JSON de toutes les données personnelles (profil, inscript
 { password: string }   // confirmation
 ```
 
-Anonymise le compte (voir `DATA_MODEL.md`) et révoque toutes les sessions. Erreurs : `invalid_credentials`, `last_admin`.
+Anonymise le compte (voir `DATA_MODEL.md`) et révoque toutes les sessions. Erreurs : `invalid_password` (403 et non 401 : la session reste valide), `last_admin`, `rate_limited` (5 essais par 15 minutes).
 
 ---
 

@@ -127,7 +127,7 @@ gantt
 
 **Formateur**
 - [x] Éditeur de cours : création, mise à jour qui conserve les identifiants, duplication, archivage (R10) — couverture et fichiers des ressources avec le stockage des médias (J4)
-- [ ] Choix du niveau de chaque vidéo : Public (case « à publier sur YouTube ») ou Inscrits
+- [ ] Choix du niveau de chaque vidéo : Public (case « à publier sur YouTube ») ou Inscrits — **reporté au J4**, avec le dépôt des vidéos (une vidéo n'existe qu'une fois déposée) ; l'API de l'éditeur accepte déjà `videoId` et la modération l'identifiant YouTube
 - [x] Soumission à la modération, revue facultative d'un cours publié (R9, R11) — « Demander une revue » dans la liste des cours du formateur
 - [x] Liste des apprenants avec statut actif, inactif ou terminé (R8), messages aux apprenants (in-app et e-mail)
 - [x] Tableau de bord et statistiques du formateur (revenus avec les paiements, J4)
@@ -139,7 +139,9 @@ gantt
 - [x] Rapports globaux et tableau de bord admin — le revenu hors taxes par formateur pour le reversement arrive avec les paiements (J4)
 - [x] Journal d'audit de toutes les actions d'administration : décisions de modération, comptes, avis ; écran de consultation filtrable (les remboursements s'y ajouteront au jalon J4)
 
-**Critère de sortie** : les 88 tests Playwright de la maquette passent contre l'API, sans mode démo.
+**Critère de sortie** : les trois rôles travaillent sans le mode démo, vérifié par la suite Playwright contre l'API réelle (`e2e-live`, en CI à chaque PR) qui parcourt chaque écran en mode réel.
+
+> **Décision (12 décembre 2026)** : le critère initial, « les 88 tests Playwright de la maquette passent contre l'API », est remplacé par la suite `e2e-live`. Les tests de la maquette vérifient l'interface sur des données fictives et restent en CI ; les faire tourner contre l'API aurait demandé de réécrire leurs données et leurs connexions sans réduire le risque réel, qui est le contrat entre le front et l'API. **J3 est atteint** : plus aucune fonction « Bientôt disponible » en mode réel (hors photo de profil et achat d'un cours payant, prévus au J4).
 
 ## J4 — Paiement et médias (S11 et S12)
 
@@ -161,7 +163,7 @@ gantt
 
 - [ ] Test de charge k6 : p95 sous 300 ms en lecture et sous 500 ms en écriture
 - [ ] Revue de sécurité (OWASP ASVS niveau 2), en-têtes CSP et HSTS, `pip-audit` et `npm audit`
-- [ ] RGPD : export des données (`GET /me/export`), suppression par anonymisation, registre des traitements, accords de sous-traitance (Hetzner, Cloudflare, Neon, Stripe)
+- [ ] RGPD : export des données (`GET /me/export`, bouton « Télécharger mes données » fait au J3), suppression par anonymisation (faite), registre des traitements, accords de sous-traitance (Hetzner, Cloudflare, Neon, Stripe)
 - [ ] Supervision : traces OpenTelemetry, Sentry, alertes (erreurs 5xx, file de tâches, disque de la base, échec de sauvegarde)
 - [ ] Exercice de reprise complet sur un VPS jetable, puis runbook de restauration
 - [ ] Validation des conditions de vente par un juriste, configuration fiscale par l'expert-comptable
