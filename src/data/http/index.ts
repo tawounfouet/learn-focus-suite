@@ -735,6 +735,143 @@ async function listAuditLog(filter: AuditFilter = {}): Promise<AuditEntryView[]>
   return entries;
 }
 
+// ---------- Tableaux de bord et statistiques (formateur, admin) ----------
+
+/** « AAAA-MM » → début du mois en heure locale, comme la maquette. */
+function monthDate(month: string): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Date(year, m - 1, 1).toISOString();
+}
+
+const euros = (cents: number) => cents / 100;
+
+async function getInstructorDashboard(_instructorId: string) {
+  const d = await unwrap(client.GET("/api/v1/instructor/dashboard"));
+  return {
+    overview: {
+      totalCourses: d.overview.totalCourses,
+      publishedCourses: d.overview.publishedCourses,
+      totalLearners: d.overview.totalLearners,
+      activeLearners: d.overview.activeLearners,
+      averageRating: d.overview.averageRating ?? null,
+      revenue: euros(d.overview.revenueCents),
+      revenueInPeriod: euros(d.overview.revenueInPeriodCents),
+      completionRate: d.overview.completionRate,
+    },
+    monthly: d.monthly.map((m) => ({
+      key: m.month,
+      date: monthDate(m.month),
+      enrollments: m.enrollments,
+      completions: m.completions,
+      revenue: euros(m.revenueCents),
+    })),
+    courses: d.courses.map((r) => {
+      const summary = toSummary(r);
+      return {
+        course: summary.course,
+        instructor: summary.instructor,
+        lessonCount: summary.lessonCount,
+        durationMin: summary.durationMin,
+        learnerCount: summary.learnerCount,
+        completionRate: r.completionRate,
+      };
+    }),
+    recentComments: d.recentComments.map((c) => ({
+      id: c.id,
+      lessonId: c.lesson.id,
+      authorId: c.author.id,
+      body: c.body,
+      createdAt: c.createdAt,
+      author: toPublicUser(c.author),
+      lesson: { id: c.lesson.id, title: c.lesson.title, courseId: c.lesson.courseId },
+    })),
+  };
+}
+
+async function getInstructorAnalytics(_instructorId: string, months: number) {
+  const d = await unwrap(client.GET("/api/v1/instructor/analytics", { params: { query: { months } } }));
+  return {
+    monthly: d.monthly.map((m) => ({
+      key: m.month,
+      date: monthDate(m.month),
+      enrollments: m.enrollments,
+      completions: m.completions,
+      revenue: euros(m.revenueCents),
+    })),
+    totals: {
+      enrollments: d.totals.enrollments,
+      completions: d.totals.completions,
+      revenue: euros(d.totals.revenueCents),
+    },
+    distribution: d.distribution,
+    perCourse: d.perCourse.map((c) => ({
+      id: c.id,
+      title: c.title,
+      learners: c.learners,
+      completionRate: c.completionRate,
+      rating: c.rating ?? null,
+    })),
+  };
+}
+
+async function getAdminDashboard() {
+  const d = await unwrap(client.GET("/api/v1/admin/dashboard"));
+  const o = d.overview;
+  return {
+    overview: {
+      totalUsers: o.totalUsers,
+      newUsersThisMonth: o.newUsersThisMonth,
+      newUsersTrend: o.newUsersTrend ?? null,
+      publishedCourses: o.publishedCourses,
+      publishedThisMonth: o.publishedThisMonth,
+      activeUsers30d: o.activeUsers30d,
+      revenueTotal: euros(o.revenueTotalCents),
+      revenueThisMonth: euros(o.revenueThisMonthCents),
+      revenueTrend: o.revenueTrend ?? null,
+      pendingReviews: o.pendingReviews,
+    },
+    monthly: d.monthly.map((m) => ({
+      key: m.month,
+      date: monthDate(m.month),
+      revenue: euros(m.revenueCents),
+      newUsers: m.newUsers,
+    })),
+    recentUsers: d.recentUsers.map((u) => ({ ...toPublicUser(u), email: u.email, joinedAt: u.joinedAt })),
+    latestCourses: d.latestCourses.map((c) => {
+      const summary = toSummary(c);
+      return {
+        course: summary.course,
+        instructor: summary.instructor,
+        lessonCount: summary.lessonCount,
+        durationMin: summary.durationMin,
+        learnerCount: summary.learnerCount,
+      };
+    }),
+  };
+}
+
+async function getAdminReports(months: number) {
+  const d = await unwrap(client.GET("/api/v1/admin/reports", { params: { query: { months } } }));
+  return {
+    monthly: d.monthly.map((m) => ({
+      key: m.month,
+      date: monthDate(m.month),
+      enrollments: m.enrollments,
+      completions: m.completions,
+      revenue: euros(m.revenueCents),
+      newUsers: m.newUsers,
+    })),
+    perCourse: d.perCourse.map((c) => ({
+      id: c.id,
+      title: c.title,
+      instructor: c.instructor,
+      learners: c.learners,
+      completionRate: c.completionRate,
+      revenue: euros(c.revenueCents),
+    })),
+  };
+}
+
 // ---------- Tableau de bord et notifications ----------
 
 async function getLearnerDashboard(_userId: string) {
@@ -916,6 +1053,10 @@ const AVAILABLE = {
   listAuditLog,
   listInstructorStudents,
   sendMessageToLearner,
+  getInstructorDashboard,
+  getInstructorAnalytics,
+  getAdminDashboard,
+  getAdminReports,
 };
 
 // ---------- Fonctions à venir ----------

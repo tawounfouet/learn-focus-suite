@@ -193,3 +193,72 @@ class StudentPage(CamelModel):
 
 class MessageIn(CamelModel):
     body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=2000)]
+
+
+# ---------- Tableau de bord et statistiques ----------
+
+
+class InstructorOverviewOut(CamelModel):
+    total_courses: int
+    published_courses: int
+    total_learners: int
+    active_learners: int  # actifs depuis 30 jours
+    average_rating: float | None
+    revenue_cents: int  # hors taxes ; paiements au jalon J4
+    revenue_in_period_cents: int
+    completion_rate: int
+
+
+class InstructorMonthOut(CamelModel):
+    month: str
+    enrollments: int
+    completions: int
+    revenue_cents: int
+
+
+class CommentLessonOut(CamelModel):
+    id: uuid.UUID
+    title: str
+    course_id: uuid.UUID
+
+
+class RecentCommentOut(CamelModel):
+    id: uuid.UUID
+    body: str
+    created_at: datetime
+    author: PublicUserOut
+    lesson: CommentLessonOut
+
+
+class InstructorDashboardOut(CamelModel):
+    overview: InstructorOverviewOut
+    monthly: list[InstructorMonthOut]
+    courses: list[InstructorCourseOut]
+    recent_comments: list[RecentCommentOut]
+
+
+class InstructorTotalsOut(CamelModel):
+    enrollments: int
+    completions: int
+    revenue_cents: int
+
+
+class DistributionBucketOut(CamelModel):
+    label: str
+    count: int
+
+
+class CourseStatsOut(CamelModel):
+    id: uuid.UUID
+    title: str
+    learners: int
+    completion_rate: int
+    rating: float | None
+    revenue_cents: int
+
+
+class InstructorAnalyticsOut(CamelModel):
+    monthly: list[InstructorMonthOut]
+    totals: InstructorTotalsOut
+    distribution: list[DistributionBucketOut]
+    per_course: list[CourseStatsOut]

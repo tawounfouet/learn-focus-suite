@@ -707,6 +707,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/instructor/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Instructor Dashboard */
+    get: operations["instructor_dashboard_api_v1_instructor_dashboard_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/instructor/analytics": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Instructor Analytics */
+    get: operations["instructor_analytics_api_v1_instructor_analytics_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/moderation/courses": {
     parameters: {
       query?: never;
@@ -827,10 +861,93 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/dashboard": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Dashboard */
+    get: operations["admin_dashboard_api_v1_admin_dashboard_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/reports": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin Reports */
+    get: operations["admin_reports_api_v1_admin_reports_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AdminDashboardOut */
+    AdminDashboardOut: {
+      overview: components["schemas"]["AdminOverviewOut"];
+      /** Monthly */
+      monthly: components["schemas"]["AdminMonthOut"][];
+      /** Recentusers */
+      recentUsers: components["schemas"]["RecentUserOut"][];
+      /** Latestcourses */
+      latestCourses: components["schemas"]["CourseCardOut"][];
+    };
+    /** AdminMonthOut */
+    AdminMonthOut: {
+      /** Month */
+      month: string;
+      /** Revenuecents */
+      revenueCents: number;
+      /** Newusers */
+      newUsers: number;
+    };
+    /** AdminOverviewOut */
+    AdminOverviewOut: {
+      /** Totalusers */
+      totalUsers: number;
+      /** Newusersthismonth */
+      newUsersThisMonth: number;
+      /** Newuserstrend */
+      newUsersTrend: number | null;
+      /** Publishedcourses */
+      publishedCourses: number;
+      /** Publishedthismonth */
+      publishedThisMonth: number;
+      /** Activeusers30D */
+      activeUsers30d: number;
+      /** Revenuetotalcents */
+      revenueTotalCents: number;
+      /** Revenuethismonthcents */
+      revenueThisMonthCents: number;
+      /** Revenuetrend */
+      revenueTrend: number | null;
+      /** Pendingreviews */
+      pendingReviews: number;
+    };
+    /** AdminReportsOut */
+    AdminReportsOut: {
+      /** Monthly */
+      monthly: components["schemas"]["ReportMonthOut"][];
+      /** Percourse */
+      perCourse: components["schemas"]["ReportCourseOut"][];
+    };
     /** AdminReviewOut */
     AdminReviewOut: {
       /**
@@ -1010,6 +1127,21 @@ export interface components {
       body: string;
       /** Parentid */
       parentId?: string | null;
+    };
+    /** CommentLessonOut */
+    CommentLessonOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      /**
+       * Courseid
+       * Format: uuid
+       */
+      courseId: string;
     };
     /** CommentOut */
     CommentOut: {
@@ -1207,6 +1339,24 @@ export interface components {
       /** Nextcursor */
       nextCursor: string | null;
     };
+    /** CourseStatsOut */
+    CourseStatsOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      /** Learners */
+      learners: number;
+      /** Completionrate */
+      completionRate: number;
+      /** Rating */
+      rating: number | null;
+      /** Revenuecents */
+      revenueCents: number;
+    };
     /**
      * CourseStatus
      * @enum {string}
@@ -1239,6 +1389,13 @@ export interface components {
     DeleteMeIn: {
       /** Password */
       password: string;
+    };
+    /** DistributionBucketOut */
+    DistributionBucketOut: {
+      /** Label */
+      label: string;
+      /** Count */
+      count: number;
     };
     /** EnrolledPlaybackOut */
     EnrolledPlaybackOut: {
@@ -1446,6 +1603,16 @@ export interface components {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
     };
+    /** InstructorAnalyticsOut */
+    InstructorAnalyticsOut: {
+      /** Monthly */
+      monthly: components["schemas"]["InstructorMonthOut"][];
+      totals: components["schemas"]["InstructorTotalsOut"];
+      /** Distribution */
+      distribution: components["schemas"]["DistributionBucketOut"][];
+      /** Percourse */
+      perCourse: components["schemas"]["CourseStatsOut"][];
+    };
     /** InstructorCourseOut */
     InstructorCourseOut: {
       course: components["schemas"]["CourseOut"];
@@ -1477,6 +1644,55 @@ export interface components {
       reviewNote?: string | null;
       /** Revisionrequestedat */
       revisionRequestedAt?: string | null;
+    };
+    /** InstructorDashboardOut */
+    InstructorDashboardOut: {
+      overview: components["schemas"]["InstructorOverviewOut"];
+      /** Monthly */
+      monthly: components["schemas"]["InstructorMonthOut"][];
+      /** Courses */
+      courses: components["schemas"]["InstructorCourseOut"][];
+      /** Recentcomments */
+      recentComments: components["schemas"]["RecentCommentOut"][];
+    };
+    /** InstructorMonthOut */
+    InstructorMonthOut: {
+      /** Month */
+      month: string;
+      /** Enrollments */
+      enrollments: number;
+      /** Completions */
+      completions: number;
+      /** Revenuecents */
+      revenueCents: number;
+    };
+    /** InstructorOverviewOut */
+    InstructorOverviewOut: {
+      /** Totalcourses */
+      totalCourses: number;
+      /** Publishedcourses */
+      publishedCourses: number;
+      /** Totallearners */
+      totalLearners: number;
+      /** Activelearners */
+      activeLearners: number;
+      /** Averagerating */
+      averageRating: number | null;
+      /** Revenuecents */
+      revenueCents: number;
+      /** Revenueinperiodcents */
+      revenueInPeriodCents: number;
+      /** Completionrate */
+      completionRate: number;
+    };
+    /** InstructorTotalsOut */
+    InstructorTotalsOut: {
+      /** Enrollments */
+      enrollments: number;
+      /** Completions */
+      completions: number;
+      /** Revenuecents */
+      revenueCents: number;
     };
     /** LastLessonIn */
     LastLessonIn: {
@@ -1991,6 +2207,47 @@ export interface components {
       /** Explanation */
       explanation: string;
     };
+    /** RecentCommentOut */
+    RecentCommentOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Body */
+      body: string;
+      /**
+       * Createdat
+       * Format: date-time
+       */
+      createdAt: string;
+      author: components["schemas"]["PublicUserOut"];
+      lesson: components["schemas"]["CommentLessonOut"];
+    };
+    /** RecentUserOut */
+    RecentUserOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Firstname */
+      firstName: string;
+      /** Lastname */
+      lastName: string;
+      role: components["schemas"]["UserRole"];
+      /** Bio */
+      bio: string;
+      /** Avatarurl */
+      avatarUrl?: string | null;
+      /** Email */
+      email: string;
+      /**
+       * Joinedat
+       * Format: date-time
+       */
+      joinedAt: string;
+    };
     /** RegisterIn */
     RegisterIn: {
       /** Firstname */
@@ -2011,6 +2268,37 @@ export interface components {
       timezone?: string;
       /** Captchatoken */
       captchaToken?: string | null;
+    };
+    /** ReportCourseOut */
+    ReportCourseOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      /** Instructor */
+      instructor: string;
+      /** Learners */
+      learners: number;
+      /** Completionrate */
+      completionRate: number;
+      /** Revenuecents */
+      revenueCents: number;
+    };
+    /** ReportMonthOut */
+    ReportMonthOut: {
+      /** Month */
+      month: string;
+      /** Enrollments */
+      enrollments: number;
+      /** Completions */
+      completions: number;
+      /** Revenuecents */
+      revenueCents: number;
+      /** Newusers */
+      newUsers: number;
     };
     /** ResourceIn */
     ResourceIn: {
@@ -3710,6 +3998,58 @@ export interface operations {
       };
     };
   };
+  instructor_dashboard_api_v1_instructor_dashboard_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InstructorDashboardOut"];
+        };
+      };
+    };
+  };
+  instructor_analytics_api_v1_instructor_analytics_get: {
+    parameters: {
+      query?: {
+        /** @description 3, 6 ou 12 */
+        months?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["InstructorAnalyticsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   moderation_courses_api_v1_admin_moderation_courses_get: {
     parameters: {
       query?: never;
@@ -3955,6 +4295,58 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AuditPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  admin_dashboard_api_v1_admin_dashboard_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminDashboardOut"];
+        };
+      };
+    };
+  };
+  admin_reports_api_v1_admin_reports_get: {
+    parameters: {
+      query?: {
+        /** @description 3, 6 ou 12 */
+        months?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminReportsOut"];
         };
       };
       /** @description Validation Error */

@@ -231,7 +231,7 @@ describe("erreurs et session", () => {
     await expect(httpApi.listCatalog("")).rejects.toThrow("Impossible de joindre le serveur");
   });
 
-  it("indique les fonctions qui ne sont pas encore branchées", async () => {
+  it("branche toutes les fonctions de la maquette sur l'API", async () => {
     expect(LIVE_FUNCTIONS).toEqual([
       "listCatalog",
       "getCourseDetail",
@@ -275,10 +275,13 @@ describe("erreurs et session", () => {
       "listAuditLog",
       "listInstructorStudents",
       "sendMessageToLearner",
+      "getInstructorDashboard",
+      "getInstructorAnalytics",
+      "getAdminDashboard",
+      "getAdminReports",
     ]);
-    await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.getAdminDashboard()).rejects.toBeInstanceOf(NotAvailableError);
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Plus aucune fonction en attente : le mode réel couvre tous les écrans (J3).
+    expect(Object.keys(httpApi).filter((name) => !LIVE_FUNCTIONS.includes(name))).toEqual([]);
   });
 });
 

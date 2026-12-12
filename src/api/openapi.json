@@ -2052,6 +2052,72 @@
         }
       }
     },
+    "/api/v1/instructor/dashboard": {
+      "get": {
+        "tags": [
+          "Formateur"
+        ],
+        "summary": "Instructor Dashboard",
+        "operationId": "instructor_dashboard_api_v1_instructor_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructorDashboardOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/instructor/analytics": {
+      "get": {
+        "tags": [
+          "Formateur"
+        ],
+        "summary": "Instructor Analytics",
+        "operationId": "instructor_analytics_api_v1_instructor_analytics_get",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "3, 6 ou 12",
+              "default": 6,
+              "title": "Months"
+            },
+            "description": "3, 6 ou 12"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructorAnalyticsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/moderation/courses": {
       "get": {
         "tags": [
@@ -2539,10 +2605,235 @@
           }
         }
       }
+    },
+    "/api/v1/admin/dashboard": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Admin Dashboard",
+        "operationId": "admin_dashboard_api_v1_admin_dashboard_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDashboardOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Admin Reports",
+        "operationId": "admin_reports_api_v1_admin_reports_get",
+        "parameters": [
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "3, 6 ou 12",
+              "default": 6,
+              "title": "Months"
+            },
+            "description": "3, 6 ou 12"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdminDashboardOut": {
+        "properties": {
+          "overview": {
+            "$ref": "#/components/schemas/AdminOverviewOut"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/AdminMonthOut"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "recentUsers": {
+            "items": {
+              "$ref": "#/components/schemas/RecentUserOut"
+            },
+            "type": "array",
+            "title": "Recentusers"
+          },
+          "latestCourses": {
+            "items": {
+              "$ref": "#/components/schemas/CourseCardOut"
+            },
+            "type": "array",
+            "title": "Latestcourses"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "overview",
+          "monthly",
+          "recentUsers",
+          "latestCourses"
+        ],
+        "title": "AdminDashboardOut"
+      },
+      "AdminMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          },
+          "newUsers": {
+            "type": "integer",
+            "title": "Newusers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "month",
+          "revenueCents",
+          "newUsers"
+        ],
+        "title": "AdminMonthOut"
+      },
+      "AdminOverviewOut": {
+        "properties": {
+          "totalUsers": {
+            "type": "integer",
+            "title": "Totalusers"
+          },
+          "newUsersThisMonth": {
+            "type": "integer",
+            "title": "Newusersthismonth"
+          },
+          "newUsersTrend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newuserstrend"
+          },
+          "publishedCourses": {
+            "type": "integer",
+            "title": "Publishedcourses"
+          },
+          "publishedThisMonth": {
+            "type": "integer",
+            "title": "Publishedthismonth"
+          },
+          "activeUsers30d": {
+            "type": "integer",
+            "title": "Activeusers30D"
+          },
+          "revenueTotalCents": {
+            "type": "integer",
+            "title": "Revenuetotalcents"
+          },
+          "revenueThisMonthCents": {
+            "type": "integer",
+            "title": "Revenuethismonthcents"
+          },
+          "revenueTrend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenuetrend"
+          },
+          "pendingReviews": {
+            "type": "integer",
+            "title": "Pendingreviews"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "totalUsers",
+          "newUsersThisMonth",
+          "newUsersTrend",
+          "publishedCourses",
+          "publishedThisMonth",
+          "activeUsers30d",
+          "revenueTotalCents",
+          "revenueThisMonthCents",
+          "revenueTrend",
+          "pendingReviews"
+        ],
+        "title": "AdminOverviewOut"
+      },
+      "AdminReportsOut": {
+        "properties": {
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/ReportMonthOut"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "perCourse": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCourseOut"
+            },
+            "type": "array",
+            "title": "Percourse"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "monthly",
+          "perCourse"
+        ],
+        "title": "AdminReportsOut"
+      },
       "AdminReviewOut": {
         "properties": {
           "id": {
@@ -2978,6 +3269,32 @@
           "body"
         ],
         "title": "CommentIn"
+      },
+      "CommentLessonOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Courseid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "courseId"
+        ],
+        "title": "CommentLessonOut"
       },
       "CommentOut": {
         "properties": {
@@ -3559,6 +3876,53 @@
         ],
         "title": "CoursePage"
       },
+      "CourseStatsOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "learners": {
+            "type": "integer",
+            "title": "Learners"
+          },
+          "completionRate": {
+            "type": "integer",
+            "title": "Completionrate"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "learners",
+          "completionRate",
+          "rating",
+          "revenueCents"
+        ],
+        "title": "CourseStatsOut"
+      },
       "CourseStatus": {
         "type": "string",
         "enum": [
@@ -3655,6 +4019,25 @@
           "password"
         ],
         "title": "DeleteMeIn"
+      },
+      "DistributionBucketOut": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "DistributionBucketOut"
       },
       "EnrolledPlaybackOut": {
         "properties": {
@@ -4067,6 +4450,43 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "InstructorAnalyticsOut": {
+        "properties": {
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/InstructorMonthOut"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/InstructorTotalsOut"
+          },
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/DistributionBucketOut"
+            },
+            "type": "array",
+            "title": "Distribution"
+          },
+          "perCourse": {
+            "items": {
+              "$ref": "#/components/schemas/CourseStatsOut"
+            },
+            "type": "array",
+            "title": "Percourse"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "monthly",
+          "totals",
+          "distribution",
+          "perCourse"
+        ],
+        "title": "InstructorAnalyticsOut"
+      },
       "InstructorCourseOut": {
         "properties": {
           "course": {
@@ -4163,6 +4583,152 @@
           "revenueCents"
         ],
         "title": "InstructorCourseOut"
+      },
+      "InstructorDashboardOut": {
+        "properties": {
+          "overview": {
+            "$ref": "#/components/schemas/InstructorOverviewOut"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/InstructorMonthOut"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/InstructorCourseOut"
+            },
+            "type": "array",
+            "title": "Courses"
+          },
+          "recentComments": {
+            "items": {
+              "$ref": "#/components/schemas/RecentCommentOut"
+            },
+            "type": "array",
+            "title": "Recentcomments"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "overview",
+          "monthly",
+          "courses",
+          "recentComments"
+        ],
+        "title": "InstructorDashboardOut"
+      },
+      "InstructorMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "enrollments": {
+            "type": "integer",
+            "title": "Enrollments"
+          },
+          "completions": {
+            "type": "integer",
+            "title": "Completions"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "month",
+          "enrollments",
+          "completions",
+          "revenueCents"
+        ],
+        "title": "InstructorMonthOut"
+      },
+      "InstructorOverviewOut": {
+        "properties": {
+          "totalCourses": {
+            "type": "integer",
+            "title": "Totalcourses"
+          },
+          "publishedCourses": {
+            "type": "integer",
+            "title": "Publishedcourses"
+          },
+          "totalLearners": {
+            "type": "integer",
+            "title": "Totallearners"
+          },
+          "activeLearners": {
+            "type": "integer",
+            "title": "Activelearners"
+          },
+          "averageRating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Averagerating"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          },
+          "revenueInPeriodCents": {
+            "type": "integer",
+            "title": "Revenueinperiodcents"
+          },
+          "completionRate": {
+            "type": "integer",
+            "title": "Completionrate"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "totalCourses",
+          "publishedCourses",
+          "totalLearners",
+          "activeLearners",
+          "averageRating",
+          "revenueCents",
+          "revenueInPeriodCents",
+          "completionRate"
+        ],
+        "title": "InstructorOverviewOut"
+      },
+      "InstructorTotalsOut": {
+        "properties": {
+          "enrollments": {
+            "type": "integer",
+            "title": "Enrollments"
+          },
+          "completions": {
+            "type": "integer",
+            "title": "Completions"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enrollments",
+          "completions",
+          "revenueCents"
+        ],
+        "title": "InstructorTotalsOut"
       },
       "LastLessonIn": {
         "properties": {
@@ -5595,6 +6161,96 @@
         ],
         "title": "QuizResultOut"
       },
+      "RecentCommentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "author": {
+            "$ref": "#/components/schemas/PublicUserOut"
+          },
+          "lesson": {
+            "$ref": "#/components/schemas/CommentLessonOut"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "body",
+          "createdAt",
+          "author",
+          "lesson"
+        ],
+        "title": "RecentCommentOut"
+      },
+      "RecentUserOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "firstName": {
+            "type": "string",
+            "title": "Firstname"
+          },
+          "lastName": {
+            "type": "string",
+            "title": "Lastname"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "bio": {
+            "type": "string",
+            "title": "Bio"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joinedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "role",
+          "bio",
+          "email",
+          "joinedAt"
+        ],
+        "title": "RecentUserOut"
+      },
       "RegisterIn": {
         "properties": {
           "firstName": {
@@ -5646,6 +6302,80 @@
           "password"
         ],
         "title": "RegisterIn"
+      },
+      "ReportCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "instructor": {
+            "type": "string",
+            "title": "Instructor"
+          },
+          "learners": {
+            "type": "integer",
+            "title": "Learners"
+          },
+          "completionRate": {
+            "type": "integer",
+            "title": "Completionrate"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "instructor",
+          "learners",
+          "completionRate",
+          "revenueCents"
+        ],
+        "title": "ReportCourseOut"
+      },
+      "ReportMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "enrollments": {
+            "type": "integer",
+            "title": "Enrollments"
+          },
+          "completions": {
+            "type": "integer",
+            "title": "Completions"
+          },
+          "revenueCents": {
+            "type": "integer",
+            "title": "Revenuecents"
+          },
+          "newUsers": {
+            "type": "integer",
+            "title": "Newusers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "month",
+          "enrollments",
+          "completions",
+          "revenueCents",
+          "newUsers"
+        ],
+        "title": "ReportMonthOut"
       },
       "ResourceIn": {
         "properties": {

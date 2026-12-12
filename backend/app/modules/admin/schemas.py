@@ -118,3 +118,59 @@ class AuditEntryOut(CamelModel):
 class AuditPage(CamelModel):
     items: list[AuditEntryOut]
     next_cursor: str | None
+
+
+# ---------- Tableau de bord et rapports ----------
+
+
+class AdminOverviewOut(CamelModel):
+    total_users: int
+    new_users_this_month: int
+    new_users_trend: int | None
+    published_courses: int
+    published_this_month: int
+    active_users_30d: int = Field(alias="activeUsers30d")  # le générateur donnerait « 30D »
+    revenue_total_cents: int  # paiements au jalon J4
+    revenue_this_month_cents: int
+    revenue_trend: int | None
+    pending_reviews: int  # cours en attente de modération
+
+
+class AdminMonthOut(CamelModel):
+    month: str
+    revenue_cents: int
+    new_users: int
+
+
+class RecentUserOut(PublicUserOut):
+    email: str
+    joined_at: datetime
+
+
+class AdminDashboardOut(CamelModel):
+    overview: AdminOverviewOut
+    monthly: list[AdminMonthOut]
+    recent_users: list[RecentUserOut]
+    latest_courses: list[CourseCardOut]
+
+
+class ReportMonthOut(CamelModel):
+    month: str
+    enrollments: int
+    completions: int
+    revenue_cents: int
+    new_users: int
+
+
+class ReportCourseOut(CamelModel):
+    id: uuid.UUID
+    title: str
+    instructor: str
+    learners: int
+    completion_rate: int
+    revenue_cents: int
+
+
+class AdminReportsOut(CamelModel):
+    monthly: list[ReportMonthOut]
+    per_course: list[ReportCourseOut]

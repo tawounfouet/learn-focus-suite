@@ -6,13 +6,16 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, status
 
 from app.core.db import DbSession
+from app.core.errors import validation_error
 from app.core.rate_limit import limiter
 from app.modules.identity.deps import InstructorAuth
-from app.modules.instructor import service, students
+from app.modules.instructor import dashboard, service, students
 from app.modules.instructor.schemas import (
     CourseDraftIn,
     CourseDraftOut,
+    InstructorAnalyticsOut,
     InstructorCourseOut,
+    InstructorDashboardOut,
     MessageIn,
     StudentPage,
 )
@@ -96,3 +99,17 @@ async def send_message(
 ) -> None:
     await limiter.hit(f"message:{auth.user.id}", limit=30, window_s=3600)
     await students.send_message(db, auth.user, user_id, body, notifier)
+
+
+@router.get("/dashboard", response_model=InstructorDashboardOut)
+async def instructor_dashboard(auth: InstructorAuth, db: DbSession) -> InstructorDashboardOut:
+    return await dashboard.dashboard(db, auth.user)
+
+
+@router.get("/analytics", response_model=InstructorAnalyticsOut)
+async def instructor_analytics(
+    auth: InstructorAuth, db: DbSession, months: Annotated[int, Query(description="3, 6 ou 12")] = 6
+) -> InstructorAnalyticsOut:
+    if months not in (3, 6, 12):
+        raise validation_error("Période de 3, 6 ou 12 mois.", "months")
+    return await dashboard.analytics(db, auth.user, months)

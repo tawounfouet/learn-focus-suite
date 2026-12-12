@@ -97,7 +97,9 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
     items: unknown[];
   };
   expect(published.items.length).toBeGreaterThanOrEqual(8);
-  await expect(page.getByText(new RegExp(`^${published.items.length}\\s+cours affichés$`))).toBeVisible();
+  // Le catalogue charge 20 cours à la fois.
+  const shown = Math.min(published.items.length, 20);
+  await expect(page.getByText(new RegExp(`^${shown}\\s+cours affichés$`))).toBeVisible();
   await expect(page.getByText("Deep learning")).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Rechercher dans le catalogue" }).fill("pandas");
@@ -111,12 +113,28 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
   await expect(page.getByText("Jean Martin").first()).toBeVisible();
 });
 
-test("fonctions des prochains jalons : message clair au lieu d'une erreur", async ({ page }) => {
+test("tableaux de bord : formateur et admin voient leurs chiffres réels", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "jean.martin@example.com", SEED_PASSWORD);
-  // Espace formateur : jalon J3.
-  await page.goto("/instructor");
-  await expect(page.getByRole("heading", { name: "Bientôt disponible" }).first()).toBeVisible();
+  for (const path of ["/instructor", "/instructor/analytics"]) {
+    const loaded = page.waitForResponse((r) => r.url().includes("/api/v1/instructor/") && r.ok());
+    await page.goto(path);
+    await loaded;
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Bientôt disponible")).toHaveCount(0);
+  }
+  await expect(page.getByRole("rowheader", { name: "Python pour la data science" })).toBeVisible();
+
+  await page.context().clearCookies();
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  for (const path of ["/admin", "/admin/reports"]) {
+    const loaded = page.waitForResponse((r) => r.url().includes("/api/v1/admin/") && r.ok());
+    await page.goto(path);
+    await loaded;
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText("Bientôt disponible")).toHaveCount(0);
+  }
+  await expect(page.getByText("Python pour la data science").first()).toBeVisible();
 });
 
 test("apprenant : inscription gratuite, leçon, quiz corrigé par le serveur, mes cours", async ({ page }) => {

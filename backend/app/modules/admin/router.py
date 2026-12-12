@@ -6,10 +6,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.db import DbSession
+from app.core.errors import validation_error
 from app.core.mail import Mailer, get_mailer
 from app.core.tasks import Tasks
-from app.modules.admin import audit_log, moderation, reviews, users
+from app.modules.admin import audit_log, dashboard, moderation, reviews, users
 from app.modules.admin.schemas import (
+    AdminDashboardOut,
+    AdminReportsOut,
     AdminReviewOut,
     AdminReviewPage,
     AdminUserOut,
@@ -95,3 +98,17 @@ async def list_audit_log(
     cursor: Annotated[str | None, Query(max_length=200)] = None,
 ) -> AuditPage:
     return await audit_log.list_entries(db, action=action, target_type=target_type, cursor=cursor)
+
+
+@router.get("/dashboard", response_model=AdminDashboardOut)
+async def admin_dashboard(auth: AdminAuth, db: DbSession) -> AdminDashboardOut:
+    return await dashboard.dashboard(db, auth.user)
+
+
+@router.get("/reports", response_model=AdminReportsOut)
+async def admin_reports(
+    auth: AdminAuth, db: DbSession, months: Annotated[int, Query(description="3, 6 ou 12")] = 6
+) -> AdminReportsOut:
+    if months not in (3, 6, 12):
+        raise validation_error("Période de 3, 6 ou 12 mois.", "months")
+    return await dashboard.reports(db, auth.user, months)
