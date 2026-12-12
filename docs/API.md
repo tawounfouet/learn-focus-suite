@@ -594,6 +594,8 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
 | `POST /uploads` | formateur ; connecté pour l'avatar | — | 201 |
 | `POST /uploads/{id}/complete` | auteur du dépôt | — | 200 |
 | `POST /instructor/videos` | formateur | — | 201 |
+| `GET /studio/lessons/{id}` | formateur du cours | `getStudioLesson` | 200 |
+| `PUT /studio/lessons/{id}` | formateur du cours | `saveStudioLesson` | 200 |
 | `POST /webhooks/bunny` | Bunny (signature) | — | 200 (v1.1) |
 
 ### `GET /instructor/dashboard`
@@ -647,7 +649,7 @@ interface CourseDraft {
 //   modules: { id; title; lessons: { id; …; quiz: { id; …; answerIndex }[]; resources: { id; name; kind; url?; hasFile }[] }[] }[] }
 ```
 
-Limites : 30 modules, 50 leçons par module, 50 questions et 20 ressources par leçon, contenu de 100 Ko par leçon (blocs `heading`, `paragraph`, `list`, `code`, `callout`). Prix TTC de 0 à 999 € ; 0 vaut gratuit. Une ressource nouvelle a un lien `https://` (`url`) ou un fichier déposé (`uploadId`, PDF ou ZIP, de type accordé à `kind`) ; une ressource existante envoyée sans l'un ni l'autre garde sa source ; `resources` absent laisse les ressources inchangées. Une vidéo se retire par `removeVideo: true`.
+Limites : 30 modules, 50 leçons par module, 50 questions et 20 ressources par leçon, contenu de 100 Ko et 200 blocs par leçon (voir « Blocs de contenu » ci-dessous). Prix TTC de 0 à 999 € ; 0 vaut gratuit. Une ressource nouvelle a un lien `https://` (`url`) ou un fichier déposé (`uploadId`, PDF ou ZIP, de type accordé à `kind`) ; une ressource existante envoyée sans l'un ni l'autre garde sa source ; `resources` absent laisse les ressources inchangées. Une vidéo se retire par `removeVideo: true`.
 
 Règles :
 - un cours créé est toujours en `draft` ;
@@ -712,6 +714,7 @@ Réponse 202 : notification in-app (message abrégé à 300 caractères) et e-ma
 | `purpose` | Types acceptés | Taille maximale |
 | --- | --- | --- |
 | `avatar`, `cover` | JPEG, PNG, WebP | 5 Mo |
+| `image` | JPEG, PNG, WebP | 5 Mo |
 | `resource` | PDF, ZIP | 50 Mo |
 | `video` | MP4 (H.264) | 4 Go |
 
@@ -746,6 +749,41 @@ Enregistre une vidéo et renvoie son `videoId`, à placer ensuite sur une leçon
 ```
 
 Seul un admin renseigne l'identifiant YouTube, pendant la modération (section 5). La vidéo se place sur une leçon par `videoId` dans le brouillon du cours (absent : inchangée, `null` : retirée) ; le brouillon renvoie `video: { tier, status, youtubeId? }` pour chaque leçon.
+
+### `GET /studio/lessons/{id}` et `PUT /studio/lessons/{id}`
+
+Éditeur de leçon du Studio (`docs/STUDIO.md`, section 4.4) : une leçon seule, sans tout le cours.
+
+```ts
+// Réponse 200 (lecture et enregistrement)
+{ course: { id; slug; title; status; updatedAt };
+  module: { id; title; position };           // position à partir de 1
+  lesson: LessonDraft;                       // comme dans GET /instructor/courses/{id} : contenu, quiz avec answerIndex, ressources, vidéo
+  position: number;                          // rang dans le module, à partir de 1
+  previousLessonId: string | null; nextLessonId: string | null }
+
+// Corps de PUT : celui d'une leçon de PUT /instructor/courses/{id} (id ignoré)
+{ title; type; durationMin; access?; summary?; content?: Block[]; quiz?; resources?; videoId?; removeVideo? }
+```
+
+Mêmes règles que l'enregistrement du cours : un cours en modération ne se modifie pas (`course_in_review`, 409) ; un cours publié reste publié. Un cours d'un autre formateur répond `not_found`.
+
+#### Blocs de contenu
+
+| `type` | Champs | Notes |
+| --- | --- | --- |
+| `heading` | `text` (1 à 300), `level` : 2 ou 3 (2 par défaut) | |
+| `paragraph` | `text` (5 000 au plus) | |
+| `list` | `items` (1 à 100, 1 000 caractères chacun), `ordered` (faux par défaut) | |
+| `code` | `language` (`[a-z0-9+#.-]`, 30 au plus), `code` (20 000 au plus) | Texte brut, sans balisage |
+| `callout` | `text` (1 à 2 000), `variant` : `info`, `tip` ou `warning` | |
+| `quote` | `text` (1 à 2 000) | |
+| `divider` | — | |
+| `table` | `header` (vrai par défaut), `rows` : 1 à 30 lignes de 1 à 8 cellules (500 caractères), même largeur partout | |
+| `image` | `alt` (1 à 300, obligatoire), `caption` (300 au plus) ; à l'écriture `uploadId` (dépôt d'usage `image`) ou `key` (image déjà dans la leçon) | À la lecture : `url` signée (24 h) ; `key` seulement pour l'éditeur |
+| `embed` | `provider` : `youtube`, `videoId` (11 caractères) | Le front ne charge YouTube qu'au clic |
+
+Le texte des blocs (sauf `code`) accepte un balisage restreint, sans HTML : `**gras**`, `*italique*`, `` `code` `` et `[lien](https://…)` ; `\` échappe un caractère spécial. Seuls les liens `https://` et `mailto:` sont acceptés. Les champs inconnus sont refusés ; les valeurs par défaut sont ajoutées à l'enregistrement. Une image retirée est effacée du stockage par la tâche de nuit, sauf si elle sert encore (cours dupliqué).
 
 ### `POST /webhooks/bunny` (v1.1)
 

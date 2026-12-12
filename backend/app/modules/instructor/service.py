@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError, not_found, validation_error
 from app.core.ids import new_id
+from app.modules.catalog.content import image_keys, signed_content
 from app.modules.catalog.models import (
     Course,
     CourseStatus,
@@ -141,7 +142,7 @@ async def draft_out(db: AsyncSession, course: Course) -> CourseDraftOut:
                         access=lesson.access,
                         duration_min=lesson.duration_min,
                         summary=lesson.summary,
-                        content=list(lesson.content),
+                        content=signed_content(lesson.content, keep_key=True),
                         quiz=[
                             QuizQuestionOut(
                                 id=q.id,
@@ -358,7 +359,7 @@ async def _sync_structure(db: AsyncSession, user: User, course: Course, modules_
                 lesson = found
             lesson.module_id = module.id
             lesson.position = lesson_position
-            await _apply_lesson(db, user, lesson, lesson_in)
+            await apply_lesson(db, user, lesson, lesson_in)
     await db.flush()
     # En dernier : les leçons gardées ont quitté les modules supprimés (sinon la cascade les emporterait).
     gone_modules = [module_id for module_id in modules if module_id not in set(module_ids)]
@@ -366,7 +367,7 @@ async def _sync_structure(db: AsyncSession, user: User, course: Course, modules_
         await db.execute(delete(Module).where(Module.id.in_(gone_modules)))
 
 
-async def _apply_lesson(db: AsyncSession, user: User, lesson: LessonModel, body: LessonIn) -> None:
+async def apply_lesson(db: AsyncSession, user: User, lesson: LessonModel, body: LessonIn) -> None:
     lesson.title = body.title
     lesson.type = body.type
     lesson.duration_min = body.duration_min
@@ -375,7 +376,7 @@ async def _apply_lesson(db: AsyncSession, user: User, lesson: LessonModel, body:
     if body.summary is not None:
         lesson.summary = body.summary
     if body.content is not None:
-        lesson.content = body.content
+        await _apply_content(db, user, lesson, body.content)
     if body.remove_video:
         lesson.video_id = None
     elif body.video_id is not None and body.video_id != lesson.video_id:
@@ -393,6 +394,27 @@ async def _apply_lesson(db: AsyncSession, user: User, lesson: LessonModel, body:
         await _sync_quiz(db, lesson, body.quiz)
     if body.resources is not None:
         await _sync_resources(db, user, lesson, body.resources)
+
+
+async def _apply_content(
+    db: AsyncSession, user: User, lesson: LessonModel, blocks: list[dict[str, Any]]
+) -> None:
+    """Images : un dépôt neuf devient sa clé ; une clé existante doit déjà figurer dans la leçon
+    (pas de référence à un fichier quelconque du stockage). Les images retirées sont notées pour
+    le nettoyage du stockage."""
+    previous = image_keys(lesson.content)
+    content: list[dict[str, Any]] = []
+    for block in blocks:
+        if block["type"] == "image":
+            block = dict(block)
+            if upload_id := block.pop("uploadId", None):
+                upload = await ready_upload(db, user, uuid.UUID(str(upload_id)), "image", "content")
+                block["key"] = upload.storage_key
+            elif block.get("key") not in previous:
+                raise validation_error("Image inconnue pour cette leçon : déposez-la à nouveau.", "content")
+        content.append(block)
+    await discard(db, previous - image_keys(content))
+    lesson.content = content
 
 
 async def _sync_quiz(db: AsyncSession, lesson: LessonModel, questions_in: list[QuizQuestionIn]) -> None:

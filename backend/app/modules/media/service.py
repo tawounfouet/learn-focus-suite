@@ -24,6 +24,7 @@ MB = 1024 * 1024
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 RULES: dict[str, tuple[set[str], int]] = {
     "avatar": (IMAGE_TYPES, 5 * MB),
+    "image": (IMAGE_TYPES, 5 * MB),  # images du contenu des leçons
     "cover": (IMAGE_TYPES, 5 * MB),
     "resource": ({"application/pdf", "application/zip"}, 50 * MB),
     "video": ({"video/mp4"}, 4 * 1024 * MB),

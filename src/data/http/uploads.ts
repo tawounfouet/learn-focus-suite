@@ -4,7 +4,7 @@
  */
 import { client, unwrap } from "./client";
 
-export type UploadPurpose = "avatar" | "cover" | "resource" | "video";
+export type UploadPurpose = "avatar" | "cover" | "image" | "resource" | "video";
 /** Avancement de 0 à 1. */
 export type OnProgress = (fraction: number) => void;
 

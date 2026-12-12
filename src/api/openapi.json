@@ -3049,6 +3049,101 @@
           }
         }
       }
+    },
+    "/api/v1/studio/lessons/{lesson_id}": {
+      "get": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Get Lesson",
+        "operationId": "get_lesson_api_v1_studio_lessons__lesson_id__get",
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioLessonOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Update Lesson",
+        "description": "Enregistre la leçon (titre, type, accès, durée, résumé, contenu, quiz, ressources, vidéo).\nLes champs absents gardent leur valeur ; `id` est ignoré.",
+        "operationId": "update_lesson_api_v1_studio_lessons__lesson_id__put",
+        "parameters": [
+          {
+            "name": "lesson_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Lesson Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LessonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioLessonOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5589,8 +5684,7 @@
                   "additionalProperties": true,
                   "type": "object"
                 },
-                "type": "array",
-                "maxItems": 200
+                "type": "array"
               },
               {
                 "type": "null"
@@ -7782,6 +7876,119 @@
         ],
         "title": "StudentUserOut"
       },
+      "StudioCourseRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CourseStatus"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "status",
+          "updatedAt"
+        ],
+        "title": "StudioCourseRef"
+      },
+      "StudioLessonOut": {
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/StudioCourseRef"
+          },
+          "module": {
+            "$ref": "#/components/schemas/StudioModuleRef"
+          },
+          "lesson": {
+            "$ref": "#/components/schemas/LessonDraftOut"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "previousLessonId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previouslessonid"
+          },
+          "nextLessonId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextlessonid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "course",
+          "module",
+          "lesson",
+          "position",
+          "previousLessonId",
+          "nextLessonId"
+        ],
+        "title": "StudioLessonOut",
+        "description": "Leçon complète pour l'éditeur : contenu (images avec clé et URL signée), quiz avec les bonnes\nréponses, ressources, vidéo ; et son contexte dans le programme."
+      },
+      "StudioModuleRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "position"
+        ],
+        "title": "StudioModuleRef"
+      },
       "TokenIn": {
         "properties": {
           "token": {
@@ -7805,6 +8012,7 @@
             "enum": [
               "avatar",
               "cover",
+              "image",
               "resource",
               "video"
             ],

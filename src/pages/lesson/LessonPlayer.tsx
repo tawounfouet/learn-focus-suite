@@ -321,14 +321,17 @@ function Player({ data, lesson: outlineLesson }: { data: CourseDetail; lesson: L
                       Impossible de charger la leçon : {errorMessage(full.error)}
                     </p>
                   ) : lesson.type === "quiz" ? (
-                    <QuizRunner
-                      key={lesson.id}
-                      questions={lesson.quiz}
-                      alreadyPassed={completed}
-                      disabled={!enrolled}
-                      onPass={() => toggleComplete(true, false)}
-                      grade={(answers) => submitQuiz.mutateAsync({ lessonId: lesson.id, answers })}
-                    />
+                    <div className="space-y-6">
+                      {lesson.content.length > 0 && <ContentBlocks blocks={lesson.content} />}
+                      <QuizRunner
+                        key={lesson.id}
+                        questions={lesson.quiz}
+                        alreadyPassed={completed}
+                        disabled={!enrolled}
+                        onPass={() => toggleComplete(true, false)}
+                        grade={(answers) => submitQuiz.mutateAsync({ lessonId: lesson.id, answers })}
+                      />
+                    </div>
                   ) : (
                     <Tabs value={tab} onValueChange={setTab}>
                       <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">

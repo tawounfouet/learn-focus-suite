@@ -7,7 +7,7 @@ from pydantic import Field, StringConstraints
 
 from app.modules.identity.schemas import CamelModel
 
-Purpose = Literal["avatar", "cover", "resource", "video"]
+Purpose = Literal["avatar", "cover", "image", "resource", "video"]
 
 
 class UploadIn(CamelModel):

@@ -2,6 +2,7 @@ import { isLiveApi } from "@/lib/runtime";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
 import type {
+  LessonSave,
   AuditFilter,
   CourseDraft,
   ModerationDecision,
@@ -36,6 +37,7 @@ export const keys = {
   instructorAnalytics: (id: string, months: number) => ["instructor-analytics", id, months] as QueryKey,
   instructorStudents: (id: string) => ["instructor-students", id] as QueryKey,
   courseDraft: (courseId: string) => ["course-draft", courseId] as QueryKey,
+  studioLesson: (lessonId: string) => ["studio-lesson", lessonId] as QueryKey,
   adminDashboard: ["admin-dashboard"] as QueryKey,
   adminUsers: ["admin-users"] as QueryKey,
   moderation: ["moderation"] as QueryKey,
@@ -290,6 +292,23 @@ export function useCourseDraft(courseId: string | undefined) {
 export function useSaveCourse() {
   const { userId } = useDemoSession();
   return useAppMutation((draft: CourseDraft) => api.saveCourse(userId, draft));
+}
+
+export function useStudioLesson(lessonId: string | undefined) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.studioLesson(lessonId ?? ""),
+    queryFn: () => api.getStudioLesson(lessonId as string, userId),
+    enabled: Boolean(lessonId),
+    staleTime: Infinity,
+  });
+}
+
+export function useSaveStudioLesson() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { lessonId: string; data: LessonSave }) =>
+    api.saveStudioLesson(v.lessonId, userId, v.data),
+  );
 }
 
 export function useDuplicateCourse() {

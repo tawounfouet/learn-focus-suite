@@ -734,6 +734,64 @@ test("médias : photo de profil, couverture et vidéo déposées dans le stockag
   await expect(page.getByText("PDF · fichier enregistré")).toBeVisible();
 });
 
+test("Studio : contenu d'une leçon avec image, enregistré puis vu dans l'aperçu", async ({
+  page,
+  context,
+}) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  test.skip(!process.env.LH_S3_ENDPOINT, "stockage S3 requis (LH_S3_ENDPOINT, voir INFRA.md)");
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  await page.goto("/instructor/courses/new");
+  await page.getByLabel("Titre du cours").fill(`Studio ${Date.now()}`);
+  await page
+    .getByLabel("Description")
+    .fill("Un cours pour vérifier l'éditeur de leçon du Studio, avec du texte mis en forme et une image.");
+  await page.getByLabel("Titre de la leçon 1 du module 1").fill("Premiers pas");
+  const created = page.waitForResponse((r) => r.url().endsWith("/instructor/courses") && r.status() === 201);
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  const { course } = (await (await created).json()) as { course: { id: string } };
+
+  await page.goto(`/instructor/courses/${course.id}/edit`);
+  await page.getByRole("link", { name: "Modifier le contenu de la leçon 1 du module 1" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Modifier la leçon");
+  await page.getByRole("textbox", { name: /^Contenu de la leçon/ }).click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  const toolbar = page.getByRole("toolbar", { name: "Mise en forme du contenu" });
+  await toolbar.getByRole("button", { name: "Titre", exact: true }).click();
+  await page.keyboard.type("Bienvenue");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Le texte ");
+  await page.keyboard.press("ControlOrMeta+b");
+  await page.keyboard.type("important");
+  await toolbar.getByRole("button", { name: "Image" }).click();
+  const dialog = page.getByRole("dialog", { name: "Insérer une image" });
+  await dialog
+    .getByLabel("Image", { exact: true })
+    .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  await dialog.getByLabel("Texte alternatif (obligatoire)").fill("Logo du cours");
+  await dialog.getByRole("button", { name: "Insérer l'image" }).click();
+  await expect(dialog).toBeHidden();
+
+  const saved = page.waitForResponse(
+    (r) => r.url().includes("/api/v1/studio/lessons/") && r.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  const body = (await (await saved).json()) as { lesson: { content: { type: string; key?: string }[] } };
+  expect(body.lesson.content.map((b) => b.type)).toEqual(["heading", "paragraph", "image"]);
+  expect(body.lesson.content[2].key).toContain("uploads/image/");
+  await expect(page.getByText("Leçon enregistrée", { exact: true })).toBeVisible();
+
+  const popup = context.waitForEvent("page");
+  await page.getByRole("button", { name: /^Aperçu/ }).click();
+  const preview = await popup;
+  await expect(preview.getByRole("heading", { level: 3, name: "Bienvenue" })).toBeVisible();
+  await expect(preview.locator("strong", { hasText: "important" })).toBeVisible();
+  const image = preview.getByRole("img", { name: "Logo du cours" });
+  await expect(image).toBeVisible();
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
 test("compte existant : profil et préférence enregistrés par l'API, puis rétablis", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);

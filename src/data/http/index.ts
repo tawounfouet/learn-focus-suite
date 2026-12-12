@@ -9,6 +9,8 @@ import type {
   AdminPaymentRow,
   AdminReviewRow,
   CheckoutResult,
+  LessonSave,
+  StudioLesson,
   AdminUserRow,
   AuditEntryView,
   AuditFilter,
@@ -27,6 +29,7 @@ import type {
   ReviewView,
 } from "@/data/api";
 import type {
+  ContentBlock,
   Category,
   CertificateVerification,
   Comment,
@@ -737,6 +740,100 @@ async function listAdminReviews(state: ReviewState = "all"): Promise<AdminReview
   return rows;
 }
 
+// ---------- Studio : leçon seule ----------
+
+function toStudioLesson(d: Schemas["StudioLessonOut"]): StudioLesson {
+  const l = d.lesson;
+  return {
+    course: { id: d.course.id, slug: d.course.slug, title: d.course.title, status: d.course.status },
+    module: d.module,
+    position: d.position,
+    previousLessonId: d.previousLessonId ?? null,
+    nextLessonId: d.nextLessonId ?? null,
+    lesson: {
+      id: l.id,
+      title: l.title,
+      type: l.type,
+      access: l.access,
+      durationMin: l.durationMin,
+      summary: l.summary,
+      content: l.content as unknown as ContentBlock[],
+      quiz: l.quiz.map((q) => ({
+        id: q.id,
+        prompt: q.prompt,
+        options: q.options,
+        answerIndex: q.answerIndex,
+        explanation: q.explanation,
+      })),
+      resources: l.resources.map((r) => ({
+        id: r.id,
+        name: r.name,
+        kind: r.kind,
+        url: r.url ?? undefined,
+        hasFile: r.hasFile,
+      })),
+      videoId: l.videoId ?? null,
+      video: l.video
+        ? { tier: l.video.tier, status: l.video.status, youtubeId: l.video.youtubeId ?? undefined }
+        : null,
+    },
+  };
+}
+
+async function getStudioLesson(lessonId: string, _instructorId: string): Promise<StudioLesson> {
+  return toStudioLesson(
+    await unwrap(
+      client.GET("/api/v1/studio/lessons/{lesson_id}", { params: { path: { lesson_id: lessonId } } }),
+    ),
+  );
+}
+
+/** Images : une image de la leçon garde sa clé ; une nouvelle est envoyée par son dépôt. */
+function contentForApi(blocks: ContentBlock[]): Record<string, unknown>[] {
+  return blocks.map((b) => {
+    if (b.type !== "image") return b as unknown as Record<string, unknown>;
+    const source = b.uploadId ? { uploadId: b.uploadId } : { key: b.key };
+    return { type: "image", alt: b.alt, caption: b.caption ?? "", ...source };
+  });
+}
+
+async function saveStudioLesson(
+  lessonId: string,
+  _instructorId: string,
+  data: LessonSave,
+): Promise<StudioLesson> {
+  return toStudioLesson(
+    await unwrap(
+      client.PUT("/api/v1/studio/lessons/{lesson_id}", {
+        params: { path: { lesson_id: lessonId } },
+        body: {
+          title: data.title,
+          type: data.type,
+          access: data.access,
+          durationMin: data.durationMin,
+          summary: data.summary,
+          content: contentForApi(data.content),
+          quiz: data.quiz.map((q) => ({
+            ...(q.id && !q.id.startsWith("new-") ? { id: q.id } : {}),
+            prompt: q.prompt,
+            options: q.options,
+            answerIndex: q.answerIndex,
+            explanation: q.explanation,
+          })),
+          resources: data.resources.map((r) => ({
+            ...(r.id ? { id: r.id } : {}),
+            name: r.name,
+            kind: r.kind,
+            ...(r.kind === "link" ? { url: r.url } : {}),
+            ...(r.uploadId ? { uploadId: r.uploadId } : {}),
+          })),
+          ...(data.videoId === null ? { removeVideo: true } : data.videoId ? { videoId: data.videoId } : {}),
+        },
+      }),
+    ),
+  );
+}
+
 // ---------- Paiements ----------
 
 /** Ouvre la page de paiement Stripe Checkout (ou la page simulée en développement). */
@@ -1181,6 +1278,8 @@ const AVAILABLE = {
   startCheckout,
   listAdminPayments,
   refundPayment,
+  getStudioLesson,
+  saveStudioLesson,
   listInstructorStudents,
   sendMessageToLearner,
   getInstructorDashboard,

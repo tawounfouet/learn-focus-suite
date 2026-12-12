@@ -9,7 +9,9 @@ import type {
   CourseLevel,
   CourseStatus,
   Db,
+  LessonAccess,
   Payment,
+  QuizQuestion,
   ResourceKind,
   Enrollment,
   Lesson,
@@ -886,6 +888,149 @@ export function getCourseDraft(
         })),
       })),
     };
+  });
+}
+
+// ---------- Studio : leçon seule ----------
+
+/** Leçon complète pour l'éditeur du Studio (contenu, quiz avec bonnes réponses, ressources, vidéo). */
+export interface EditableLesson {
+  id: string;
+  title: string;
+  type: LessonType;
+  access: LessonAccess;
+  durationMin: number;
+  summary: string;
+  content: ContentBlock[];
+  quiz: QuizQuestion[];
+  resources: ResourceDraft[];
+  /** Mode réel : vidéo placée sur la leçon (null : aucune). */
+  videoId?: string | null;
+  video?: LessonVideoInfo | null;
+}
+
+export type LessonSave = Omit<EditableLesson, "id">;
+
+export interface StudioLesson {
+  course: { id: string; slug: string; title: string; status: CourseStatus };
+  module: { id: string; title: string; position: number };
+  lesson: EditableLesson;
+  /** Rang dans le module, à partir de 1. */
+  position: number;
+  previousLessonId: string | null;
+  nextLessonId: string | null;
+}
+
+function studioLesson(db: Db, course: Course, lessonId: string): StudioLesson {
+  const flat = courseModules(db, course).flatMap((m, mi) =>
+    moduleLessons(db, m).map((l, li) => ({ module: m, mi, li, lesson: l })),
+  );
+  const index = flat.findIndex((x) => x.lesson.id === lessonId);
+  if (index < 0) throw new NotFoundError("Leçon");
+  const { module, mi, li, lesson } = flat[index];
+  return {
+    course: { id: course.id, slug: course.id, title: course.title, status: course.status },
+    module: { id: module.id, title: module.title, position: mi + 1 },
+    lesson: {
+      id: lesson.id,
+      title: lesson.title,
+      type: lesson.type,
+      access: lesson.access ?? "enrolled",
+      durationMin: lesson.durationMin,
+      summary: lesson.summary,
+      content: structuredClone(lesson.content),
+      quiz: structuredClone(lesson.quiz),
+      resources: lesson.resources.map((r) =>
+        r.kind === "link"
+          ? { id: r.id, name: r.name, kind: r.kind, url: r.url }
+          : { id: r.id, name: r.name, kind: r.kind, hasFile: true },
+      ),
+    },
+    position: li + 1,
+    previousLessonId: flat[index - 1]?.lesson.id ?? null,
+    nextLessonId: flat[index + 1]?.lesson.id ?? null,
+  };
+}
+
+function lessonOfInstructor(db: Db, lessonId: string, instructorId: string) {
+  const lesson = db.lessons.find((l) => l.id === lessonId);
+  const course = lesson && db.courses.find((c) => c.id === lesson.courseId);
+  if (!lesson || !course || course.instructorId !== instructorId) throw new NotFoundError("Leçon");
+  return { lesson, course };
+}
+
+export function getStudioLesson(lessonId: string, instructorId: string): Promise<StudioLesson> {
+  return query((db) => {
+    const { course } = lessonOfInstructor(db, lessonId, instructorId);
+    return studioLesson(db, course, lessonId);
+  });
+}
+
+const UNSAFE_LINK = /\]\((?!https:\/\/|mailto:)[^)\s]*\)/;
+
+function blockTexts(block: ContentBlock): string[] {
+  switch (block.type) {
+    case "paragraph":
+    case "callout":
+    case "quote":
+      return [block.text];
+    case "list":
+      return block.items;
+    case "table":
+      return block.rows.flat();
+    default:
+      return [];
+  }
+}
+
+/** Enregistre une leçon depuis le Studio, avec les règles de l'API (démo : images en data URL). */
+export function saveStudioLesson(
+  lessonId: string,
+  instructorId: string,
+  data: LessonSave,
+): Promise<StudioLesson> {
+  return mutate((db) => {
+    const { lesson, course } = lessonOfInstructor(db, lessonId, instructorId);
+    if (course.status === "review")
+      throw new ValidationError(
+        "Ce cours est en cours de modération : attendez la décision pour le modifier.",
+      );
+    if (data.title.trim().length < 3) throw new ValidationError("Titre trop court (3 caractères minimum).");
+    for (const block of data.content) {
+      if (blockTexts(block).some((t) => UNSAFE_LINK.test(t)))
+        throw new ValidationError("Un lien doit commencer par https:// ou mailto:.");
+      if (block.type === "image" && (!block.alt.trim() || !block.url))
+        throw new ValidationError("Chaque image doit avoir un texte alternatif.");
+    }
+    for (const q of data.quiz) {
+      if (q.options.length < 2 || q.answerIndex < 0 || q.answerIndex >= q.options.length)
+        throw new ValidationError("Chaque question a au moins deux réponses, dont la bonne.");
+    }
+    lesson.title = data.title.trim();
+    lesson.type = data.type;
+    lesson.access = data.access;
+    lesson.durationMin = Math.max(1, Math.round(data.durationMin));
+    lesson.summary = data.summary.trim();
+    lesson.content = data.content.map((b) =>
+      b.type === "image" ? { type: "image", alt: b.alt, caption: b.caption, url: b.url } : b,
+    );
+    lesson.quiz = data.quiz.map((q) => ({
+      ...q,
+      id: q.id && !q.id.startsWith("new-") ? q.id : newId(`${lesson.id}-q`),
+    }));
+    const previous = lesson.resources;
+    lesson.resources = data.resources.map((r) => {
+      const kept = r.id ? previous.find((p) => p.id === r.id) : undefined;
+      return {
+        ...kept,
+        id: kept?.id ?? newId(`${lesson.id}-r`),
+        name: r.name.trim() || "Ressource",
+        kind: r.kind,
+        url: r.kind === "link" ? (r.url ?? "") : (kept?.url ?? "#"),
+      };
+    });
+    course.updatedAt = new Date().toISOString();
+    return studioLesson(db, course, lesson.id);
   });
 }
 

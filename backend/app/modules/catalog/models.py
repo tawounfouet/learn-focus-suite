@@ -262,6 +262,6 @@ class MediaUpload(Base):
     multipart_upload_id: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (
-        CheckConstraint("purpose IN ('avatar', 'cover', 'resource', 'video')", name="purpose_known"),
+        CheckConstraint("purpose IN ('avatar', 'cover', 'image', 'resource', 'video')", name="purpose_known"),
         Index("ix_media_uploads_pending", "created_at", postgresql_where=text("status = 'pending'")),
     )

@@ -54,6 +54,8 @@ export const ROUTES: { role: Role; path: string; h1: RegExp }[] = [
   { role: "instructor", path: "/instructor", h1: /Bonjour, Jean/ },
   { role: "instructor", path: "/instructor/courses", h1: /Mes cours/ },
   { role: "instructor", path: "/instructor/courses/new", h1: /Créer un cours/ },
+  { role: "instructor", path: "/studio/lessons/deep-learning-m1-l1", h1: /Modifier la leçon/ },
+  { role: "instructor", path: "/studio/lessons/deep-learning-m1-l1/preview", h1: /.+/ },
   { role: "instructor", path: "/instructor/courses/nlp-avance/edit", h1: /Modifier le cours/ },
   { role: "instructor", path: "/instructor/students", h1: /Apprenants/ },
   { role: "instructor", path: "/instructor/analytics", h1: /Statistiques/ },

@@ -176,6 +176,39 @@ describe("ressources des leçons (éditeur)", () => {
   });
 });
 
+describe("Studio : leçon seule (maquette)", () => {
+  it("lit une leçon avec son contexte, enregistre contenu et quiz, refuse les liens non sûrs", async () => {
+    const lesson = await api.getStudioLesson("deep-learning-m1-l2", "u-jean");
+    expect(lesson.position).toBe(2);
+    expect(lesson.previousLessonId).toBe("deep-learning-m1-l1");
+    await expect(api.getStudioLesson("deep-learning-m1-l2", "u-anne")).rejects.toBeInstanceOf(
+      api.NotFoundError,
+    );
+
+    const saved = await api.saveStudioLesson("deep-learning-m1-l2", "u-jean", {
+      ...lesson.lesson,
+      type: "quiz",
+      content: [{ type: "callout", text: "Lisez **attentivement**.", variant: "tip" }],
+      quiz: [{ id: "new-1", prompt: "Combien ?", options: ["1", "2"], answerIndex: 1, explanation: "" }],
+    });
+    expect(saved.lesson.type).toBe("quiz");
+    expect(saved.lesson.quiz[0].id).not.toBe("new-1");
+    expect(saved.lesson.content).toEqual([
+      { type: "callout", text: "Lisez **attentivement**.", variant: "tip" },
+    ]);
+
+    await expect(
+      api.saveStudioLesson("deep-learning-m1-l2", "u-jean", {
+        ...saved.lesson,
+        content: [{ type: "paragraph", text: "[piège](javascript:alert(1))" }],
+      }),
+    ).rejects.toBeInstanceOf(api.ValidationError);
+    await expect(
+      api.saveStudioLesson("nlp-avance-m1-l1", "u-jean", { ...saved.lesson }),
+    ).rejects.toBeInstanceOf(api.ValidationError); // cours en modération
+  });
+});
+
 describe("modération et administration", () => {
   it("publie un cours en révision et prévient le formateur", async () => {
     await api.moderateCourse("nlp-avance", "publish");
