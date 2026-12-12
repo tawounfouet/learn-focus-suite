@@ -551,11 +551,11 @@ test("invitation : le compte créé par un admin choisit son mot de passe", asyn
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await login(page, email, PASSWORD);
-  const me = (await (await page.request.get("/api/v1/me")).json()) as {
+  const account = (await (await page.request.get("/api/v1/me")).json()) as {
     role: string;
     emailVerified: boolean;
   };
-  expect(me).toMatchObject({ role: "instructor", emailVerified: true });
+  expect(account).toMatchObject({ role: "instructor", emailVerified: true });
 });
 
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
