@@ -673,6 +673,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/admin/moderation/courses": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Moderation Courses */
+    get: operations["moderation_courses_api_v1_admin_moderation_courses_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/courses/{course_id}/moderation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Moderate Course */
+    post: operations["moderate_course_api_v1_admin_courses__course_id__moderation_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1422,6 +1456,48 @@ export interface components {
       /** Csrftoken */
       csrfToken: string;
     };
+    /** ModerationCourseOut */
+    ModerationCourseOut: {
+      course: components["schemas"]["CourseOut"];
+      instructor: components["schemas"]["PublicUserOut"];
+      /** Lessoncount */
+      lessonCount: number;
+      /** Durationmin */
+      durationMin: number;
+      /** Learnercount */
+      learnerCount: number;
+      enrollment?: components["schemas"]["EnrollmentOut"] | null;
+      /**
+       * Progress
+       * @default 0
+       */
+      progress?: number;
+      /**
+       * Completed
+       * @default 0
+       */
+      completed?: number;
+      /** Nextlessonid */
+      nextLessonId?: string | null;
+      /** Reviewnote */
+      reviewNote?: string | null;
+      /** Revisionrequestedat */
+      revisionRequestedAt?: string | null;
+      /** Pendingyoutube */
+      pendingYoutube?: components["schemas"]["PendingYoutubeOut"][];
+    };
+    /** ModerationIn */
+    ModerationIn: {
+      /**
+       * Decision
+       * @enum {string}
+       */
+      decision: "publish" | "reject" | "unpublish" | "approve_revision";
+      /** Note */
+      note?: string | null;
+      /** Youtubeids */
+      youtubeIds?: components["schemas"]["YoutubeIdIn"][];
+    };
     /** ModuleDraftOut */
     ModuleDraftOut: {
       /**
@@ -1513,6 +1589,18 @@ export interface components {
       token: string;
       /** Password */
       password: string;
+    };
+    /** PendingYoutubeOut */
+    PendingYoutubeOut: {
+      /**
+       * Videoid
+       * Format: uuid
+       */
+      videoId: string;
+      /** Lessontitle */
+      lessonTitle: string;
+      /** Downloadurl */
+      downloadUrl?: string | null;
     };
     /** PreferencesIn */
     PreferencesIn: {
@@ -1816,6 +1904,16 @@ export interface components {
      * @enum {string}
      */
     VideoTier: "public" | "enrolled" | "protected";
+    /** YoutubeIdIn */
+    YoutubeIdIn: {
+      /**
+       * Videoid
+       * Format: uuid
+       */
+      videoId: string;
+      /** Youtubeid */
+      youtubeId: string;
+    };
     /** QuizQuestionOut */
     app__modules__instructor__schemas__QuizQuestionOut: {
       /**
@@ -3209,6 +3307,61 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CourseDraftOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  moderation_courses_api_v1_admin_moderation_courses_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModerationCourseOut"][];
+        };
+      };
+    };
+  };
+  moderate_course_api_v1_admin_courses__course_id__moderation_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ModerationIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModerationCourseOut"];
         };
       };
       /** @description Validation Error */

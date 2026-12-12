@@ -8,6 +8,8 @@ import type {
   CourseSummary,
   InstructorCourseRow,
   LearnerProgress,
+  ModerationDecision,
+  ModerationItem,
   MyCourse,
   ProfileInput,
   PublicUser,
@@ -423,7 +425,11 @@ async function listInstructorCourses(_instructorId: string): Promise<InstructorC
   return rows.map((r) => {
     const summary = toSummary(r);
     return {
-      course: { ...summary.course, reviewNote: r.reviewNote ?? undefined },
+      course: {
+        ...summary.course,
+        reviewNote: r.reviewNote ?? undefined,
+        revisionRequestedAt: r.revisionRequestedAt ?? undefined,
+      },
       instructor: summary.instructor,
       lessonCount: summary.lessonCount,
       durationMin: summary.durationMin,
@@ -516,6 +522,57 @@ async function setCourseArchived(
     ? await unwrap(client.POST("/api/v1/instructor/courses/{course_id}/archive", params))
     : await unwrap(client.POST("/api/v1/instructor/courses/{course_id}/unarchive", params));
   return toDraftCourse(out);
+}
+
+async function requestCourseReview(_instructorId: string, courseId: string): Promise<Course> {
+  const out = await unwrap(
+    client.POST("/api/v1/instructor/courses/{course_id}/request-review", {
+      params: { path: { course_id: courseId } },
+    }),
+  );
+  return { ...toDraftCourse(out), revisionRequestedAt: out.revisionRequestedAt ?? undefined };
+}
+
+// ---------- Administration : modération ----------
+
+function toModerationItem(m: Schemas["ModerationCourseOut"]): ModerationItem {
+  const summary = toSummary(m);
+  return {
+    course: {
+      ...summary.course,
+      reviewNote: m.reviewNote ?? undefined,
+      revisionRequestedAt: m.revisionRequestedAt ?? undefined,
+    },
+    instructor: summary.instructor,
+    lessonCount: summary.lessonCount,
+    durationMin: summary.durationMin,
+    learnerCount: summary.learnerCount,
+    pendingYoutube: (m.pendingYoutube ?? []).map((v) => ({
+      videoId: v.videoId,
+      lessonTitle: v.lessonTitle,
+      downloadUrl: v.downloadUrl ?? undefined,
+    })),
+  };
+}
+
+async function listModerationCourses(): Promise<ModerationItem[]> {
+  const rows = await unwrap(client.GET("/api/v1/admin/moderation/courses"));
+  return rows.map(toModerationItem);
+}
+
+async function moderateCourse(
+  courseId: string,
+  decision: ModerationDecision,
+  note?: string,
+  youtubeIds: { videoId: string; youtubeId: string }[] = [],
+): Promise<Course> {
+  const out = await unwrap(
+    client.POST("/api/v1/admin/courses/{course_id}/moderation", {
+      params: { path: { course_id: courseId } },
+      body: { decision, note: note ?? null, youtubeIds },
+    }),
+  );
+  return toModerationItem(out).course;
 }
 
 // ---------- Tableau de bord et notifications ----------
@@ -687,6 +744,9 @@ const AVAILABLE = {
   saveCourse,
   duplicateCourse,
   setCourseArchived,
+  requestCourseReview,
+  listModerationCourses,
+  moderateCourse,
 };
 
 // ---------- Fonctions à venir ----------

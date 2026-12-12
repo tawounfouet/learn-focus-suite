@@ -1,7 +1,7 @@
 import { isLiveApi } from "@/lib/runtime";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
-import type { CourseDraft, NewUserInput, ProfileInput, ReviewInput } from "@/data/api";
+import type { CourseDraft, ModerationDecision, NewUserInput, ProfileInput, ReviewInput } from "@/data/api";
 import type { NotificationPreferences, QuizAnswer, Role, UserStatus } from "@/domain/types";
 import { useDemoSession } from "@/session/DemoSession";
 
@@ -315,9 +315,18 @@ export function useModerationCourses() {
 
 export function useModerateCourse() {
   return useAppMutation(
-    (v: { courseId: string; decision: "publish" | "reject" | "unpublish"; note?: string }) =>
-      api.moderateCourse(v.courseId, v.decision, v.note),
+    (v: {
+      courseId: string;
+      decision: ModerationDecision;
+      note?: string;
+      youtubeIds?: { videoId: string; youtubeId: string }[];
+    }) => api.moderateCourse(v.courseId, v.decision, v.note, v.youtubeIds),
   );
+}
+
+export function useRequestCourseReview() {
+  const { userId } = useDemoSession();
+  return useAppMutation((courseId: string) => api.requestCourseReview(userId, courseId));
 }
 
 export function useAdminReports(months: number) {

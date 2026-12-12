@@ -100,9 +100,24 @@ describe("actions formateur", () => {
     expect(n[0].title).toBe("Message de Jean Martin");
   });
 
-  it("dépublie un cours", async () => {
-    const c = await api.moderateCourse("ux-ui-moderne", "unpublish");
+  it("dépublie un cours avec un motif envoyé au formateur", async () => {
+    await expect(api.moderateCourse("ux-ui-moderne", "unpublish")).rejects.toThrow(/motif/);
+    const c = await api.moderateCourse("ux-ui-moderne", "unpublish", "Contenu à mettre à jour.");
     expect(c.status).toBe("draft");
+    expect(c.reviewNote).toBe("Contenu à mettre à jour.");
+  });
+
+  it("revue facultative d'un cours publié, validée par l'admin", async () => {
+    const instructorId = (await api.getCourseDetail("python-data-science", "u-marie")).course.instructorId;
+    const c = await api.requestCourseReview(instructorId, "python-data-science");
+    expect(c.revisionRequestedAt).toBeDefined();
+    await expect(api.requestCourseReview(instructorId, "python-data-science")).rejects.toThrow();
+    const queue = await api.listModerationCourses();
+    const python = queue.findIndex((i) => i.course.id === "python-data-science");
+    expect(queue.slice(0, python).every((i) => i.course.status === "review")).toBe(true);
+    const approved = await api.moderateCourse("python-data-science", "approve_revision");
+    expect(approved.status).toBe("published");
+    expect(approved.revisionRequestedAt).toBeUndefined();
   });
 });
 

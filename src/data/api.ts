@@ -986,6 +986,32 @@ export function duplicateCourse(instructorId: string, courseId: string): Promise
   });
 }
 
+/** Revue facultative d'un cours publié, qui reste en ligne (R11). */
+export function requestCourseReview(instructorId: string, courseId: string) {
+  return mutate((db) => {
+    const course = requireCourse(db, courseId);
+    if (course.instructorId !== instructorId) throw new NotFoundError("Cours");
+    if (course.status !== "published" || course.revisionRequestedAt)
+      throw new ValidationError("Une revue ne se demande que pour un cours publié, une fois à la fois.");
+    const now = new Date().toISOString();
+    course.revisionRequestedAt = now;
+    const instructor = publicUser(db, instructorId);
+    for (const admin of db.users.filter((u) => u.role === "admin")) {
+      db.notifications.unshift({
+        id: newId("n"),
+        userId: admin.id,
+        title: "Revue de cours demandée",
+        message: `${fullName(instructor)} demande une revue de « ${course.title} », qui reste en ligne.`,
+        kind: "warning",
+        read: false,
+        createdAt: now,
+        link: "/admin/courses",
+      });
+    }
+    return course;
+  });
+}
+
 export function setCourseArchived(instructorId: string, courseId: string, archived: boolean) {
   return mutate((db) => {
     const course = requireCourse(db, courseId);
@@ -1097,48 +1123,79 @@ export function setUserStatus(userId: string, status: UserStatus) {
   });
 }
 
-export function listModerationCourses() {
+export interface PendingYoutube {
+  videoId: string;
+  lessonTitle: string;
+  /** Fichier à publier sur la chaîne LearnHub (absent tant que le stockage des médias n'est pas là). */
+  downloadUrl?: string;
+}
+
+export interface ModerationItem extends CourseSummary {
+  pendingYoutube: PendingYoutube[];
+}
+
+export type ModerationDecision = "publish" | "reject" | "unpublish" | "approve_revision";
+
+export function listModerationCourses(): Promise<ModerationItem[]> {
   return query((db) =>
     db.courses
       .filter((c) => c.status !== "archived")
       .sort((a, b) => {
-        const rank = (s: CourseStatus) => (s === "review" ? 0 : s === "draft" ? 2 : 1);
-        return rank(a.status) - rank(b.status) || b.updatedAt.localeCompare(a.updatedAt);
+        // À valider, puis revues demandées, puis le reste (comme l'API).
+        const rank = (c: Course) => (c.status === "review" ? 0 : c.revisionRequestedAt ? 1 : 2);
+        return rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt);
       })
-      .map((c) => summarize(db, c)),
+      .map((c) => ({ ...summarize(db, c), pendingYoutube: [] })),
   );
 }
 
 export function moderateCourse(
   courseId: string,
-  decision: "publish" | "reject" | "unpublish",
+  decision: ModerationDecision,
   note?: string,
+  _youtubeIds: { videoId: string; youtubeId: string }[] = [],
 ) {
   return mutate((db) => {
     const course = requireCourse(db, courseId);
     const now = new Date().toISOString();
-    if (decision === "reject" && !note?.trim()) throw new ValidationError("Indiquez le motif du refus.");
+    if ((decision === "reject" || decision === "unpublish") && (note?.trim().length ?? 0) < 10)
+      throw new ValidationError("Indiquez le motif (10 caractères au moins).");
+    const allowed =
+      decision === "unpublish"
+        ? course.status === "published"
+        : decision === "approve_revision"
+          ? course.status === "published" && Boolean(course.revisionRequestedAt)
+          : course.status === "review";
+    if (!allowed) throw new ValidationError("Cette décision ne s'applique pas au statut actuel du cours.");
     if (decision === "publish") {
       course.status = "published";
       course.publishedAt = now;
       course.reviewNote = undefined;
+      course.revisionRequestedAt = undefined;
+    } else if (decision === "approve_revision") {
+      course.revisionRequestedAt = undefined;
     } else {
       course.status = "draft";
-      if (decision === "reject") course.reviewNote = note?.trim();
+      course.reviewNote = note?.trim();
+      course.revisionRequestedAt = undefined;
     }
     course.updatedAt = now;
     db.notifications.unshift({
       id: newId("n"),
       userId: course.instructorId,
-      title:
-        decision === "publish" ? "Cours publié" : decision === "reject" ? "Cours refusé" : "Cours dépublié",
-      message:
-        decision === "publish"
-          ? `« ${course.title} » est maintenant visible dans le catalogue.`
-          : decision === "reject"
-            ? `« ${course.title} » a été refusé : ${course.reviewNote}`
-            : `« ${course.title} » a été retiré du catalogue.`,
-      kind: decision === "publish" ? "success" : "warning",
+      title: {
+        publish: "Cours publié",
+        reject: "Cours refusé",
+        unpublish: "Cours retiré du catalogue",
+        approve_revision: "Revue validée",
+      }[decision],
+      message: {
+        publish: `« ${course.title} » est maintenant visible dans le catalogue.`,
+        reject: `« ${course.title} » a été refusé : ${course.reviewNote}`,
+        unpublish: `« ${course.title} » a été dépublié : ${course.reviewNote}`,
+        approve_revision: `La revue de « ${course.title} » est validée : le cours reste en ligne.`,
+      }[decision],
+      kind: decision === "publish" || decision === "approve_revision" ? "success" : "warning",
       read: false,
       createdAt: now,
       link: `/instructor/courses/${course.id}/edit`,

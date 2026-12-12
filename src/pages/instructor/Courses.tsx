@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -28,7 +29,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useArchiveCourse, useDuplicateCourse, useInstructorCourses } from "@/hooks/queries";
+import {
+  useArchiveCourse,
+  useDuplicateCourse,
+  useInstructorCourses,
+  useRequestCourseReview,
+} from "@/hooks/queries";
 import type { InstructorCourseRow } from "@/data/api";
 import type { CourseStatus } from "@/domain/types";
 import { COURSE_STATUS_LABELS } from "@/domain/labels";
@@ -43,6 +49,7 @@ export default function InstructorCourses() {
   const query = useInstructorCourses();
   const duplicate = useDuplicateCourse();
   const archive = useArchiveCourse();
+  const requestReview = useRequestCourseReview();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
@@ -207,6 +214,23 @@ export default function InstructorCourses() {
                             <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
                             Dupliquer
                           </DropdownMenuItem>
+                          {course.status === "published" && !course.revisionRequestedAt && (
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                requestReview.mutate(course.id, {
+                                  onSuccess: () =>
+                                    toast.success("Revue demandée", {
+                                      description: "Le cours reste en ligne pendant la revue.",
+                                    }),
+                                  onError: (e) =>
+                                    toast.error("Demande impossible", { description: errorMessage(e) }),
+                                })
+                              }
+                            >
+                              <ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />
+                              Demander une revue
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuSeparator />
                           {course.status === "archived" ? (
                             <DropdownMenuItem onSelect={() => onArchive(row, false)}>
@@ -231,7 +255,12 @@ export default function InstructorCourses() {
                     </p>
                     {course.reviewNote && course.status === "draft" && (
                       <p className="mt-2 rounded-md bg-destructive/10 p-2 text-xs text-destructive-strong">
-                        Refusé : {course.reviewNote}
+                        Motif de la modération : {course.reviewNote}
+                      </p>
+                    )}
+                    {course.revisionRequestedAt && course.status === "published" && (
+                      <p className="mt-2 rounded-md bg-secondary p-2 text-xs text-foreground">
+                        Revue demandée {formatRelative(course.revisionRequestedAt)}, le cours reste en ligne.
                       </p>
                     )}
                     <dl className="mt-auto grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">

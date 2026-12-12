@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.db import DbSession, dispose_engine, get_engine
 from app.core.errors import install_error_handlers, problem
+from app.modules.admin.router import router as admin_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.community.router import router as community_router
 from app.modules.identity.router import router as identity_router
@@ -67,6 +68,7 @@ def create_app() -> FastAPI:
     app.include_router(community_router, prefix=API_PREFIX)
     app.include_router(notifications_router, prefix=API_PREFIX)
     app.include_router(instructor_router, prefix=API_PREFIX)
+    app.include_router(admin_router, prefix=API_PREFIX)
     return app
 
 
