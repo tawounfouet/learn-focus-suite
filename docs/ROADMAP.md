@@ -135,7 +135,7 @@ gantt
 **Administrateur**
 - [x] Modération des cours : publier, refuser avec motif, dépublier, valider une revue ; renseigner l'identifiant YouTube des vidéos publiques
 - [ ] Modération des avis (masquer, réafficher)
-- [ ] Gestion des utilisateurs : création, rôle, suspension avec révocation immédiate des sessions
+- [x] Gestion des utilisateurs : création sur invitation, rôle, suspension avec révocation immédiate des sessions, dernier admin protégé
 - [ ] Rapports globaux, dont le revenu hors taxes par formateur pour le reversement mensuel manuel
 - [ ] Journal d'audit de toutes les actions d'administration — table `audit_log` en place, alimentée par la modération ; consultation et autres actions avec les lots suivants
 

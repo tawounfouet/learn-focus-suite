@@ -6,8 +6,10 @@ import type {
   CourseDraft,
   CourseDetail,
   CourseSummary,
+  AdminUserRow,
   InstructorCourseRow,
   LearnerProgress,
+  NewUserInput,
   ModerationDecision,
   ModerationItem,
   MyCourse,
@@ -30,7 +32,9 @@ import type {
   QuizAnswer,
   QuizAttemptResult,
   Review,
+  Role,
   User,
+  UserStatus,
 } from "@/domain/types";
 import { NotAvailableError } from "@/lib/errors";
 import { client, setCsrfToken, unwrap, type Schemas } from "./client";
@@ -575,6 +579,44 @@ async function moderateCourse(
   return toModerationItem(out).course;
 }
 
+// ---------- Administration : comptes ----------
+
+function toAdminRow(r: Schemas["AdminUserOut"]): AdminUserRow {
+  return {
+    user: { ...toUser(r.user), lastActiveAt: r.lastActiveAt },
+    enrollments: r.enrollments,
+    coursesOwned: r.coursesOwned,
+  };
+}
+
+/** Tous les comptes (pages de 50 enchaînées) : l'écran filtre et pagine lui-même. */
+async function listUsers(): Promise<AdminUserRow[]> {
+  const rows: AdminUserRow[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await unwrap(client.GET("/api/v1/admin/users", { params: { query: { cursor } } }));
+    rows.push(...page.items.map(toAdminRow));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return rows;
+}
+
+/** Le compte reçoit une invitation par e-mail pour choisir son mot de passe. */
+async function createUser(input: NewUserInput): Promise<User> {
+  const row = await unwrap(client.POST("/api/v1/admin/users", { body: input }));
+  return toAdminRow(row).user;
+}
+
+async function patchUser(userId: string, body: { role?: Role; status?: UserStatus }): Promise<User> {
+  const row = await unwrap(
+    client.PATCH("/api/v1/admin/users/{user_id}", { params: { path: { user_id: userId } }, body }),
+  );
+  return toAdminRow(row).user;
+}
+
+const setUserRole = (userId: string, role: Role) => patchUser(userId, { role });
+const setUserStatus = (userId: string, status: UserStatus) => patchUser(userId, { status });
+
 // ---------- Tableau de bord et notifications ----------
 
 async function getLearnerDashboard(_userId: string) {
@@ -747,6 +789,10 @@ const AVAILABLE = {
   requestCourseReview,
   listModerationCourses,
   moderateCourse,
+  listUsers,
+  createUser,
+  setUserRole,
+  setUserStatus,
 };
 
 // ---------- Fonctions à venir ----------

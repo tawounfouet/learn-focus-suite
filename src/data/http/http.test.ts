@@ -266,9 +266,13 @@ describe("erreurs et session", () => {
       "requestCourseReview",
       "listModerationCourses",
       "moderateCourse",
+      "listUsers",
+      "createUser",
+      "setUserRole",
+      "setUserStatus",
     ]);
     await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
-    await expect(httpApi.listUsers()).rejects.toBeInstanceOf(NotAvailableError);
+    await expect(httpApi.getAdminDashboard()).rejects.toBeInstanceOf(NotAvailableError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -560,6 +564,49 @@ describe("éditeur de cours", () => {
     const [row] = await httpApi.listInstructorCourses("u1");
     expect(row).toMatchObject({ completionRate: 25, revenue: 0, lessonCount: 3 });
     expect(row.course.reviewNote).toBe("Ajoutez un quiz");
+  });
+});
+
+describe("comptes (admin)", () => {
+  const row = (id: string) => ({
+    user: {
+      id,
+      email: `${id}@example.com`,
+      emailVerified: true,
+      firstName: "Inès",
+      lastName: "Moreau",
+      role: "learner",
+      status: "active",
+      bio: "",
+      location: "",
+      timezone: "Europe/Paris",
+      interests: [],
+      preferences: { courseUpdates: true, learningReminders: true, promotions: false, newsletter: false },
+      joinedAt: "2026-01-01T00:00:00Z",
+    },
+    enrollments: 2,
+    coursesOwned: 0,
+    lastActiveAt: "2026-12-12T08:00:00Z",
+  });
+
+  it("enchaîne les pages et garde la dernière activité", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ items: [row("u1")], nextCursor: "p2" }))
+      .mockResolvedValueOnce(json({ items: [row("u2")], nextCursor: null }));
+    const rows = await httpApi.listUsers();
+    expect(rows.map((r) => r.user.id)).toEqual(["u1", "u2"]);
+    expect(rows[0]).toMatchObject({ enrollments: 2, coursesOwned: 0 });
+    expect(rows[0].user.lastActiveAt).toBe("2026-12-12T08:00:00Z");
+    expect(new URL(fetchMock.mock.calls[1][0].url).searchParams.get("cursor")).toBe("p2");
+  });
+
+  it("suspend un compte par PATCH", async () => {
+    fetchMock.mockResolvedValueOnce(json({ ...row("u1"), user: { ...row("u1").user, status: "suspended" } }));
+    const user = await httpApi.setUserStatus("u1", "suspended");
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(request.method).toBe("PATCH");
+    expect(await request.json()).toEqual({ status: "suspended" });
+    expect(user.status).toBe("suspended");
   });
 });
 

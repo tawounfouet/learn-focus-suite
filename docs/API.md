@@ -766,16 +766,16 @@ Réponse 200 : utilisateurs actifs, nouveaux comptes, inscriptions, chiffre d'af
 
 ### `GET /admin/users`
 
-Paramètres : `q` (nom ou e-mail), `role`, `status`, pagination. Réponse 200 : `Page<{ user: Me sans csrfToken; enrollments: number; coursesOwned: number; lastActiveAt: string }>`.
+Paramètres : `q` (nom ou e-mail, sans tenir compte de la casse), `role`, `status`, `cursor`. Réponse 200 : `Page<{ user: Me sans csrfToken; enrollments: number; coursesOwned: number; lastActiveAt: string }>`, 50 par page, les comptes les plus récents d'abord ; les comptes anonymisés n'apparaissent pas. `enrollments` compte les inscriptions actives.
 
 ### `POST /admin/users`
 
 ```ts
 { firstName: string; lastName: string; email: string; role: Role }
-// Réponse 201 : l'utilisateur ; un e-mail d'invitation lui permet de choisir son mot de passe
+// Réponse 201 : la ligne de l'utilisateur (même forme que la liste) ; un e-mail d'invitation lui permet de choisir son mot de passe
 ```
 
-Erreurs : `conflict` (e-mail déjà utilisé).
+Le compte est créé sans mot de passe. L'invitation contient un lien `/reset-password?token=…` valable 7 jours ; choisir son mot de passe confirme aussi l'adresse. Passé ce délai, « Mot de passe oublié » envoie un nouveau lien. Erreurs : `conflict` (e-mail déjà utilisé).
 
 ### `PATCH /admin/users/{id}`
 
@@ -783,7 +783,7 @@ Erreurs : `conflict` (e-mail déjà utilisé).
 { role?: Role; status?: "active" | "suspended" }
 ```
 
-Changer le rôle ou suspendre **révoque immédiatement toutes les sessions** du compte. Erreurs : `last_admin` (dernier admin actif, ou l'admin lui-même).
+Changer le rôle ou suspendre **révoque immédiatement toutes les sessions** du compte ; réactiver remet aussi à zéro le verrouillage après échecs de connexion. Réponse 200 : la ligne de l'utilisateur. Journal d'audit : `user.create`, `user.role` (avant, après), `user.suspend`, `user.reactivate`. Erreurs : `last_admin` (dernier admin actif, ou l'admin lui-même), `not_found`.
 
 ### `GET /admin/moderation/courses`
 

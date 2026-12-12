@@ -140,7 +140,9 @@ async def revoke_user_sessions(
 # ---------- Jetons envoyés par e-mail ----------
 
 
-async def issue_email_token(db: AsyncSession, user: User, purpose: EmailTokenPurpose) -> str:
+async def issue_email_token(
+    db: AsyncSession, user: User, purpose: EmailTokenPurpose, *, ttl_seconds: int | None = None
+) -> str:
     """Crée un jeton à usage unique et invalide les précédents du même type."""
     now = utcnow()
     await db.execute(
@@ -149,7 +151,9 @@ async def issue_email_token(db: AsyncSession, user: User, purpose: EmailTokenPur
         .values(used_at=now)
     )
     settings = get_settings()
-    ttl = settings.verify_token_ttl if purpose is EmailTokenPurpose.VERIFY else settings.reset_token_ttl
+    ttl = ttl_seconds or (
+        settings.verify_token_ttl if purpose is EmailTokenPurpose.VERIFY else settings.reset_token_ttl
+    )
     token = new_token()
     db.add(
         EmailToken(
@@ -213,6 +217,29 @@ def reset_mail(user: User, token: str) -> Mail:
             f"{link}\n\n"
             "Ce lien est valable 1 heure. Si vous n'êtes pas à l'origine de cette demande, "
             "ignorez ce message : votre mot de passe actuel reste valable.\n\n"
+            "L'équipe LearnHub"
+        ),
+    )
+
+
+INVITATION_TTL = 7 * 24 * 3600
+
+
+def invitation_mail(user: User, token: str, invited_by: User) -> Mail:
+    """Compte créé par un admin : le lien sert à choisir son mot de passe (et confirme l'adresse)."""
+    link = f"{get_settings().frontend_url}/reset-password?token={token}"
+    return Mail(
+        to=user.email,
+        subject="Votre compte LearnHub est prêt",
+        tag="invitation",
+        action_label="Choisir mon mot de passe",
+        text=(
+            f"Bonjour {user.first_name},\n\n"
+            f"{invited_by.first_name} {invited_by.last_name} vous a créé un compte sur LearnHub. "
+            "Pour l'activer, choisissez votre mot de passe en ouvrant ce lien :\n\n"
+            f"{link}\n\n"
+            "Ce lien est valable 7 jours. Passé ce délai, utilisez « Mot de passe oublié » "
+            "sur la page de connexion.\n\n"
             "L'équipe LearnHub"
         ),
     )
