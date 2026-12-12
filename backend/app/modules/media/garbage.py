@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import Storage
-from app.modules.catalog.models import Course, Resource, Video
+from app.modules.catalog.models import Course, Lesson, Resource, Video
 from app.modules.identity.models import User
 from app.modules.media.models import StorageGarbage
 
@@ -38,7 +38,15 @@ async def _still_used(db: AsyncSession, keys: list[str]) -> set[str]:
         select(Resource.storage_key).where(Resource.storage_key.in_(keys)),
         select(Video.storage_key).where(Video.storage_key.in_(keys)),
     ).subquery()
-    return {k for k in await db.scalars(select(used.c.key)) if k}
+    found = {k for k in await db.scalars(select(used.c.key)) if k}
+    # Images du contenu des leçons (JSONB) : un cours dupliqué partage aussi ces fichiers.
+    for key in set(keys) - found:
+        in_lesson = await db.scalar(
+            select(Lesson.id).where(Lesson.content.contains([{"type": "image", "key": key}])).limit(1)
+        )
+        if in_lesson is not None:
+            found.add(key)
+    return found
 
 
 async def collect_garbage(db: AsyncSession, storage: Storage, now: datetime | None = None) -> int:

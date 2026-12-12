@@ -5,20 +5,18 @@ et un élément existant absent de la liste est supprimé. Les champs facultatif
 `content`, `quiz`, `resources`, `videoId`) laissés absents conservent leur valeur.
 """
 
-import json
 import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
+from app.modules.catalog.content import validate_blocks
 from app.modules.catalog.models import CATEGORIES, CourseLevel, LessonAccess, LessonType, ResourceKind
 from app.modules.catalog.schemas import CourseCardOut, CourseOut, PublicUserOut
 from app.modules.identity.schemas import CamelModel
 
 Text120 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
-BLOCK_TYPES = {"heading", "paragraph", "list", "code", "callout"}
-CONTENT_MAX_BYTES = 100_000
 
 
 class QuizQuestionIn(CamelModel):
@@ -54,7 +52,7 @@ class LessonIn(CamelModel):
     access: LessonAccess | None = None  # absent : inchangé (Inscrits pour une nouvelle leçon)
     duration_min: int = Field(ge=1, le=600)
     summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
-    content: list[dict[str, Any]] | None = Field(default=None, max_length=200)
+    content: list[dict[str, Any]] | None = None  # blocs : app.modules.catalog.content
     quiz: list[QuizQuestionIn] | None = Field(default=None, max_length=50)
     resources: list[ResourceIn] | None = Field(default=None, max_length=20)
     video_id: uuid.UUID | None = None
@@ -64,14 +62,7 @@ class LessonIn(CamelModel):
     @field_validator("content")
     @classmethod
     def _content_blocks(cls, blocks: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-        if blocks is None:
-            return None
-        for block in blocks:
-            if block.get("type") not in BLOCK_TYPES:
-                raise ValueError("Bloc de contenu inconnu.")
-        if len(json.dumps(blocks, ensure_ascii=False).encode()) > CONTENT_MAX_BYTES:
-            raise ValueError("Contenu trop long (100 Ko au plus).")
-        return blocks
+        return None if blocks is None else validate_blocks(blocks)
 
     @model_validator(mode="before")
     @classmethod

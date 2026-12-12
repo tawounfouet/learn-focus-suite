@@ -298,6 +298,61 @@ describe("rapports (admin)", () => {
   });
 });
 
+describe("Studio : leçon seule", () => {
+  const out = {
+    course: { id: "c1", slug: "docker", title: "Docker", status: "draft", updatedAt: "2026-12-12T10:00:00Z" },
+    module: { id: "m1", title: "Intro", position: 1 },
+    position: 2,
+    previousLessonId: "l1",
+    nextLessonId: null,
+    lesson: {
+      id: "l2",
+      title: "Images",
+      type: "reading",
+      access: "enrolled",
+      durationMin: 5,
+      summary: "",
+      content: [
+        { type: "image", key: "uploads/image/u/1/a.png", url: "https://r2/a.png", alt: "A", caption: "" },
+      ],
+      quiz: [{ id: "q1", prompt: "2 + 2 ?", options: ["3", "4"], answerIndex: 1, explanation: "" }],
+      resources: [{ id: "r1", name: "Fiche", kind: "pdf", url: null, hasFile: true }],
+      videoId: null,
+      video: null,
+    },
+  };
+
+  it("lit la leçon avec son contexte et enregistre images, quiz et ressources", async () => {
+    fetchMock.mockResolvedValueOnce(json(out)).mockResolvedValueOnce(json(out));
+    const lesson = await httpApi.getStudioLesson("l2", "ignoré");
+    expect(lesson).toMatchObject({ position: 2, previousLessonId: "l1", nextLessonId: null });
+    expect(lesson.lesson.quiz[0].answerIndex).toBe(1);
+
+    await httpApi.saveStudioLesson("l2", "ignoré", {
+      ...lesson.lesson,
+      content: [
+        { type: "image", key: "uploads/image/u/1/a.png", url: "https://r2/a.png", alt: "A", caption: "" },
+        { type: "image", uploadId: "up-9", url: "data:image/jpeg;base64,AA", alt: "B" },
+        { type: "paragraph", text: "**Fin**" },
+      ],
+      quiz: [
+        ...lesson.lesson.quiz,
+        { id: "new-1", prompt: "Nouvelle ?", options: ["a", "b"], answerIndex: 0, explanation: "" },
+      ],
+      videoId: null,
+    });
+    const body = await (fetchMock.mock.calls[1][0] as Request).json();
+    expect(body.content).toEqual([
+      { type: "image", alt: "A", caption: "", key: "uploads/image/u/1/a.png" }, // pas d'URL renvoyée
+      { type: "image", alt: "B", caption: "", uploadId: "up-9" },
+      { type: "paragraph", text: "**Fin**" },
+    ]);
+    expect(body.quiz.map((q: { id?: string }) => q.id)).toEqual(["q1", undefined]); // nouvelle question sans id
+    expect(body.resources).toEqual([{ id: "r1", name: "Fiche", kind: "pdf" }]);
+    expect(body.removeVideo).toBe(true);
+  });
+});
+
 describe("paiements", () => {
   it("ouvre le paiement et renvoie la page Stripe", async () => {
     fetchMock.mockResolvedValueOnce(
@@ -477,6 +532,8 @@ describe("erreurs et session", () => {
       "startCheckout",
       "listAdminPayments",
       "refundPayment",
+      "getStudioLesson",
+      "saveStudioLesson",
       "listInstructorStudents",
       "sendMessageToLearner",
       "getInstructorDashboard",

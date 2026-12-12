@@ -285,3 +285,48 @@
     box-shadow: var(--shadow-lg);
   }
 }
+
+/* ---------- Éditeur de leçon (Studio) ---------- */
+@layer components {
+  .lh-editor .lh-callout {
+    @apply my-4 rounded-lg border border-primary/30 bg-accent/50 px-4 py-1;
+  }
+  .lh-editor .lh-callout[data-variant="tip"] {
+    @apply border-success/40 bg-success/10;
+  }
+  .lh-editor .lh-callout[data-variant="warning"] {
+    @apply border-warning/50 bg-warning/10;
+  }
+  .lh-editor .lh-image {
+    @apply my-4 rounded-lg border border-border p-2;
+  }
+  .lh-editor .lh-image img {
+    @apply my-0 max-h-80 rounded-md;
+  }
+  .lh-editor .lh-image figcaption {
+    @apply text-sm text-muted-foreground;
+  }
+  .lh-editor .lh-image[data-missing-alt] {
+    @apply border-destructive;
+  }
+  .lh-editor .lh-image[data-missing-alt] figcaption {
+    @apply text-destructive-strong;
+  }
+  .lh-editor .lh-youtube {
+    @apply my-4 rounded-lg border border-dashed border-border bg-secondary/60 p-4 text-sm text-foreground;
+  }
+  .lh-editor .ProseMirror-selectednode {
+    @apply outline outline-2 outline-offset-2 outline-ring;
+  }
+  .lh-editor table td,
+  .lh-editor table th {
+    @apply border border-border px-2 align-top;
+  }
+  .lh-editor .selectedCell {
+    @apply bg-accent;
+  }
+  .lh-editor p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    @apply pointer-events-none float-left h-0 text-muted-foreground;
+  }
+}

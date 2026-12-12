@@ -1,6 +1,6 @@
 # Studio — administration des contenus d'apprentissage
 
-Statut : validé le 12 décembre 2026, décisions en section 11 (non commencé). Inspiration : l'administration de WordPress et de ses extensions LMS (LearnDash, Tutor LMS), adaptée à LearnHub.
+Statut : validé le 12 décembre 2026, décisions en section 11. Lot 1 livré le 12 décembre 2026. Inspiration : l'administration de WordPress et de ses extensions LMS (LearnDash, Tutor LMS), adaptée à LearnHub.
 
 ## 1. Objet
 
@@ -83,14 +83,14 @@ Modèle commun à Cours, Leçons, Médiathèque, Apprenants, Commentaires, Codes
 
 ### 4.4 Éditeur de leçon
 
-Une leçon s'ouvre dans son propre écran (`/studio/courses/:id/lessons/:lessonId`), avec le fil d'Ariane du cours et les boutons « Leçon précédente » et « Leçon suivante ».
+Une leçon s'ouvre dans son propre écran (`/studio/lessons/:lessonId`), avec le fil d'Ariane du cours et les boutons « Leçon précédente » et « Leçon suivante » (qui enregistrent d'abord).
 
-- **Éditeur de blocs** : insertion par « + » ou par la commande « / », déplacement, duplication, suppression, annulation et rétablissement. Blocs :
+- **Éditeur de blocs** : insertion depuis la barre d'outils (motif ARIA « toolbar » : un arrêt de tabulation, puis les flèches), annulation et rétablissement. La commande « / » et le glisser-déposer des blocs restent à faire. Blocs :
   - existants : titre (niveaux 2 et 3), paragraphe, liste (à puces ou numérotée), code (avec langage), encadré (info, astuce, attention) ;
-  - nouveaux : image (médiathèque, texte alternatif **obligatoire**), citation, tableau simple, séparateur, vidéo intégrée (YouTube ou vidéo de la leçon), fichier (lien vers une ressource).
-  - Mise en forme dans le texte : gras, italique, code, lien. Le texte est stocké en balisage restreint, nettoyé côté API (liste blanche) ; jamais de HTML libre.
+  - nouveaux : image (déposée depuis l'éditeur en attendant la médiathèque ; texte alternatif **obligatoire**), citation, tableau simple, séparateur, vidéo YouTube (chargée au clic chez l'apprenant). Le bloc « fichier » est abandonné : les ressources ont déjà leur onglet.
+  - Mise en forme dans le texte : gras, italique, code, lien. Le texte est stocké en balisage restreint (`**gras**`, `*italique*`, `` `code` ``, `[lien](https://…)`), validé côté API (liens https et mailto seulement) et affiché en éléments React ; jamais de HTML stocké.
 - **Panneau latéral** : type, durée, accès (aperçu gratuit ou inscrits), vidéo, ressources, résumé.
-- **Quiz** (leçons de type quiz) : questions à choix unique, 2 à 6 réponses, bonne réponse, explication, ordre en glisser-déposer, seuil de réussite ; aperçu tel que l'apprenant le verra.
+- **Quiz** (leçons de type quiz) : questions à choix unique, 2 à 6 réponses, bonne réponse, explication, ordre par boutons « Monter » et « Descendre » ; seuil de réussite fixe (70 %) ; introduction facultative au-dessus des questions ; aperçu tel que l'apprenant le verra.
 - **Aperçu** : la leçon rendue par le lecteur réel (`LessonPlayer`), dans un nouvel onglet, avec le bandeau « Aperçu — non publié ».
 
 ### 4.5 Médiathèque
@@ -189,7 +189,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 
 ## 8. Choix techniques
 
-- **Éditeur de blocs** : TipTap (cœur sous licence MIT, sur ProseMirror), configuré avec nos seuls types de blocs et de mise en forme, et converti vers notre format JSON à l'enregistrement. Le front et l'API valident le même schéma (Pydantic d'un côté, Zod de l'autre, testés sur les mêmes exemples). Le lot 1 commence par un essai d'une demi-journée : utilisation au clavier et annonces au lecteur d'écran. En cas d'échec, repli sur un éditeur de blocs fait main (un formulaire par bloc).
+- **Éditeur de blocs** : TipTap 3 (cœur sous licence MIT, sur ProseMirror), configuré avec nos seuls types de blocs et de mise en forme, et converti vers notre format JSON à l'enregistrement (`src/lib/content/tiptap.ts`, aller-retour testé sur tous les types). Essai du 12 décembre 2026 : saisie et raccourcis au clavier, structure annoncée au lecteur d'écran (zone de texte, titres, listes, gras), aucune violation axe ; environ 150 Ko compressés, chargés seulement dans l'éditeur. Tab quitte l'éditeur (pas de liste imbriquée, pas de Tab dans les tableaux) : aucun piège au clavier.
 - **Glisser-déposer** : dnd-kit, qui prend en charge le clavier et les annonces au lecteur d'écran.
 - **Listes** : TanStack Table pour la sélection, les colonnes, le tri et les options d'écran, avec les composants existants (shadcn/ui).
 - **Nettoyage du texte riche** : liste blanche côté API (`nh3`), jamais de HTML libre stocké.
@@ -199,7 +199,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 
 | Lot | Contenu | Estimation | Quand |
 | --- | --- | --- | --- |
-| 1. Éditeur de leçon | Essai TipTap, écran de leçon, éditeur de blocs (blocs existants et nouveaux), constructeur de quiz, aperçu, API leçon seule, sauvegarde automatique | 6 jours | v1, d'abord |
+| 1. Éditeur de leçon | Essai TipTap, écran de leçon, éditeur de blocs (blocs existants et nouveaux), constructeur de quiz, aperçu, API leçon seule, sauvegarde automatique | 6 jours | **livré** |
 | 2. Coquille du Studio et listes | Barre latérale, recherche globale, listes à onglets et actions groupées (cours, leçons), options de l'écran, redirections depuis `/instructor` et `/admin`, édition d'un cours par un admin | 4 jours | v1 |
 | 3. Programme et panneau Publier | Glisser-déposer des modules et leçons, planification, corbeille, aperçu du cours | 3 jours | v1 |
 | — | **Recette du J4** (comptes à fournir), avec le socle du back-office SQLAdmin (`docs/BACKOFFICE.md`) | — | après le lot 3 |

@@ -13,7 +13,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Eye, ImagePlus, Info, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, ImagePlus, Info, PenLine, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -549,6 +549,7 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
                   errors={errors}
                   onMove={(to) => modules.move(mi, to)}
                   onRemove={() => setModuleToDelete(mi)}
+                  courseDirty={isDirty}
                 />
               ))}
             </ol>
@@ -719,9 +720,20 @@ interface ModuleEditorProps {
   errors: FieldErrors<FormValues>;
   onMove: (to: number) => void;
   onRemove: () => void;
+  /** Programme modifié et non enregistré : le contenu d'une leçon ne s'ouvre qu'après. */
+  courseDirty: boolean;
 }
 
-function ModuleEditor({ index, count, control, register, errors, onMove, onRemove }: ModuleEditorProps) {
+function ModuleEditor({
+  index,
+  count,
+  control,
+  register,
+  errors,
+  onMove,
+  onRemove,
+  courseDirty,
+}: ModuleEditorProps) {
   const lessons = useFieldArray({ control, name: `modules.${index}.lessons` });
   const moduleErrors = errors.modules?.[index];
   const moduleLabel = `module ${index + 1}`;
@@ -839,6 +851,27 @@ function ModuleEditor({ index, count, control, register, errors, onMove, onRemov
                   name={`modules.${index}.lessons.${li}`}
                   lessonLabel={lessonLabel}
                 />
+                {lessonValues?.[li]?.id ? (
+                  <Link
+                    to={`/studio/lessons/${lessonValues[li].id}`}
+                    className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                    onClick={(e) => {
+                      if (courseDirty) {
+                        e.preventDefault();
+                        toast.info("Enregistrez d'abord le cours", {
+                          description: "Le programme a des modifications non enregistrées.",
+                        });
+                      }
+                    }}
+                  >
+                    <PenLine className="h-4 w-4" aria-hidden="true" />
+                    Modifier le contenu<span className="sr-only"> de la {lessonLabel}</span>
+                  </Link>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Enregistrez le cours pour rédiger le contenu de cette leçon.
+                  </p>
+                )}
               </div>
               <div className="flex gap-2">
                 <div className="w-32">

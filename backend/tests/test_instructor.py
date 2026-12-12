@@ -231,7 +231,7 @@ async def test_lesson_details_quiz_and_resources(client: httpx.AsyncClient) -> N
     saved = (await client.put(f"/api/v1/instructor/courses/{course_id}", json=body, headers=headers)).json()
     welcome, quiz = saved["modules"][0]["lessons"]
     assert welcome["summary"] == "Présentation"
-    assert welcome["content"][1] == {"type": "list", "items": ["a", "b"]}
+    assert welcome["content"][1] == {"type": "list", "items": ["a", "b"], "ordered": False}  # normalisé
     assert welcome["resources"][0]["url"] == "https://docs.docker.com"
     assert quiz["quiz"][0]["id"] == question_id
     assert len(quiz["quiz"]) == 2

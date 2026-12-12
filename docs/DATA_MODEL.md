@@ -231,7 +231,7 @@ Les 8 catégories de cours de la maquette (`Data Science`, `Développement web`,
 | `access` | `lesson_access` | non | `enrolled` | `public` = lisible sans compte |
 | `duration_min` | `integer` | non | | `CHECK (duration_min > 0)` |
 | `summary` | `text` | non | `''` | |
-| `content` | `jsonb` | non | `[]` | Blocs `heading`, `paragraph`, `list`, `code`, `callout`, validés par Pydantic |
+| `content` | `jsonb` | non | `[]` | Blocs `heading`, `paragraph`, `list`, `code`, `callout`, `quote`, `divider`, `table`, `image` (clé du stockage), `embed` (YouTube), validés par Pydantic (`catalog/content.py`) ; texte au balisage restreint |
 | `video_id` | `uuid` | oui | | → `videos.id`, `ON DELETE SET NULL` ; unique |
 | `position` | `integer` | non | | Ordre dans le module |
 
@@ -472,7 +472,7 @@ Une tâche quotidienne supprime de R2 et de la table les dépôts restés `pendi
 | `key` | `text` | non | Clé primaire : fichier remplacé ou retiré (photo, couverture, ressource) |
 | `discarded_at` | `timestamptz` | non | `now()`, indexé |
 
-Écrite dans la transaction qui retire le fichier. La tâche de nuit efface du stockage les fichiers notés depuis plus de 24 h (durée des URL signées des images), sauf ceux encore référencés par `users.avatar_key`, `courses.cover_key`, `resources.storage_key` ou `videos.storage_key` (un cours dupliqué partage les fichiers de l'original) ; un échec laisse la ligne pour la nuit suivante.
+Écrite dans la transaction qui retire le fichier. La tâche de nuit efface du stockage les fichiers notés depuis plus de 24 h (durée des URL signées des images), sauf ceux encore référencés par `users.avatar_key`, `courses.cover_key`, `resources.storage_key`, `videos.storage_key` ou une image du contenu d'une leçon (un cours dupliqué partage les fichiers de l'original) ; un échec laisse la ligne pour la nuit suivante.
 
 ---
 

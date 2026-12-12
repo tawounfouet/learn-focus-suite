@@ -48,12 +48,36 @@ export type LessonType = "video" | "reading" | "quiz" | "exercise";
 /** Leçon consultable sans inscription (aperçu gratuit) ou réservée aux inscrits. */
 export type LessonAccess = "public" | "enrolled";
 
+/**
+ * Bloc de contenu d'une leçon. Le texte accepte un balisage restreint, sans HTML : **gras**,
+ * *italique*, `code` et [lien](https://…) (voir `lib/inline.ts`).
+ */
 export type ContentBlock =
-  | { type: "heading"; text: string }
+  | { type: "heading"; text: string; level?: 2 | 3 }
   | { type: "paragraph"; text: string }
-  | { type: "list"; items: string[] }
+  | { type: "list"; items: string[]; ordered?: boolean }
   | { type: "code"; language: string; code: string }
-  | { type: "callout"; text: string };
+  | { type: "callout"; text: string; variant?: CalloutVariant }
+  | { type: "quote"; text: string }
+  | { type: "divider" }
+  | { type: "table"; header?: boolean; rows: string[][] }
+  | ImageBlock
+  | { type: "embed"; provider: "youtube"; videoId: string };
+
+export type CalloutVariant = "info" | "tip" | "warning";
+
+/**
+ * Image du contenu. À la lecture : `url` (signée en mode réel). À l'écriture en mode réel : `key`
+ * pour garder une image de la leçon, ou `uploadId` pour un fichier qui vient d'être déposé.
+ */
+export interface ImageBlock {
+  type: "image";
+  alt: string;
+  caption?: string;
+  url?: string;
+  key?: string;
+  uploadId?: string;
+}
 
 export interface QuizQuestion {
   id: string;

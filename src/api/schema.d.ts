@@ -1020,6 +1020,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/studio/lessons/{lesson_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Lesson */
+    get: operations["get_lesson_api_v1_studio_lessons__lesson_id__get"];
+    /**
+     * Update Lesson
+     * @description Enregistre la leçon (titre, type, accès, durée, résumé, contenu, quiz, ressources, vidéo).
+     *     Les champs absents gardent leur valeur ; `id` est ignoré.
+     */
+    put: operations["update_lesson_api_v1_studio_lessons__lesson_id__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2811,6 +2833,52 @@ export interface components {
       /** Email */
       email: string;
     };
+    /** StudioCourseRef */
+    StudioCourseRef: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
+      status: components["schemas"]["CourseStatus"];
+      /**
+       * Updatedat
+       * Format: date-time
+       */
+      updatedAt: string;
+    };
+    /**
+     * StudioLessonOut
+     * @description Leçon complète pour l'éditeur : contenu (images avec clé et URL signée), quiz avec les bonnes
+     *     réponses, ressources, vidéo ; et son contexte dans le programme.
+     */
+    StudioLessonOut: {
+      course: components["schemas"]["StudioCourseRef"];
+      module: components["schemas"]["StudioModuleRef"];
+      lesson: components["schemas"]["LessonDraftOut"];
+      /** Position */
+      position: number;
+      /** Previouslessonid */
+      previousLessonId: string | null;
+      /** Nextlessonid */
+      nextLessonId: string | null;
+    };
+    /** StudioModuleRef */
+    StudioModuleRef: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      /** Position */
+      position: number;
+    };
     /** TokenIn */
     TokenIn: {
       /** Token */
@@ -2822,7 +2890,7 @@ export interface components {
        * Purpose
        * @enum {string}
        */
-      purpose: "avatar" | "cover" | "resource" | "video";
+      purpose: "avatar" | "cover" | "image" | "resource" | "video";
       /** Contenttype */
       contentType: string;
       /** Sizebytes */
@@ -5011,6 +5079,72 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AdminPaymentOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_lesson_api_v1_studio_lessons__lesson_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudioLessonOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_lesson_api_v1_studio_lessons__lesson_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lesson_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LessonIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudioLessonOut"];
         };
       };
       /** @description Validation Error */

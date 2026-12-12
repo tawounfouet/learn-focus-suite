@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ApiError, not_found, validation_error
 from app.core.ids import new_id
 from app.core.storage import media_url
+from app.modules.catalog.content import signed_content
 from app.modules.catalog.models import (
     Course,
     CourseStatus,
@@ -214,7 +215,7 @@ async def get_lesson(
         access=lesson.access,
         duration_min=lesson.duration_min,
         summary=lesson.summary,
-        content=lesson.content,
+        content=signed_content(lesson.content),
         quiz=[QuizQuestionOut(id=q.id, prompt=q.prompt, options=q.options) for q in questions],
         resources=[
             ResourceOut(id=r.id, name=r.name, kind=r.kind, url=url, size_bytes=r.size_bytes)

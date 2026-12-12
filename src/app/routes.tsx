@@ -22,6 +22,8 @@ const NotFound = lazy(() => import("@/pages/NotFound"));
 const InstructorDashboard = lazy(() => import("@/pages/instructor/Dashboard"));
 const InstructorCourses = lazy(() => import("@/pages/instructor/Courses"));
 const CourseEditor = lazy(() => import("@/pages/instructor/CourseEditor"));
+const LessonEditor = lazy(() => import("@/pages/studio/LessonEditor"));
+const LessonPreview = lazy(() => import("@/pages/studio/LessonPreview"));
 const Students = lazy(() => import("@/pages/instructor/Students"));
 const Analytics = lazy(() => import("@/pages/instructor/Analytics"));
 const AdminDashboard = lazy(() => import("@/pages/admin/Dashboard"));
@@ -73,6 +75,11 @@ export const routes: RouteObject[] = [
   // Vérification publique d'un certificat : sans compte, dans les deux modes.
   { path: "/verify/:code", element: standalone(<VerifyCertificate />) },
   {
+    // Aperçu d'une leçon du Studio : pleine page, réservé au formateur.
+    path: "/studio/lessons/:lessonId/preview",
+    element: standalone(signedIn(guard("instructor", <LessonPreview />))),
+  },
+  {
     // Le lecteur de leçon a sa propre mise en page plein écran ; ouvert aux visiteurs.
     path: "/courses/:courseId/learn/:lessonId",
     element: standalone(visitorAllowed(<LessonPlayer />)),
@@ -95,6 +102,7 @@ export const routes: RouteObject[] = [
       { path: "instructor/courses", element: guard("instructor", <InstructorCourses />) },
       { path: "instructor/courses/new", element: guard("instructor", <CourseEditor />) },
       { path: "instructor/courses/:courseId/edit", element: guard("instructor", <CourseEditor />) },
+      { path: "studio/lessons/:lessonId", element: guard("instructor", <LessonEditor />) },
       { path: "instructor/students", element: guard("instructor", <Students />) },
       { path: "instructor/analytics", element: guard("instructor", <Analytics />) },
 
