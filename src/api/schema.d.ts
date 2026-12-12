@@ -741,6 +741,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/instructor/videos": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Video */
+    post: operations["create_video_api_v1_instructor_videos_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/admin/moderation/courses": {
     parameters: {
       query?: never;
@@ -889,6 +906,40 @@ export interface paths {
     get: operations["admin_reports_api_v1_admin_reports_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/uploads": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Upload */
+    post: operations["create_upload_api_v1_uploads_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/uploads/{upload_id}/complete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Complete Upload */
+    post: operations["complete_upload_api_v1_uploads__upload_id__complete_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1170,6 +1221,26 @@ export interface components {
       /** Nextcursor */
       nextCursor: string | null;
     };
+    /** CompleteIn */
+    CompleteIn: {
+      /** Parts */
+      parts?: components["schemas"]["PartIn"][] | null;
+    };
+    /** CompleteOut */
+    CompleteOut: {
+      /**
+       * Uploadid
+       * Format: uuid
+       */
+      uploadId: string;
+      /**
+       * Status
+       * @constant
+       */
+      status: "ready";
+      /** Sizebytes */
+      sizeBytes: number;
+    };
     /** CompletionIn */
     CompletionIn: {
       /** Completed */
@@ -1263,6 +1334,8 @@ export interface components {
       objectives?: string[];
       /** Pricecents */
       priceCents?: number | null;
+      /** Coveruploadid */
+      coverUploadId?: string | null;
       /** Modules */
       modules: components["schemas"]["ModuleIn"][];
     };
@@ -1732,6 +1805,7 @@ export interface components {
       resources: components["schemas"]["app__modules__instructor__schemas__ResourceOut"][];
       /** Videoid */
       videoId?: string | null;
+      video?: components["schemas"]["app__modules__instructor__schemas__LessonVideoOut"] | null;
     };
     /** LessonIn */
     LessonIn: {
@@ -1801,7 +1875,7 @@ export interface components {
       quiz: components["schemas"]["app__modules__learning__schemas__QuizQuestionOut"][];
       /** Resources */
       resources: components["schemas"]["app__modules__learning__schemas__ResourceOut"][];
-      video?: components["schemas"]["LessonVideoOut"] | null;
+      video?: components["schemas"]["app__modules__learning__schemas__LessonVideoOut"] | null;
       /** Prevlessonid */
       prevLessonId?: string | null;
       /** Nextlessonid */
@@ -1831,12 +1905,6 @@ export interface components {
      * @enum {string}
      */
     LessonType: "video" | "reading" | "quiz" | "exercise";
-    /** LessonVideoOut */
-    LessonVideoOut: {
-      tier: components["schemas"]["VideoTier"];
-      /** Durations */
-      durationS?: number | null;
-    };
     /** LoginIn */
     LoginIn: {
       /**
@@ -1977,6 +2045,13 @@ export interface components {
       /** Hours */
       hours: number;
     };
+    /** MultipartOut */
+    MultipartOut: {
+      /** Partsize */
+      partSize: number;
+      /** Parturls */
+      partUrls: string[];
+    };
     /** NewUserIn */
     NewUserIn: {
       /** Firstname */
@@ -2024,6 +2099,13 @@ export interface components {
       nextCursor: string | null;
       /** Unreadcount */
       unreadCount: number;
+    };
+    /** PartIn */
+    PartIn: {
+      /** Partnumber */
+      partNumber: number;
+      /** Etag */
+      etag: string;
     };
     /** PasswordForgotIn */
     PasswordForgotIn: {
@@ -2122,6 +2204,8 @@ export interface components {
       interests?: string[] | null;
       /** Timezone */
       timezone?: string | null;
+      /** Avataruploadid */
+      avatarUploadId?: string | null;
     };
     /** PublicPlaybackOut */
     PublicPlaybackOut: {
@@ -2309,6 +2393,8 @@ export interface components {
       kind: components["schemas"]["ResourceKind"];
       /** Url */
       url?: string | null;
+      /** Uploadid */
+      uploadId?: string | null;
     };
     /**
      * ResourceKind
@@ -2480,6 +2566,31 @@ export interface components {
       /** Token */
       token: string;
     };
+    /** UploadIn */
+    UploadIn: {
+      /**
+       * Purpose
+       * @enum {string}
+       */
+      purpose: "avatar" | "cover" | "resource" | "video";
+      /** Contenttype */
+      contentType: string;
+      /** Sizebytes */
+      sizeBytes: number;
+      /** Filename */
+      fileName: string;
+    };
+    /** UploadOut */
+    UploadOut: {
+      /**
+       * Uploadid
+       * Format: uuid
+       */
+      uploadId: string;
+      /** Url */
+      url?: string | null;
+      multipart?: components["schemas"]["MultipartOut"] | null;
+    };
     /** UserPatchIn */
     UserPatchIn: {
       role?: components["schemas"]["UserRole"] | null;
@@ -2509,6 +2620,46 @@ export interface components {
       ctx?: Record<string, never>;
     };
     /**
+     * VideoIn
+     * @description Vidéo déposée (POST /uploads, usage « video »). Public : l'équipe LearnHub la publiera sur
+     *     YouTube et l'admin renseignera son identifiant en modération.
+     */
+    VideoIn: {
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: "enrolled" | "public";
+      /**
+       * Uploadid
+       * Format: uuid
+       */
+      uploadId: string;
+      /**
+       * Publishtoyoutube
+       * @default false
+       */
+      publishToYoutube?: boolean;
+    };
+    /** VideoOut */
+    VideoOut: {
+      /**
+       * Videoid
+       * Format: uuid
+       */
+      videoId: string;
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: "public" | "enrolled" | "protected";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "uploading" | "processing" | "awaiting_youtube" | "ready" | "failed";
+    };
+    /**
      * VideoTier
      * @enum {string}
      */
@@ -2522,6 +2673,26 @@ export interface components {
       videoId: string;
       /** Youtubeid */
       youtubeId: string;
+    };
+    /** LessonVideoOut */
+    app__modules__instructor__schemas__LessonVideoOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: "public" | "enrolled" | "protected";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "uploading" | "processing" | "awaiting_youtube" | "ready" | "failed";
+      /** Youtubeid */
+      youtubeId?: string | null;
     };
     /** QuizQuestionOut */
     app__modules__instructor__schemas__QuizQuestionOut: {
@@ -2553,6 +2724,12 @@ export interface components {
       url?: string | null;
       /** Hasfile */
       hasFile: boolean;
+    };
+    /** LessonVideoOut */
+    app__modules__learning__schemas__LessonVideoOut: {
+      tier: components["schemas"]["VideoTier"];
+      /** Durations */
+      durationS?: number | null;
     };
     /**
      * QuizQuestionOut
@@ -4050,6 +4227,39 @@ export interface operations {
       };
     };
   };
+  create_video_api_v1_instructor_videos_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VideoIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["VideoOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   moderation_courses_api_v1_admin_moderation_courses_get: {
     parameters: {
       query?: never;
@@ -4347,6 +4557,74 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AdminReportsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_upload_api_v1_uploads_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UploadIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UploadOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  complete_upload_api_v1_uploads__upload_id__complete_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        upload_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CompleteIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CompleteOut"];
         };
       };
       /** @description Validation Error */

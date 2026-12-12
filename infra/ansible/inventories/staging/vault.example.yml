@@ -21,6 +21,11 @@ vault_mail_from: LearnHub <no-reply@example.com>
 # Mot de passe des comptes de démonstration (seed).
 vault_seed_password: <mot de passe>
 
+# Médias (photos, couvertures, ressources, vidéos), obligatoire : jeton R2 « Object Read & Write »
+# limité au compartiment learnhub-staging-media (identifiant et secret S3).
+vault_r2_media_access_key_id: <identifiant de la clé S3>
+vault_r2_media_secret_access_key: <secret de la clé S3>
+
 # Friendly Captcha, obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
 vault_captcha_api_key: <clé>
 vault_captcha_sitekey: <clé du site>

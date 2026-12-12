@@ -242,6 +242,8 @@ class Resource(Base):
 
 
 class MediaUpload(Base):
+    """Dépôt d'un fichier par URL pré-signée : `pending` à la création, `ready` après vérification."""
+
     __tablename__ = "media_uploads"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
@@ -253,3 +255,13 @@ class MediaUpload(Base):
         pg_enum(UploadStatus, "upload_status"), server_default=UploadStatus.PENDING.value
     )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Usage du fichier (avatar, couverture, ressource, vidéo), nom d'origine et, pour un dépôt en
+    # plusieurs parties, l'identifiant S3 nécessaire pour le terminer ou l'abandonner.
+    purpose: Mapped[str] = mapped_column(Text, server_default="resource")
+    file_name: Mapped[str] = mapped_column(Text, server_default="")
+    multipart_upload_id: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        CheckConstraint("purpose IN ('avatar', 'cover', 'resource', 'video')", name="purpose_known"),
+        Index("ix_media_uploads_pending", "created_at", postgresql_where=text("status = 'pending'")),
+    )

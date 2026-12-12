@@ -94,8 +94,9 @@ Format RFC 9457 (`application/problem+json`) :
 | `last_admin` | 409 | Rétrograder, suspendre ou supprimer le dernier admin actif |
 | `validation_error` | 422 | Corps ou paramètres invalides, détail par champ |
 | `withdrawal_waiver_required` | 422 | Paiement sans renonciation au délai de rétractation |
-| `unsupported_media` | 422 | Type ou taille de fichier refusé |
+| `unsupported_media` | 415 | Type ou taille de fichier refusé |
 | `rate_limited` | 429 | Limite de débit dépassée (en-tête `Retry-After`) |
+| `storage_unavailable` | 503 | Stockage des médias non configuré (développement sans s3rver) |
 
 ### Limites de débit
 
@@ -708,7 +709,9 @@ Réponse 202 : notification in-app (message abrégé à 300 caractères) et e-ma
 | `resource` | PDF, ZIP | 50 Mo |
 | `video` | MP4 (H.264) | 4 Go |
 
-Erreurs : `unsupported_media`.
+Seule la photo de profil est ouverte à tous ; les autres usages demandent le rôle formateur ou admin (`forbidden`). Le dépôt simple signe le type et la taille annoncés : le PUT doit porter le même `Content-Type`. En plusieurs parties (parts de 64 Mo, URL valables 6 h), le navigateur garde l'en-tête `ETag` de chaque part (le compartiment l'expose par CORS). Un dépôt non finalisé est supprimé après 24 h par la purge nocturne. Limite : 60 dépôts par heure. Erreurs : `unsupported_media`, `forbidden`, `storage_unavailable`, `rate_limited`.
+
+Un dépôt prêt s'utilise une fois, par son `uploadId` : `avatarUploadId` dans `PATCH /me` (`null` retire la photo), `coverUploadId` dans le brouillon d'un cours (`null` : couverture par défaut), `uploadId` d'une ressource de leçon (son type doit correspondre au fichier), ou `POST /instructor/videos`. Un dépôt d'un autre usage ou d'un autre utilisateur est refusé (`validation_error`).
 
 ### `POST /uploads/{id}/complete`
 
@@ -716,10 +719,10 @@ Erreurs : `unsupported_media`.
 // Requête (dépôt en plusieurs parties uniquement)
 { parts?: { partNumber: number; etag: string }[] }
 // Réponse 200
-{ uploadId: string; status: "ready" }
+{ uploadId: string; status: "ready"; sizeBytes: number }
 ```
 
-Vérifie le type réel du fichier (signature, pas l'extension) et sa taille. Erreurs : `unsupported_media` (le fichier est supprimé de R2).
+Vérifie le type réel du fichier (signature, pas l'extension) et sa taille. Idempotent une fois prêt. Erreurs : `not_found` (dépôt d'un autre utilisateur), `validation_error` (fichier absent du stockage), `unsupported_media` (le fichier est supprimé, le dépôt est à recommencer).
 
 ### `POST /instructor/videos`
 
@@ -731,11 +734,12 @@ Enregistre une vidéo et renvoie son `videoId`, à placer ensuite sur une leçon
 | { tier: "public"; uploadId: string; publishToYoutube: true }        // l'équipe LearnHub la publiera
 | { tier: "protected"; fileName: string; sizeBytes: number }          // v1.1
 // Réponse 201
-{ videoId: string; status: "ready" | "awaiting_youtube" | "uploading";
+{ videoId: string; tier: "enrolled" | "public" | "protected";
+  status: "ready" | "awaiting_youtube" | "uploading";
   tusUpload?: { endpoint: string; headers: Record<string, string> } }   // v1.1 : dépôt direct chez Bunny
 ```
 
-Seul un admin renseigne l'identifiant YouTube, pendant la modération (section 5).
+Seul un admin renseigne l'identifiant YouTube, pendant la modération (section 5). La vidéo se place sur une leçon par `videoId` dans le brouillon du cours (absent : inchangée, `null` : retirée) ; le brouillon renvoie `video: { tier, status, youtubeId? }` pour chaque leçon.
 
 ### `POST /webhooks/bunny` (v1.1)
 

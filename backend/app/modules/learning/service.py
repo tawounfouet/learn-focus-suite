@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError, not_found, validation_error
 from app.core.ids import new_id
+from app.core.storage import media_url
 from app.modules.catalog.models import (
     Course,
     CourseStatus,
@@ -179,13 +180,11 @@ async def _check_access(
 
 
 def _resource_url(resource: Resource) -> str | None:
+    """Lien externe, fichier statique (démonstration) ou fichier déposé : URL pré-signée de 2 h,
+    téléchargé sous son nom."""
     if resource.url:
         return resource.url
-    # Fichier statique servi par le front (démonstration). Les fichiers déposés dans R2 auront une
-    # URL pré-signée au jalon J4.
-    if resource.storage_key and resource.storage_key.startswith("/"):
-        return resource.storage_key
-    return None
+    return media_url(resource.storage_key, PLAYBACK_TTL, download_name=resource.name)
 
 
 async def get_lesson(
@@ -247,10 +246,10 @@ async def playback(
         raise ApiError("forbidden", 403, "Inscrivez-vous au cours pour voir cette vidéo.")
     if video.tier is VideoTier.PUBLIC and video.youtube_id:
         return PublicPlaybackOut(tier="public", youtube_id=video.youtube_id)
-    if video.tier is VideoTier.ENROLLED and video.storage_key and video.storage_key.startswith("/"):
-        # Vidéo de démonstration servie par le front ; URL R2 pré-signée au jalon J4.
-        return EnrolledPlaybackOut(tier="enrolled", url=video.storage_key, expires_at=utcnow() + PLAYBACK_TTL)
-    # R2 (jalon J4) et vidéos protégées Bunny (v1.1) : pas encore lisibles.
+    if video.tier is VideoTier.ENROLLED and (url := media_url(video.storage_key, PLAYBACK_TTL)):
+        # Fichier statique (démonstration) ou URL pré-signée de 2 h.
+        return EnrolledPlaybackOut(tier="enrolled", url=url, expires_at=utcnow() + PLAYBACK_TTL)
+    # Vidéo publique pas encore publiée sur YouTube, ou protégée (Bunny, v1.1) : pas encore lisible.
     raise not_found("Vidéo")
 
 

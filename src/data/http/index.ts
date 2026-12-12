@@ -42,6 +42,7 @@ import type {
   UserStatus,
 } from "@/domain/types";
 import { NotAvailableError } from "@/lib/errors";
+import { dataUrlToBlob, extensionFor, uploadFile } from "./uploads";
 import { client, setCsrfToken, unwrap, type Schemas } from "./client";
 
 // Adaptateur HTTP : mêmes signatures que la couche de démo (`src/data/api.ts`), pour que les écrans
@@ -135,6 +136,7 @@ export function toUser(me: Schemas["MeOut"] | Schemas["ProfileOut"]): User {
     location: me.location,
     interests: me.interests,
     preferences: me.preferences,
+    avatarDataUrl: me.avatarUrl ?? undefined,
   };
 }
 
@@ -231,9 +233,13 @@ async function getUser(): Promise<User> {
   return toUser(await fetchMe());
 }
 
+/** Photo : une nouvelle image (data URL) est déposée ; null la retire ; l'URL actuelle ne change rien. */
 async function updateProfile(_userId: string, input: ProfileInput): Promise<User> {
-  if (input.avatarDataUrl) {
-    throw new NotAvailableError("La photo de profil");
+  let avatarUploadId: string | null | undefined;
+  if (input.avatarDataUrl === null) avatarUploadId = null;
+  else if (input.avatarDataUrl?.startsWith("data:")) {
+    const blob = dataUrlToBlob(input.avatarDataUrl);
+    avatarUploadId = await uploadFile(blob, "avatar", `photo.${extensionFor(blob.type)}`);
   }
   const me = await unwrap(
     client.PATCH("/api/v1/me", {
@@ -243,6 +249,7 @@ async function updateProfile(_userId: string, input: ProfileInput): Promise<User
         location: input.location,
         bio: input.bio,
         interests: Array.from(new Set(input.interests.map((i) => i.trim()).filter(Boolean))),
+        ...(avatarUploadId !== undefined ? { avatarUploadId } : {}),
       },
     }),
   );
@@ -471,7 +478,16 @@ async function getCourseDraft(courseId: string, _instructorId: string) {
     modules: d.modules.map((m) => ({
       id: m.id,
       title: m.title,
-      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, type: l.type, durationMin: l.durationMin })),
+      lessons: m.lessons.map((l) => ({
+        id: l.id,
+        title: l.title,
+        type: l.type,
+        durationMin: l.durationMin,
+        videoId: l.videoId ?? null,
+        video: l.video
+          ? { tier: l.video.tier, status: l.video.status, youtubeId: l.video.youtubeId ?? undefined }
+          : null,
+      })),
     })),
   };
 }
@@ -479,6 +495,13 @@ async function getCourseDraft(courseId: string, _instructorId: string) {
 /** Enregistre le cours (les contenus détaillés des leçons existantes sont conservés), puis le soumet
  * à la modération si le formateur l'a demandé. */
 async function saveCourse(_instructorId: string, draft: CourseDraft): Promise<Course> {
+  // Couverture : nouvelle image (data URL) déposée ; chaîne vide = couverture par défaut.
+  let coverUploadId: string | null | undefined;
+  if (draft.coverUrl === "") coverUploadId = null;
+  else if (draft.coverUrl.startsWith("data:")) {
+    const blob = dataUrlToBlob(draft.coverUrl);
+    coverUploadId = await uploadFile(blob, "cover", `couverture.${extensionFor(blob.type)}`);
+  }
   const body = {
     title: draft.title,
     subtitle: draft.subtitle,
@@ -488,10 +511,18 @@ async function saveCourse(_instructorId: string, draft: CourseDraft): Promise<Co
     tags: draft.tags,
     objectives: draft.objectives,
     priceCents: draft.priceEur ? Math.round(draft.priceEur * 100) : null,
+    ...(coverUploadId !== undefined ? { coverUploadId } : {}),
     modules: draft.modules.map((m) => ({
       id: m.id,
       title: m.title,
-      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, type: l.type, durationMin: l.durationMin })),
+      lessons: m.lessons.map((l) => ({
+        id: l.id,
+        title: l.title,
+        type: l.type,
+        durationMin: l.durationMin,
+        // Absent : vidéo inchangée ; null : retirée.
+        ...(l.videoId !== undefined ? { videoId: l.videoId } : {}),
+      })),
     })),
   };
   let saved = draft.id

@@ -66,6 +66,8 @@ class ProfilePatch(CamelModel):
     location: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
     interests: Annotated[list[Interest], Field(max_length=10)] | None = None
     timezone: Timezone | None = None
+    # Dépôt finalisé (POST /uploads, usage « avatar ») ; null retire la photo.
+    avatar_upload_id: uuid.UUID | None = None
 
 
 class PreferencesIn(CamelModel):

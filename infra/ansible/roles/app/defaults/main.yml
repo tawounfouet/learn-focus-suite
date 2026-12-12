@@ -60,5 +60,11 @@ app_mail_reply_to: ""
 app_resend_api_key: ""
 app_captcha_api_key: ""
 app_captcha_sitekey: ""
+# Stockage des médias (Cloudflare R2, API S3) ; vide en développement seulement : l'API refuse de
+# démarrer en staging et en production sans ces valeurs.
+app_s3_endpoint: ""
+app_s3_bucket: ""
+app_s3_access_key: ""
+app_s3_secret_key: ""
 # Variables supplémentaires, ajoutées telles quelles.
 app_extra_env: {}

@@ -45,3 +45,6 @@ infra/ansible/tests/.render/
 .vercel/
 /requirements.txt
 __pycache__/
+
+# Fichiers déposés en local (s3rver, make dev)
+.s3data/

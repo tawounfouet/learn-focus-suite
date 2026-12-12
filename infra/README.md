@@ -121,7 +121,7 @@ cd ansible && ansible-vault create inventories/staging/group_vars/all/vault.yml 
 
 Le coffre est committé **chiffré** ; la CI refuse un coffre en clair. Pour la recette, la chaîne de connexion vient de `tofu -chdir=terraform/stacks/staging/edge output -raw database_url`.
 
-En recette, en répétition et en production, l'API refuse de démarrer sans clés Friendly Captcha (`vault_captcha_api_key`, `vault_captcha_sitekey`) et sans clé de chiffrement de la file des e-mails (`vault_outbox_encryption_key`, au moins 32 caractères, distincte de `vault_secret_key`).
+En recette, en répétition et en production, l'API refuse de démarrer sans clés Friendly Captcha (`vault_captcha_api_key`, `vault_captcha_sitekey`) et sans clé de chiffrement de la file des e-mails (`vault_outbox_encryption_key`, au moins 32 caractères, distincte de `vault_secret_key`). Elle exige aussi le stockage des médias : compartiment R2 `media` et règle CORS créés par Terraform (couche edge, envois directs depuis le site), jeton R2 « Object Read & Write » limité à ce compartiment dans `vault_r2_media_access_key_id` et `vault_r2_media_secret_access_key`. Les aperçus Vercel s'en passent : les dépôts y répondent `storage_unavailable`.
 
 En production et en répétition, il faut aussi un jeton R2 *Object Read & Write* limité au compartiment `learnhub-<env>-backups` (pour pgBackRest) et une phrase de chiffrement des sauvegardes, **à conserver hors des serveurs** : sans elle, aucune restauration n'est possible.
 

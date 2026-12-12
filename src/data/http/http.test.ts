@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotFoundError } from "@/data/api";
-import { NotAvailableError, UnauthenticatedError } from "@/lib/errors";
+import { UnauthenticatedError } from "@/lib/errors";
 import { safeNext } from "@/session/LiveSession";
 import { ApiProblemError, client, onUnauthenticated, setCsrfToken, unwrap } from "./client";
 import { fetchMe, httpApi, LIVE_FUNCTIONS } from "./index";
+import { dataUrlToBlob, uploadFile, uploadVideo } from "./uploads";
 
 // Réponses de l'API simulées : on vérifie la conversion vers les types du domaine et le protocole
 // (pagination, jeton CSRF, erreurs RFC 9457), sans serveur.
@@ -77,6 +78,36 @@ const me = {
   joinedAt: "2026-12-01T10:00:00Z",
   csrfToken: "jeton-csrf",
 };
+
+/** Remplace XMLHttpRequest (envois directs vers le stockage) ; renvoie les PUT reçus. */
+function stubXhr(status = 200) {
+  const puts: { url: string; type: string | null; size: number }[] = [];
+  class FakeXhr {
+    status = 0;
+    upload: { onprogress?: (e: { loaded: number }) => void } = {};
+    onload?: () => void;
+    onerror?: () => void;
+    private url = "";
+    private type: string | null = null;
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      if (name === "Content-Type") this.type = value;
+    }
+    getResponseHeader() {
+      return `"etag-${puts.length}"`;
+    }
+    send(body: Blob) {
+      puts.push({ url: this.url, type: this.type, size: body.size });
+      this.status = status;
+      this.upload.onprogress?.({ loaded: body.size });
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  return puts;
+}
 
 let fetchMock: ReturnType<typeof vi.fn<(request: Request) => Promise<Response>>>;
 
@@ -177,18 +208,97 @@ describe("compte", () => {
     expect(updated.bio).toBe("Bonjour");
   });
 
-  it("refuse la photo de profil tant que les dépôts de fichiers n'existent pas", async () => {
-    await expect(
-      httpApi.updateProfile("u-me", {
-        firstName: "M",
-        lastName: "D",
-        location: "",
-        bio: "",
-        interests: [],
-        avatarDataUrl: "data:image/png;base64,AAAA",
-      }),
-    ).rejects.toBeInstanceOf(NotAvailableError);
-    expect(fetchMock).not.toHaveBeenCalled();
+  it("dépose la nouvelle photo puis la place sur le profil ; null la retire", async () => {
+    const puts = stubXhr();
+    fetchMock
+      .mockResolvedValueOnce(json({ uploadId: "up-1", url: "https://r2.example/put" }, 201))
+      .mockResolvedValueOnce(json({ uploadId: "up-1", status: "ready", sizeBytes: 3 }))
+      .mockResolvedValueOnce(json({ ...me, avatarUrl: "https://r2.example/get" }))
+      .mockResolvedValueOnce(json(me));
+    const profile = { firstName: "M", lastName: "D", location: "", bio: "", interests: [] };
+
+    const saved = await httpApi.updateProfile("u-me", {
+      ...profile,
+      avatarDataUrl: "data:image/png;base64,AAAA",
+    });
+    const [create, complete, patch] = fetchMock.mock.calls.map(([request]) => request);
+    expect(await create.json()).toEqual({
+      purpose: "avatar",
+      contentType: "image/png",
+      sizeBytes: 3,
+      fileName: "photo.png",
+    });
+    expect(puts).toEqual([{ url: "https://r2.example/put", type: "image/png", size: 3 }]);
+    expect(new URL(complete.url).pathname).toBe("/api/v1/uploads/up-1/complete");
+    expect(await patch.json()).toMatchObject({ avatarUploadId: "up-1" });
+    expect(saved.avatarDataUrl).toBe("https://r2.example/get");
+
+    await httpApi.updateProfile("u-me", { ...profile, avatarDataUrl: null });
+    expect(await fetchMock.mock.calls[3][0].json()).toMatchObject({ avatarUploadId: null });
+  });
+
+  it("garde la photo actuelle quand elle n'a pas changé", async () => {
+    fetchMock.mockResolvedValueOnce(json(me));
+    await httpApi.updateProfile("u-me", {
+      firstName: "M",
+      lastName: "D",
+      location: "",
+      bio: "",
+      interests: [],
+      avatarDataUrl: "https://r2.example/get",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await fetchMock.mock.calls[0][0].json()).not.toHaveProperty("avatarUploadId");
+  });
+});
+
+describe("dépôt de fichiers", () => {
+  it("envoie une grande vidéo en plusieurs parties et transmet les ETag", async () => {
+    const puts = stubXhr();
+    const progress: number[] = [];
+    fetchMock
+      .mockResolvedValueOnce(
+        json(
+          {
+            uploadId: "up-v",
+            multipart: { partSize: 4, partUrls: ["https://r2.example/1", "https://r2.example/2"] },
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(json({ uploadId: "up-v", status: "ready", sizeBytes: 6 }))
+      .mockResolvedValueOnce(json({ videoId: "v-1", tier: "enrolled", status: "ready" }, 201));
+    const file = new File(["abcdef"], "cours.mp4", { type: "video/mp4" });
+
+    const video = await uploadVideo(file, "enrolled", (f) => progress.push(f));
+    expect(video).toEqual({ videoId: "v-1", tier: "enrolled", status: "ready" });
+    expect(puts.map((p) => [p.url, p.size, p.type])).toEqual([
+      ["https://r2.example/1", 4, null], // parties : pas de Content-Type
+      ["https://r2.example/2", 2, null],
+    ]);
+    const [, complete, register] = fetchMock.mock.calls.map(([request]) => request);
+    expect(await complete.json()).toEqual({
+      parts: [
+        { partNumber: 1, etag: '"etag-1"' },
+        { partNumber: 2, etag: '"etag-2"' },
+      ],
+    });
+    expect(await register.json()).toEqual({ tier: "enrolled", uploadId: "up-v", publishToYoutube: false });
+    expect(progress.at(-1)).toBe(1);
+  });
+
+  it("signale un refus du stockage", async () => {
+    stubXhr(403);
+    fetchMock.mockResolvedValueOnce(json({ uploadId: "up-1", url: "https://r2.example/put" }, 201));
+    await expect(uploadFile(new Blob(["x"], { type: "image/png" }), "cover", "c.png")).rejects.toThrow(
+      "erreur 403",
+    );
+  });
+
+  it("convertit une image redimensionnée en fichier", () => {
+    const blob = dataUrlToBlob("data:image/jpeg;base64,/9j/");
+    expect(blob.type).toBe("image/jpeg");
+    expect(blob.size).toBe(3); // 0xFF 0xD8 0xFF
   });
 });
 

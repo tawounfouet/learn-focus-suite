@@ -96,7 +96,15 @@ def test_exposed_environment_can_boot_with_keys(monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setenv("LH_SECRET_KEY", "a-production-secret-with-at-least-32-chars")
     get_settings.cache_clear()
     try:
+        # Le stockage des fichiers (R2) est lui aussi obligatoire en recette et en production.
+        with pytest.raises(RuntimeError, match="LH_S3_ENDPOINT"):
+            get_settings()
+        monkeypatch.setenv("LH_S3_ENDPOINT", "https://compte.r2.cloudflarestorage.com")
+        monkeypatch.setenv("LH_S3_ACCESS_KEY", "cle-de-test")
+        monkeypatch.setenv("LH_S3_SECRET_KEY", "secret-de-test")
+        get_settings.cache_clear()
         assert get_settings().captcha_enabled
+        assert get_settings().storage_enabled
     finally:
         get_settings.cache_clear()
 

@@ -79,6 +79,23 @@ class Settings(BaseSettings):
     # l'environnement ou dans .env ; sans valeur, un mot de passe aléatoire est généré.
     seed_password: SecretStr | None = None
 
+    # Stockage des fichiers, API S3 : Cloudflare R2 en recette et en production, s3rver ou MinIO
+    # en local (docs/INFRA.md). Sans point d'accès ni clés, les dépôts répondent « indisponible ».
+    s3_endpoint: str | None = None
+    s3_bucket: str = "learnhub-media"
+    s3_access_key: str | None = None
+    s3_secret_key: SecretStr | None = None
+    s3_region: str = "auto"
+
+    @property
+    def storage_enabled(self) -> bool:
+        return bool(
+            self.s3_endpoint
+            and self.s3_access_key
+            and self.s3_secret_key
+            and self.s3_secret_key.get_secret_value()
+        )
+
     # CAPTCHA (Friendly Captcha). Désactivé si aucune clé n'est fournie.
     captcha_api_key: SecretStr | None = None
     captcha_sitekey: str | None = None
@@ -134,6 +151,11 @@ def get_settings() -> Settings:
         settings.outbox_encryption_key is None or len(settings.outbox_encryption_key.get_secret_value()) < 32
     ):
         raise RuntimeError("LH_OUTBOX_ENCRYPTION_KEY doit contenir au moins 32 caractères.")
+    if settings.environment in ("staging", "production") and not settings.storage_enabled:
+        raise RuntimeError(
+            "LH_S3_ENDPOINT, LH_S3_ACCESS_KEY et LH_S3_SECRET_KEY sont obligatoires "
+            "en recette et en production."
+        )
     if settings.mail_provider == "resend" and settings.resend_api_key is None:
         raise RuntimeError("LH_RESEND_API_KEY est requise avec LH_MAIL_PROVIDER=resend.")
     return settings

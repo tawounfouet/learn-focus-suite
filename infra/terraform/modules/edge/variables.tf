@@ -50,3 +50,9 @@ variable "buckets" {
   type        = list(string)
   default     = ["media"]
 }
+
+variable "media_cors_origins" {
+  description = "Origines autorisées à envoyer des fichiers dans le compartiment media (CORS). Vide : pas de règle."
+  type        = list(string)
+  default     = []
+}

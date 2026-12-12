@@ -13,6 +13,11 @@ app_mail_from: "{{ vault_mail_from }}"
 # CAPTCHA obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
 app_captcha_api_key: "{{ vault_captcha_api_key }}"
 app_captcha_sitekey: "{{ vault_captcha_sitekey }}"
+# Médias : compartiment R2 (edge.yml, généré par Terraform), jeton limité à ce compartiment.
+app_s3_endpoint: "{{ r2_endpoint }}"
+app_s3_bucket: "{{ r2_media_bucket }}"
+app_s3_access_key: "{{ vault_r2_media_access_key_id }}"
+app_s3_secret_key: "{{ vault_r2_media_secret_access_key }}"
 app_registry_username: "{{ vault_registry_username | default('') }}"
 app_registry_token: "{{ vault_registry_token | default('') }}"
 

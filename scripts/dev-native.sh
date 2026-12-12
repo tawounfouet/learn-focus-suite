@@ -65,6 +65,14 @@ elif ! command -v mailpit >/dev/null; then
   fail "Mailpit introuvable. L'installer (voir backend/README.md), ou relancer avec LH_SKIP_MAILPIT=1."
 fi
 
+start_s3=1
+if [[ "${LH_SKIP_S3:-0}" == "1" ]]; then
+  start_s3=0
+elif port_open 9100; then
+  say "Un service écoute déjà sur le port 9100 (s3rver ?) : il sera utilisé pour les médias."
+  start_s3=0
+fi
+
 # --- Préparation --------------------------------------------------------------------------
 if [[ ! -f "$BACKEND/.env" ]]; then
   cp "$BACKEND/.env.example" "$BACKEND/.env"
@@ -118,6 +126,11 @@ run() {
 if ((start_mailpit)); then
   run mail "$ROOT" mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025
 fi
+if ((start_s3)); then
+  # API S3 locale pour les médias (dépôts directs depuis le navigateur, CORS ouvert).
+  mkdir -p "$ROOT/.s3data"
+  run s3 "$ROOT" npx --yes s3rver@3.7.1 -d .s3data -p 9100 --configure-bucket media scripts/s3rver-cors.xml
+fi
 run api "$BACKEND" uv run --frozen uvicorn app.main:app --reload --host 127.0.0.1 --port "$API_PORT"
 run web "$ROOT" npm run dev:api -- --host 127.0.0.1 --port "$FRONT_PORT" --strictPort
 
@@ -134,6 +147,7 @@ if curl -fsS "http://127.0.0.1:$API_PORT/api/v1/health" >/dev/null 2>&1; then
   say "  Front           http://localhost:$FRONT_PORT"
   say "  API             http://localhost:$API_PORT/api/v1/docs"
   say "  E-mails         http://localhost:8025"
+  say "  Médias (S3)     http://localhost:9100"
   say "  Arrêt           Ctrl-C"
   say ""
 else

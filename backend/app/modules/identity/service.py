@@ -19,6 +19,7 @@ from app.core.security import (
     token_hash,
     verify_password,
 )
+from app.core.storage import media_url
 from app.modules.identity.models import (
     DEFAULT_PREFERENCES,
     EmailToken,
@@ -34,6 +35,9 @@ from app.modules.notifications.models import Notification
 
 # Mise à jour de `last_seen_at` au plus toutes les 5 minutes, pour éviter une écriture par requête.
 SESSION_TOUCH_INTERVAL = timedelta(minutes=5)
+
+
+MEDIA_TTL = timedelta(hours=24)  # photos de profil : URL pré-signée
 
 
 def utcnow() -> datetime:
@@ -58,7 +62,7 @@ def profile_out(user: User) -> ProfileOut:
         timezone=user.timezone,
         interests=list(user.interests),
         preferences=PreferencesOut.model_validate(prefs),
-        avatar_url=None,  # Dépôts R2 : jalon J4.
+        avatar_url=media_url(user.avatar_key, MEDIA_TTL),
         joined_at=user.joined_at,
     )
 

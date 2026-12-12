@@ -7,6 +7,7 @@ import {
   useWatch,
   type Control,
   type FieldErrors,
+  type FieldValues,
   type UseFormRegister,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -36,6 +37,7 @@ import { errorMessage } from "@/lib/errors";
 import { readImageFile } from "@/lib/image";
 import { formatDuration } from "@/lib/format";
 import { isLiveApi } from "@/lib/runtime";
+import { LessonVideoField } from "./LessonVideoField";
 import { cn } from "@/lib/utils";
 
 const LESSON_TYPES: LessonType[] = ["video", "reading", "quiz", "exercise"];
@@ -53,6 +55,16 @@ const lessonSchema = z.object({
     .int("Nombre entier attendu.")
     .min(1, "1 minute minimum.")
     .max(600, "600 minutes maximum."),
+  // Mode réel : vidéo déposée pour la leçon (voir LessonVideoField).
+  videoId: z.string().nullable().optional(),
+  video: z
+    .object({
+      tier: z.enum(["public", "enrolled", "protected"]),
+      status: z.enum(["uploading", "processing", "awaiting_youtube", "ready", "failed"]),
+      youtubeId: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 const moduleSchema = z.object({
@@ -540,7 +552,6 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
             />
             <button
               type="button"
-              disabled={isLiveApi}
               onClick={() => fileRef.current?.click()}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -558,7 +569,7 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
                   Glissez une image ici ou cliquez pour en choisir une
                 </span>
               )}
-              {cover && !isLiveApi && (
+              {cover && (
                 <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                   <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
                   Changer l'image
@@ -566,11 +577,9 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
               )}
             </button>
             <p id="cover-hint" className="text-xs text-muted-foreground">
-              {isLiveApi
-                ? "Le dépôt d'images arrive avec le stockage des médias : la couverture actuelle est conservée."
-                : "PNG, JPEG, WebP ou GIF, 5 Mo maximum. Format conseillé : 16:9."}
+              PNG, JPEG, WebP ou GIF, 5 Mo maximum. Format conseillé : 16:9.
             </p>
-            {cover && !isLiveApi && (
+            {cover && (
               <Button
                 type="button"
                 variant="ghost"
@@ -798,6 +807,13 @@ function ModuleEditor({ index, count, control, register, errors, onMove, onRemov
                   {...register(`modules.${index}.lessons.${li}.title`)}
                 />
                 <ErrorText id={`${prefix}-title-error`} message={lessonErrors?.title?.message} />
+                {isLiveApi && type === "video" && (
+                  <LessonVideoField
+                    control={control as unknown as Control<FieldValues>}
+                    name={`modules.${index}.lessons.${li}`}
+                    lessonLabel={lessonLabel}
+                  />
+                )}
               </div>
               <div className="flex gap-2">
                 <div className="w-32">

@@ -756,6 +756,15 @@ export interface LessonDraft {
   title: string;
   type: LessonType;
   durationMin: number;
+  /** Mode réel : vidéo placée sur la leçon (absent : inchangée ; null : aucune). */
+  videoId?: string | null;
+  video?: LessonVideoInfo | null;
+}
+
+export interface LessonVideoInfo {
+  tier: "public" | "enrolled" | "protected";
+  status: "uploading" | "processing" | "awaiting_youtube" | "ready" | "failed";
+  youtubeId?: string;
 }
 
 export interface ModuleDraft {

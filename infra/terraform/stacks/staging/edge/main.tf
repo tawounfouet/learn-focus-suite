@@ -29,14 +29,15 @@ data "terraform_remote_state" "compute" {
 module "edge" {
   source = "../../../modules/edge"
 
-  environment = local.environment
-  account_id  = var.cloudflare_account_id
-  zone_id     = var.cloudflare_zone_id
-  hostname    = local.hostname
-  ipv4        = data.terraform_remote_state.compute.outputs.app_public_ipv4
-  ipv6        = data.terraform_remote_state.compute.outputs.app_public_ipv6
-  ttl         = var.dns_ttl
-  buckets     = ["media"]
+  environment        = local.environment
+  account_id         = var.cloudflare_account_id
+  zone_id            = var.cloudflare_zone_id
+  hostname           = local.hostname
+  ipv4               = data.terraform_remote_state.compute.outputs.app_public_ipv4
+  ipv6               = data.terraform_remote_state.compute.outputs.app_public_ipv6
+  ttl                = var.dns_ttl
+  buckets            = ["media"]
+  media_cors_origins = ["https://${local.hostname}"]
 }
 
 resource "neon_project" "staging" {

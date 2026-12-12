@@ -498,7 +498,7 @@ test("modération : l'admin refuse puis publie un cours soumis, le formateur est
   await expect(page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: title })).toBeVisible();
   // Visible dans le catalogue public.
   const catalog = (await (
-    await page.request.get(`/api/v1/courses?q=${encodeURIComponent("Géométrie")}`)
+    await page.request.get(`/api/v1/courses?q=${encodeURIComponent(title)}`)
   ).json()) as {
     items: { course: { title: string } }[];
   };
@@ -646,6 +646,74 @@ test("formateur : liste des apprenants et message reçu par l'apprenant", async 
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
   await page.getByRole("button", { name: /^Notifications \(\d+ non lues?\)$/ }).click();
   await expect(page.getByText(text)).toBeVisible();
+});
+
+// Image PNG 1×1 et en-tête MP4 minimal : le serveur vérifie le type réel des fichiers déposés.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypmp42"), Buffer.alloc(2048)]);
+
+test("médias : photo de profil, couverture et vidéo déposées dans le stockage", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  test.skip(!process.env.LH_S3_ENDPOINT, "stockage S3 requis (LH_S3_ENDPOINT, voir INFRA.md)");
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+
+  // Photo de profil : envoyée au stockage, puis affichée depuis son URL signée.
+  await page.goto("/profile");
+  await page.getByLabel("Choisir une photo de profil").setInputFiles({
+    name: "moi.png",
+    mimeType: "image/png",
+    buffer: PNG,
+  });
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH" && r.ok(),
+  );
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  const me = (await (await saved).json()) as { avatarUrl: string | null };
+  expect(me.avatarUrl).toContain("/uploads/avatar/");
+  expect((await page.request.get(me.avatarUrl ?? "")).ok()).toBe(true);
+  await expect(page.getByText("Profil enregistré")).toBeVisible();
+  await page.getByRole("button", { name: "Retirer la photo" }).click();
+  const removed = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH" && r.ok(),
+  );
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  expect(((await (await removed).json()) as { avatarUrl: string | null }).avatarUrl).toBeNull();
+
+  // Cours : couverture et vidéo réservée aux inscrits, conservées à la réouverture.
+  const title = `Médias ${Date.now()}`;
+  await page.goto("/instructor/courses/new");
+  await page.getByLabel("Titre du cours").fill(title);
+  await page
+    .getByLabel("Description")
+    .fill("Un cours pour vérifier le dépôt de la couverture et des vidéos dans le stockage des médias.");
+  await page.getByLabel("Choisir une image de couverture").setInputFiles({
+    name: "couverture.png",
+    mimeType: "image/png",
+    buffer: PNG,
+  });
+  await page.getByRole("button", { name: "Déposer une vidéo pour la leçon 1 du module 1" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Fichier vidéo")
+    .setInputFiles({ name: "intro.mp4", mimeType: "video/mp4", buffer: MP4 });
+  await dialog.getByRole("button", { name: "Déposer la vidéo" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Vidéo réservée aux inscrits")).toBeVisible();
+  const created = page.waitForResponse((r) => r.url().endsWith("/instructor/courses") && r.status() === 201);
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  const { course } = (await (await created).json()) as { course: { id: string; coverUrl: string } };
+  expect(course.coverUrl).toContain("/uploads/cover/");
+
+  await page.goto(`/instructor/courses/${course.id}/edit`);
+  await expect(page.getByLabel("Titre du cours")).toHaveValue(title);
+  await expect(page.getByText("Vidéo réservée aux inscrits")).toBeVisible();
+  await expect(page.locator('section[aria-labelledby="cover-title"] img')).toHaveAttribute(
+    "src",
+    /\/uploads\/cover\//,
+  );
 });
 
 test("compte existant : profil et préférence enregistrés par l'API, puis rétablis", async ({ page }) => {

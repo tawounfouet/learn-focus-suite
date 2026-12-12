@@ -20,7 +20,10 @@ from app.modules.catalog.models import (
     Module,
     QuizQuestion,
     Resource,
+    ResourceKind,
     Video,
+    VideoStatus,
+    VideoTier,
 )
 from app.modules.catalog.models import Lesson as LessonModel
 from app.modules.catalog.service import (
@@ -37,14 +40,18 @@ from app.modules.instructor.schemas import (
     InstructorCourseOut,
     LessonDraftOut,
     LessonIn,
+    LessonVideoOut,
     ModuleDraftOut,
     ModuleIn,
     QuizQuestionIn,
     QuizQuestionOut,
     ResourceIn,
     ResourceOut,
+    VideoIn,
+    VideoOut,
 )
 from app.modules.learning.models import Enrollment, EnrollmentStatus, LessonProgress
+from app.modules.media.service import ready_upload
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import Notifier
 
@@ -109,6 +116,10 @@ async def draft_out(db: AsyncSession, course: Course) -> CourseDraftOut:
             select(Resource).where(Resource.lesson_id.in_(lesson_ids)).order_by(Resource.name, Resource.id)
         ):
             resources.setdefault(r.lesson_id, []).append(r)
+    video_ids = [lesson.video_id for lesson in lessons if lesson.video_id is not None]
+    videos = (
+        {v.id: v for v in await db.scalars(select(Video).where(Video.id.in_(video_ids)))} if video_ids else {}
+    )
     by_module: dict[uuid.UUID, list[LessonModel]] = {}
     for lesson in lessons:
         by_module.setdefault(lesson.module_id, []).append(lesson)
@@ -150,12 +161,21 @@ async def draft_out(db: AsyncSession, course: Course) -> CourseDraftOut:
                             for r in resources.get(lesson.id, [])
                         ],
                         video_id=lesson.video_id,
+                        video=_video_out(videos.get(lesson.video_id)) if lesson.video_id else None,
                     )
                     for lesson in by_module.get(m.id, [])
                 ],
             )
             for m in modules
         ],
+    )
+
+
+def _video_out(video: Video | None) -> LessonVideoOut | None:
+    if video is None:
+        return None
+    return LessonVideoOut(
+        id=video.id, tier=video.tier.value, status=video.status.value, youtube_id=video.youtube_id
     )
 
 
@@ -224,6 +244,16 @@ def _apply_fields(course: Course, body: CourseDraftIn) -> None:
     course.price_cents = body.price_cents or None
 
 
+async def _apply_cover(db: AsyncSession, user: User, course: Course, body: CourseDraftIn) -> None:
+    if "cover_upload_id" not in body.model_fields_set:
+        return
+    if body.cover_upload_id is None:
+        course.cover_key = None
+        return
+    upload = await ready_upload(db, user, body.cover_upload_id, "cover", "coverUploadId")
+    course.cover_key = upload.storage_key
+
+
 async def create_course(db: AsyncSession, user: User, body: CourseDraftIn) -> CourseDraftOut:
     """Un cours créé est toujours un brouillon."""
     course = Course(
@@ -236,6 +266,7 @@ async def create_course(db: AsyncSession, user: User, body: CourseDraftIn) -> Co
         level=body.level,
     )
     _apply_fields(course, body)
+    await _apply_cover(db, user, course, body)
     db.add(course)
     await db.flush()
     await _sync_structure(db, user, course, body.modules)
@@ -255,6 +286,7 @@ async def update_course(
             "Ce cours est en cours de modération : attendez la décision pour le modifier.",
         )
     _apply_fields(course, body)
+    await _apply_cover(db, user, course, body)
     course.updated_at = utcnow()
     await _sync_structure(db, user, course, body.modules)
     await db.refresh(course)
@@ -350,7 +382,7 @@ async def _apply_lesson(db: AsyncSession, user: User, lesson: LessonModel, body:
     if body.quiz is not None:
         await _sync_quiz(db, lesson, body.quiz)
     if body.resources is not None:
-        await _sync_resources(db, lesson, body.resources)
+        await _sync_resources(db, user, lesson, body.resources)
 
 
 async def _sync_quiz(db: AsyncSession, lesson: LessonModel, questions_in: list[QuizQuestionIn]) -> None:
@@ -375,7 +407,9 @@ async def _sync_quiz(db: AsyncSession, lesson: LessonModel, questions_in: list[Q
         question.position = position
 
 
-async def _sync_resources(db: AsyncSession, lesson: LessonModel, resources_in: list[ResourceIn]) -> None:
+async def _sync_resources(
+    db: AsyncSession, user: User, lesson: LessonModel, resources_in: list[ResourceIn]
+) -> None:
     existing = {r.id: r for r in await db.scalars(select(Resource).where(Resource.lesson_id == lesson.id))}
     keep = {r.id for r in resources_in if r.id is not None}
     if any(i not in existing for i in keep):
@@ -384,21 +418,35 @@ async def _sync_resources(db: AsyncSession, lesson: LessonModel, resources_in: l
     if stale:
         await db.execute(delete(Resource).where(Resource.id.in_(stale)))
     for r_in in resources_in:
+        # Le dépôt est lu avant de créer la ressource : une lecture déclenche l'écriture des objets
+        # en attente, et une ressource sans source enfreindrait la contrainte « une seule source ».
+        upload = (
+            await ready_upload(db, user, r_in.upload_id, "resource", "resources") if r_in.upload_id else None
+        )
+        if upload is not None:
+            expected = {ResourceKind.PDF: "application/pdf", ResourceKind.ZIP: "application/zip"}.get(
+                r_in.kind
+            )
+            if upload.content_type != expected:
+                raise validation_error(
+                    "Le fichier ne correspond pas au type de ressource choisi.", "resources"
+                )
         resource = existing.get(r_in.id) if r_in.id else None
         if resource is None:
-            if r_in.url is None:
-                raise validation_error(
-                    "Ajoutez un lien https : le dépôt de fichiers arrive avec le stockage des médias.",
-                    "resources",
-                )
+            if r_in.url is None and upload is None:
+                raise validation_error("Ajoutez un lien https ou déposez un fichier.", "resources")
             resource = Resource(id=new_id(), lesson_id=lesson.id)
-            db.add(resource)
         resource.name = r_in.name
         resource.kind = r_in.kind
-        if r_in.url is not None:
+        if upload is not None:
+            resource.storage_key = upload.storage_key
+            resource.size_bytes = upload.size_bytes
+            resource.url = None
+        elif r_in.url is not None:
             resource.url = r_in.url
             resource.storage_key = None
             resource.size_bytes = None
+        db.add(resource)
 
 
 # ---------- Cycle de vie ----------
@@ -569,3 +617,23 @@ async def duplicate(db: AsyncSession, user: User, course_id: uuid.UUID) -> Cours
     await db.flush()
     await db.refresh(copy)
     return await draft_out(db, copy)
+
+
+# ---------- Vidéos ----------
+
+
+async def create_video(db: AsyncSession, user: User, body: VideoIn) -> VideoOut:
+    """Vidéo à placer ensuite sur une leçon (`videoId` dans l'enregistrement du cours)."""
+    upload = await ready_upload(db, user, body.upload_id, "video", "uploadId")
+    public = body.tier == "public"
+    video = Video(
+        id=new_id(),
+        owner_id=user.id,
+        tier=VideoTier.PUBLIC if public else VideoTier.ENROLLED,
+        publish_to_youtube=public,
+        storage_key=upload.storage_key,
+        status=VideoStatus.AWAITING_YOUTUBE if public else VideoStatus.READY,
+    )
+    db.add(video)
+    await db.flush()
+    return VideoOut(video_id=video.id, tier=video.tier.value, status=video.status.value)

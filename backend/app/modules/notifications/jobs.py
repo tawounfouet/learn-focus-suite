@@ -3,11 +3,13 @@
 import logging
 from datetime import UTC, datetime
 
+from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.jobs import jobs
 from app.core.mail import get_mailer
 from app.core.rate_limit import cleanup_expired_buckets
 from app.core.tasks import TaskQueue
+from app.modules.media.service import purge_pending
 from app.modules.notifications.reminders import send_learning_reminders
 from app.modules.notifications.service import Notifier, purge_old
 
@@ -35,11 +37,17 @@ async def learning_reminders(timestamp: int) -> None:
     log.info("Rappels d'apprentissage envoyés : %s", sent)
 
 
-# Chaque nuit : notifications lues depuis plus de 6 mois, compteurs de limite de débit expirés.
+# Chaque nuit : notifications lues depuis plus de 6 mois, dépôts de fichiers abandonnés (plus de
+# 24 h), compteurs de limite de débit expirés.
 @jobs.periodic(cron="17 3 * * *")
 @jobs.task(name="nightly_cleanup", queue="periodic", queueing_lock="nightly_cleanup")
 async def nightly_cleanup(timestamp: int) -> None:
+    now = datetime.fromtimestamp(timestamp, UTC)
     async with get_sessionmaker()() as db, db.begin():
-        purged = await purge_old(db, datetime.fromtimestamp(timestamp, UTC))
+        purged = await purge_old(db, now)
+    uploads = 0
+    if get_settings().storage_enabled:
+        async with get_sessionmaker()() as db, db.begin():
+            uploads = await purge_pending(db, now)
     await cleanup_expired_buckets()
-    log.info("Notifications purgées : %s", purged)
+    log.info("Notifications purgées : %s ; dépôts abandonnés supprimés : %s", purged, uploads)

@@ -16,6 +16,7 @@ from app.modules.community.router import router as community_router
 from app.modules.identity.router import router as identity_router
 from app.modules.instructor.router import router as instructor_router
 from app.modules.learning.router import router as learning_router
+from app.modules.media.router import router as media_router
 from app.modules.notifications.router import router as notifications_router
 
 API_PREFIX = "/api/v1"
@@ -69,6 +70,7 @@ def create_app() -> FastAPI:
     app.include_router(notifications_router, prefix=API_PREFIX)
     app.include_router(instructor_router, prefix=API_PREFIX)
     app.include_router(admin_router, prefix=API_PREFIX)
+    app.include_router(media_router, prefix=API_PREFIX)
     return app
 
 
