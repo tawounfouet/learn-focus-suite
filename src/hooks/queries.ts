@@ -40,6 +40,7 @@ export const keys = {
   adminUsers: ["admin-users"] as QueryKey,
   moderation: ["moderation"] as QueryKey,
   adminReviews: ["admin-reviews"] as QueryKey,
+  adminPayments: ["admin-payments"] as QueryKey,
   auditLog: (filter: AuditFilter) => ["audit-log", filter.action ?? "", filter.targetType ?? ""] as QueryKey,
   adminReports: (months: number) => ["admin-reports", months] as QueryKey,
 };
@@ -132,6 +133,13 @@ export function useCertificate(id: string) {
 export function useEnroll() {
   const { userId } = useDemoSession();
   return useAppMutation((courseId: string) => api.enroll(userId, courseId));
+}
+
+export function useStartCheckout() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { courseId: string; withdrawalWaiver: boolean }) =>
+    api.startCheckout(userId, v.courseId, v.withdrawalWaiver),
+  );
 }
 
 export function useSetLessonCompleted() {
@@ -335,6 +343,16 @@ export function useModerateCourse() {
 
 export function useAdminReviews() {
   return useQuery({ queryKey: keys.adminReviews, queryFn: () => api.listAdminReviews("all") });
+}
+
+export function useAdminPayments() {
+  return useQuery({ queryKey: keys.adminPayments, queryFn: () => api.listAdminPayments() });
+}
+
+export function useRefundPayment() {
+  return useAppMutation((v: { paymentId: string; reason: string }) =>
+    api.refundPayment(v.paymentId, v.reason),
+  );
 }
 
 export function useSetReviewHidden() {

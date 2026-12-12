@@ -27,6 +27,7 @@ from app.modules.identity.schemas import (
     ExportEnrollmentOut,
     ExportNotificationOut,
     ExportOut,
+    ExportPaymentOut,
     ExportReviewOut,
     LoginIn,
     MeOut,
@@ -42,6 +43,7 @@ from app.modules.learning.models import ActivityDaily, Certificate, Enrollment, 
 from app.modules.media.service import ready_upload
 from app.modules.notifications.models import Notification, NotificationKind
 from app.modules.notifications.outbox import enqueue_mail, process_outbox_batch
+from app.modules.payments.models import Payment
 
 router = APIRouter(tags=["Authentification et compte"])
 
@@ -310,6 +312,27 @@ async def export_me(auth: CurrentAuth, db: DbSession) -> ExportOut:
                     .join(Course, Course.id == Certificate.course_id)
                     .where(Certificate.user_id == auth.user.id)
                     .order_by(Certificate.issued_at)
+                )
+            ).all()
+        ],
+        payments=[
+            ExportPaymentOut(
+                course_title=title,
+                amount_cents=p.amount_cents,
+                tax_cents=p.tax_cents,
+                currency=p.currency,
+                country=p.country,
+                status=p.status.value,
+                withdrawal_waived_at=p.withdrawal_waived_at,
+                paid_at=p.paid_at,
+                refunded_at=p.refunded_at,
+            )
+            for p, title in (
+                await db.execute(
+                    select(Payment, Course.title)
+                    .join(Course, Course.id == Payment.course_id)
+                    .where(Payment.user_id == auth.user.id, Payment.paid_at.is_not(None))
+                    .order_by(Payment.paid_at)
                 )
             ).all()
         ],

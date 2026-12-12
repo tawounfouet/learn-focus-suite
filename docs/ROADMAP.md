@@ -147,10 +147,11 @@ gantt
 
 **Objectif** : vendre un cours et héberger les médias réels.
 
-- [ ] Stripe Checkout avec Stripe Tax, prix saisis TTC (D9, R13)
-- [ ] Case obligatoire de renonciation au délai de rétractation ; date du consentement conservée
-- [ ] Webhook `checkout.session.completed` : paiement et inscription créés dans la même transaction, de façon idempotente (R3)
-- [ ] Remboursement par un administrateur, webhook `charge.refunded` : accès retiré, certificat révoqué, avis masqué
+- [x] Stripe Checkout avec Stripe Tax, prix saisis TTC (D9, R13) — paiement simulé sans clés en développement et en CI
+- [x] Case obligatoire de renonciation au délai de rétractation ; date du consentement conservée
+- [x] Webhook `checkout.session.completed` : paiement et inscription créés dans la même transaction, de façon idempotente (R3) ; signature vérifiée
+- [x] Remboursement par un administrateur (page Paiements), webhook `charge.refunded` : accès retiré, certificat révoqué, avis masqué
+- [x] Revenus hors taxes dans les tableaux de bord, statistiques et rapports ; paiements dans l'export RGPD
 - [x] Dépôts dans Cloudflare R2 par URL pré-signée : images, PDF, vidéos MP4 (dépôt en plusieurs parties, 4 Go au plus) — photo de profil, couverture et vidéos branchées dans le front ; fichiers des ressources prêts côté API (`uploadId`), l'éditeur ne gère pas encore les ressources ; s3rver en local et en CI
 - [x] Lecture des vidéos réservées aux inscrits par URL pré-signée de 2 h ; téléchargement par l'admin pendant la modération
 - [x] Contrôle du type et de la taille des fichiers à la finalisation, purge des dépôts abandonnés

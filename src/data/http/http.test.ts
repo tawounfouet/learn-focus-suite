@@ -252,6 +252,51 @@ describe("compte", () => {
   });
 });
 
+describe("paiements", () => {
+  it("ouvre le paiement et renvoie la page Stripe", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ checkoutUrl: "https://checkout.stripe.com/c/1", sessionId: "cs_1" }, 201),
+    );
+    const result = await httpApi.startCheckout("ignoré", "c1", true);
+    expect(result).toEqual({ redirectUrl: "https://checkout.stripe.com/c/1" });
+    const [request] = fetchMock.mock.calls.map(([r]) => r);
+    expect(new URL(request.url).pathname).toBe("/api/v1/courses/c1/checkout");
+    expect(await request.json()).toEqual({ withdrawalWaiver: true });
+  });
+
+  it("convertit les paiements de l'admin (centimes → euros) et pagine", async () => {
+    const payment = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      user: { id: "u1", firstName: "Marie", lastName: "Dupont", email: "marie@example.com" },
+      course: { id: "c1", slug: "ml", title: "ML" },
+      amountCents: 4900,
+      taxCents: 817,
+      currency: "EUR",
+      country: "FR",
+      status: "paid",
+      paidAt: "2026-12-01T10:00:00Z",
+      refundedAt: null,
+      refundRequestedAt: null,
+      withdrawalWaivedAt: "2026-12-01T09:59:00Z",
+      ...extra,
+    });
+    fetchMock
+      .mockResolvedValueOnce(json({ items: [payment("p1")], nextCursor: "c" }))
+      .mockResolvedValueOnce(json({ items: [payment("p2", { status: "refunded" })], nextCursor: null }));
+    const rows = await httpApi.listAdminPayments();
+    expect(rows.map((r) => [r.id, r.status, r.amountEur, r.taxEur, r.course.id])).toEqual([
+      ["p1", "paid", 49, 8.17, "ml"],
+      ["p2", "refunded", 49, 8.17, "ml"],
+    ]);
+    expect(new URL(fetchMock.mock.calls[1][0].url).searchParams.get("cursor")).toBe("c");
+
+    fetchMock.mockResolvedValueOnce(json(payment("p1", { refundRequestedAt: "2026-12-02T10:00:00Z" }), 202));
+    const refunded = await httpApi.refundPayment("p1", "Demande de l'apprenant");
+    expect(refunded.refundRequestedAt).toBe("2026-12-02T10:00:00Z");
+    expect(await fetchMock.mock.calls[2][0].json()).toEqual({ reason: "Demande de l'apprenant" });
+  });
+});
+
 describe("dépôt de fichiers", () => {
   it("envoie une grande vidéo en plusieurs parties et transmet les ETag", async () => {
     const puts = stubXhr();
@@ -383,6 +428,9 @@ describe("erreurs et session", () => {
       "listAdminReviews",
       "setReviewHidden",
       "listAuditLog",
+      "startCheckout",
+      "listAdminPayments",
+      "refundPayment",
       "listInstructorStudents",
       "sendMessageToLearner",
       "getInstructorDashboard",

@@ -54,6 +54,7 @@ from app.modules.learning.models import Enrollment, EnrollmentStatus, LessonProg
 from app.modules.media.service import ready_upload
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import Notifier
+from app.modules.payments.stats import revenue_by_course
 
 
 def utcnow() -> datetime:
@@ -214,6 +215,7 @@ async def list_courses(db: AsyncSession, user: User) -> list[InstructorCourseOut
         )
     ).all()
     instructor = public_user_out(user)
+    revenue = await revenue_by_course(db, [row[0].id for row in rows])
     return [
         InstructorCourseOut(
             course=course_out(course),
@@ -222,7 +224,7 @@ async def list_courses(db: AsyncSession, user: User) -> list[InstructorCourseOut
             duration_min=minutes,
             learner_count=learners,
             completion_rate=round(completed * 100 / learners) if learners else 0,
-            revenue_cents=0,
+            revenue_cents=revenue.get(course.id, 0),
             review_note=course.review_note,
             revision_requested_at=course.revision_requested_at,
         )

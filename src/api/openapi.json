@@ -2806,6 +2806,249 @@
           }
         }
       }
+    },
+    "/api/v1/courses/{course_id}/checkout": {
+      "post": {
+        "tags": [
+          "Paiements"
+        ],
+        "summary": "Checkout",
+        "operationId": "checkout_api_v1_courses__course_id__checkout_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/stripe": {
+      "post": {
+        "tags": [
+          "Paiements"
+        ],
+        "summary": "Stripe Webhook",
+        "description": "Authentifié par la signature Stripe (pas de session ni de jeton CSRF).",
+        "operationId": "stripe_webhook_api_v1_webhooks_stripe_post",
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stripe-Signature"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Stripe Webhook Api V1 Webhooks Stripe Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/payments": {
+      "get": {
+        "tags": [
+          "Paiements"
+        ],
+        "summary": "List Payments",
+        "operationId": "list_payments_api_v1_admin_payments_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "paid",
+                "refunded",
+                "all"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/payments/{payment_id}/refund": {
+      "post": {
+        "tags": [
+          "Paiements"
+        ],
+        "summary": "Refund",
+        "description": "Lance le remboursement chez Stripe ; ses effets suivent le webhook charge.refunded.",
+        "operationId": "refund_api_v1_admin_payments__payment_id__refund_post",
+        "parameters": [
+          {
+            "name": "payment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Payment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2943,6 +3186,132 @@
           "pendingReviews"
         ],
         "title": "AdminOverviewOut"
+      },
+      "AdminPaymentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PaymentUserOut"
+          },
+          "course": {
+            "$ref": "#/components/schemas/PaymentCourseOut"
+          },
+          "amountCents": {
+            "type": "integer",
+            "title": "Amountcents"
+          },
+          "taxCents": {
+            "type": "integer",
+            "title": "Taxcents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "refunded"
+            ],
+            "title": "Status"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Paidat"
+          },
+          "refundedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refundedat"
+          },
+          "refundRequestedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refundrequestedat"
+          },
+          "withdrawalWaivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Withdrawalwaivedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "user",
+          "course",
+          "amountCents",
+          "taxCents",
+          "currency",
+          "country",
+          "status",
+          "paidAt",
+          "refundedAt",
+          "refundRequestedAt",
+          "withdrawalWaivedAt"
+        ],
+        "title": "AdminPaymentOut"
+      },
+      "AdminPaymentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPaymentOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextcursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "title": "AdminPaymentPage"
       },
       "AdminReportsOut": {
         "properties": {
@@ -3376,6 +3745,37 @@
         ],
         "title": "CertificateVerificationOut",
         "description": "Vérification publique : aucune autre donnée personnelle que le nom du titulaire."
+      },
+      "CheckoutIn": {
+        "properties": {
+          "withdrawalWaiver": {
+            "type": "boolean",
+            "title": "Withdrawalwaiver",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CheckoutIn"
+      },
+      "CheckoutOut": {
+        "properties": {
+          "checkoutUrl": {
+            "type": "string",
+            "title": "Checkouturl"
+          },
+          "sessionId": {
+            "type": "string",
+            "title": "Sessionid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "checkoutUrl",
+          "sessionId"
+        ],
+        "title": "CheckoutOut"
       },
       "CommentIn": {
         "properties": {
@@ -4567,6 +4967,14 @@
             "title": "Certificates",
             "default": []
           },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPaymentOut"
+            },
+            "type": "array",
+            "title": "Payments",
+            "default": []
+          },
           "reviews": {
             "items": {
               "$ref": "#/components/schemas/ExportReviewOut"
@@ -4600,7 +5008,85 @@
           "sessions"
         ],
         "title": "ExportOut",
-        "description": "Droit d'accès RGPD. S'enrichira des paiements au jalon J4."
+        "description": "Droit d'accès RGPD."
+      },
+      "ExportPaymentOut": {
+        "properties": {
+          "courseTitle": {
+            "type": "string",
+            "title": "Coursetitle"
+          },
+          "amountCents": {
+            "type": "integer",
+            "title": "Amountcents"
+          },
+          "taxCents": {
+            "type": "integer",
+            "title": "Taxcents"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "withdrawalWaivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Withdrawalwaivedat"
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paidat"
+          },
+          "refundedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refundedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "courseTitle",
+          "amountCents",
+          "taxCents",
+          "currency",
+          "country",
+          "status",
+          "withdrawalWaivedAt",
+          "paidAt",
+          "refundedAt"
+        ],
+        "title": "ExportPaymentOut"
       },
       "ExportReviewOut": {
         "properties": {
@@ -5910,6 +6396,61 @@
         ],
         "title": "PasswordResetIn"
       },
+      "PaymentCourseOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title"
+        ],
+        "title": "PaymentCourseOut"
+      },
+      "PaymentUserOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "firstName": {
+            "type": "string",
+            "title": "Firstname"
+          },
+          "lastName": {
+            "type": "string",
+            "title": "Lastname"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email"
+        ],
+        "title": "PaymentUserOut"
+      },
       "PendingYoutubeOut": {
         "properties": {
           "videoId": {
@@ -6487,6 +7028,22 @@
           "joinedAt"
         ],
         "title": "RecentUserOut"
+      },
+      "RefundIn": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RefundIn"
       },
       "RegisterIn": {
         "properties": {

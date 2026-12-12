@@ -24,6 +24,8 @@ const ACTION_LABELS: Record<string, string> = {
   "user.reactivate": "Compte réactivé",
   "review.hide": "Avis masqué",
   "review.show": "Avis réaffiché",
+  "payment.refund": "Remboursement demandé",
+  "payment.refunded": "Paiement remboursé",
 };
 
 const TYPES = [
@@ -31,6 +33,7 @@ const TYPES = [
   { value: "course", label: "Cours" },
   { value: "user", label: "Comptes" },
   { value: "review", label: "Avis" },
+  { value: "payment", label: "Paiements" },
 ] as const;
 
 function time(iso: string): string {

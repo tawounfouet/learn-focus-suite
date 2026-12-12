@@ -96,6 +96,20 @@ class Settings(BaseSettings):
             and self.s3_secret_key.get_secret_value()
         )
 
+    # Paiements (Stripe Checkout et Stripe Tax). Sans clés en développement et en test : paiement
+    # simulé, sans appel à Stripe. Obligatoires en recette (clé de test) et en production.
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    # Code fiscal des cours sans code propre : services fournis par voie électronique.
+    stripe_default_tax_code: str = "txcd_10000000"
+
+    @property
+    def payments_mode(self) -> Literal["stripe", "simulated", "disabled"]:
+        keys = (self.stripe_secret_key, self.stripe_webhook_secret)
+        if all(k is not None and k.get_secret_value() for k in keys):
+            return "stripe"
+        return "simulated" if self.environment in ("development", "test") else "disabled"
+
     # CAPTCHA (Friendly Captcha). Désactivé si aucune clé n'est fournie.
     captcha_api_key: SecretStr | None = None
     captcha_sitekey: str | None = None
@@ -156,6 +170,13 @@ def get_settings() -> Settings:
             "LH_S3_ENDPOINT, LH_S3_ACCESS_KEY et LH_S3_SECRET_KEY sont obligatoires "
             "en recette et en production."
         )
+    if settings.environment in ("staging", "production") and settings.payments_mode != "stripe":
+        raise RuntimeError(
+            "LH_STRIPE_SECRET_KEY et LH_STRIPE_WEBHOOK_SECRET sont obligatoires en recette et en production."
+        )
+    key = settings.stripe_secret_key.get_secret_value() if settings.stripe_secret_key else ""
+    if settings.environment != "production" and key.startswith(("sk_live_", "rk_live_")):
+        raise RuntimeError("Clé Stripe de production refusée hors production : utilisez une clé de test.")
     if settings.mail_provider == "resend" and settings.resend_api_key is None:
         raise RuntimeError("LH_RESEND_API_KEY est requise avec LH_MAIL_PROVIDER=resend.")
     return settings

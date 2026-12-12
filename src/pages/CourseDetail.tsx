@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { BookOpen, CheckCircle2, Clock, Eye, Lock, PlayCircle, Share2, Star, Users } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,7 @@ import { CourseCover } from "@/components/common/CourseCover";
 import { CourseStatusBadge, LevelBadge, Pill } from "@/components/common/Badges";
 import { ProgressBar } from "@/components/common/ProgressBar";
 import { UserAvatar } from "@/components/common/UserAvatar";
-import { useCourse, useEnroll } from "@/hooks/queries";
+import { useCourse, useEnroll, useStartCheckout } from "@/hooks/queries";
 import { isLiveApi } from "@/lib/runtime";
 import { CourseReviews } from "./CourseReviews";
 import { useDemoSession } from "@/session/DemoSession";
@@ -34,14 +35,30 @@ import { cn } from "@/lib/utils";
 export default function CourseDetail() {
   const { courseId = "" } = useParams();
   const query = useCourse(courseId);
-  return <QueryState query={query}>{(data) => <CourseDetailView data={data} />}</QueryState>;
+  return (
+    <QueryState query={query}>
+      {(data) => <CourseDetailView data={data} refetch={() => void query.refetch()} />}
+    </QueryState>
+  );
 }
 
-function CourseDetailView({ data }: { data: CourseDetailData }) {
+const CONFIRM_POLL_MS = 2000;
+const CONFIRM_POLL_MAX = 30;
+
+function CourseDetailView({ data, refetch }: { data: CourseDetailData; refetch: () => void }) {
   const { course, instructor, enrollment } = data;
   const { role, userId } = useDemoSession();
   const enroll = useEnroll();
+  const checkout = useStartCheckout();
   const [payOpen, setPayOpen] = useState(false);
+  const [waiver, setWaiver] = useState(false);
+  const [waiverError, setWaiverError] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
+  const waiverId = useId();
+  const [params, setParams] = useSearchParams();
+  const returnState = params.get("checkout");
+  const [confirmTimedOut, setConfirmTimedOut] = useState(false);
+  const announced = useRef<string | null>(null);
   const [bioOpen, setBioOpen] = useState(false);
   const enrolled = Boolean(enrollment);
   const done = Boolean(enrollment?.completedAt);
@@ -58,6 +75,68 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
       },
       onError: (e) => toast.error("Inscription impossible", { description: errorMessage(e) }),
     });
+
+  // Retour de Stripe Checkout : l'inscription arrive par le webhook, quelques secondes plus tard.
+  const awaitingConfirmation = returnState === "success" && !enrollment && !confirmTimedOut;
+  useEffect(() => {
+    if (returnState === "cancelled" && announced.current !== "cancelled") {
+      announced.current = "cancelled";
+      toast.info("Paiement annulé", { description: "Aucun montant n'a été prélevé." });
+      setParams({}, { replace: true });
+    }
+    if (returnState === "success" && enrollment && announced.current !== "success") {
+      announced.current = "success";
+      toast.success("Paiement confirmé", { description: `Vous pouvez commencer « ${course.title} ».` });
+      setParams({}, { replace: true });
+    }
+  }, [returnState, enrollment, course.title, setParams]);
+  useEffect(() => {
+    if (!awaitingConfirmation) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (tries > CONFIRM_POLL_MAX) {
+        window.clearInterval(timer);
+        setConfirmTimedOut(true);
+        return;
+      }
+      refetch();
+    }, CONFIRM_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [awaitingConfirmation, refetch]);
+
+  const closePay = (open: boolean) => {
+    if (redirecting) return;
+    setPayOpen(open);
+    if (!open) {
+      setWaiver(false);
+      setWaiverError(null);
+    }
+  };
+
+  const doCheckout = () => {
+    if (!waiver) {
+      setWaiverError("Cochez cette case pour accéder au cours dès le paiement.");
+      return;
+    }
+    checkout.mutate(
+      { courseId: course.id, withdrawalWaiver: true },
+      {
+        onSuccess: (result) => {
+          if (result.redirectUrl) {
+            setRedirecting(true);
+            window.location.assign(result.redirectUrl);
+            return;
+          }
+          closePay(false);
+          toast.success("Inscription confirmée", {
+            description: `Vous pouvez commencer « ${course.title} ».`,
+          });
+        },
+        onError: (e) => toast.error("Paiement impossible", { description: errorMessage(e) }),
+      },
+    );
+  };
 
   const share = async () => {
     const url = window.location.href;
@@ -289,6 +368,17 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
               className="aspect-video w-full rounded-lg"
             />
 
+            {awaitingConfirmation && (
+              <p role="status" className="rounded-lg bg-secondary p-3 text-sm text-foreground">
+                Paiement reçu : confirmation de votre inscription en cours…
+              </p>
+            )}
+            {returnState === "success" && !enrollment && confirmTimedOut && (
+              <p role="status" className="rounded-lg bg-secondary p-3 text-sm text-foreground">
+                La confirmation du paiement tarde. Actualisez la page dans quelques instants ; en cas de
+                souci, contactez-nous.
+              </p>
+            )}
             {enrolled ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-sm">
@@ -327,12 +417,19 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
                   >
                     {formatPrice(course.priceEur)}
                   </p>
-                  <p className="text-sm text-muted-foreground">Accès illimité · certificat inclus</p>
+                  <p className="text-sm text-muted-foreground">
+                    {isFree(course.priceEur) ? "" : "TTC · "}Accès illimité · certificat inclus
+                  </p>
                 </div>
                 <Button
                   size="lg"
                   className="w-full"
-                  disabled={enroll.isPending || course.status !== "published" || data.lessonCount === 0}
+                  disabled={
+                    enroll.isPending ||
+                    awaitingConfirmation ||
+                    course.status !== "published" ||
+                    data.lessonCount === 0
+                  }
                   onClick={() => (isFree(course.priceEur) ? doEnroll() : setPayOpen(true))}
                 >
                   {enroll.isPending
@@ -382,13 +479,13 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
         </aside>
       </div>
 
-      <Dialog open={payOpen} onOpenChange={setPayOpen}>
+      <Dialog open={payOpen} onOpenChange={closePay}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{isLiveApi ? "Paiement" : "Paiement simulé"}</DialogTitle>
+            <DialogTitle>{isLiveApi ? "Paiement sécurisé" : "Paiement simulé"}</DialogTitle>
             <DialogDescription>
               {isLiveApi
-                ? "Le paiement en ligne arrive bientôt : l'inscription aux cours payants n'est pas encore ouverte."
+                ? "Le paiement se fait sur la page sécurisée de notre prestataire, Stripe. Vous revenez ensuite sur le cours."
                 : "Aucun paiement réel n'est effectué dans cette démo. La confirmation vous inscrit immédiatement au cours."}
             </DialogDescription>
           </DialogHeader>
@@ -398,17 +495,50 @@ function CourseDetailView({ data }: { data: CourseDetailData }) {
               <p className="font-medium text-foreground">{course.title}</p>
               <p className="text-sm text-muted-foreground">{fullName(instructor)}</p>
             </div>
-            <p className="text-lg font-bold text-foreground">{formatPrice(course.priceEur)}</p>
+            <div className="text-right">
+              <p className="text-lg font-bold text-foreground">{formatPrice(course.priceEur)}</p>
+              <p className="text-xs text-muted-foreground">TTC</p>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Prix toutes taxes comprises : la TVA de votre pays est calculée au paiement, sans changer le
+            total.
+          </p>
+          <div>
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id={waiverId}
+                checked={waiver}
+                onCheckedChange={(v) => {
+                  setWaiver(v === true);
+                  setWaiverError(null);
+                }}
+                aria-invalid={Boolean(waiverError)}
+                aria-describedby={waiverError ? `${waiverId}-error` : undefined}
+                className="mt-0.5"
+              />
+              <label htmlFor={waiverId} className="text-sm text-foreground">
+                Je demande l'accès immédiat au cours et je renonce expressément à mon droit de rétractation de
+                14 jours.
+              </label>
+            </div>
+            {waiverError && (
+              <p id={`${waiverId}-error`} role="alert" className="mt-1.5 text-sm text-destructive-strong">
+                {waiverError}
+              </p>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPayOpen(false)}>
+            <Button variant="outline" onClick={() => closePay(false)} disabled={redirecting}>
               Annuler
             </Button>
-            {!isLiveApi && (
-              <Button onClick={doEnroll} disabled={enroll.isPending}>
-                {enroll.isPending ? "Paiement…" : `Payer ${formatPrice(course.priceEur)}`}
-              </Button>
-            )}
+            <Button onClick={doCheckout} disabled={checkout.isPending || redirecting}>
+              {checkout.isPending || redirecting
+                ? "Paiement…"
+                : isLiveApi
+                  ? "Continuer vers le paiement"
+                  : `Payer ${formatPrice(course.priceEur)}`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

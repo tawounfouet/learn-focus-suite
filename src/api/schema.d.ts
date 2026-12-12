@@ -946,6 +946,80 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/courses/{course_id}/checkout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Checkout */
+    post: operations["checkout_api_v1_courses__course_id__checkout_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/webhooks/stripe": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Stripe Webhook
+     * @description Authentifié par la signature Stripe (pas de session ni de jeton CSRF).
+     */
+    post: operations["stripe_webhook_api_v1_webhooks_stripe_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Payments */
+    get: operations["list_payments_api_v1_admin_payments_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/admin/payments/{payment_id}/refund": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Refund
+     * @description Lance le remboursement chez Stripe ; ses effets suivent le webhook charge.refunded.
+     */
+    post: operations["refund_api_v1_admin_payments__payment_id__refund_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -991,6 +1065,50 @@ export interface components {
       revenueTrend: number | null;
       /** Pendingreviews */
       pendingReviews: number;
+    };
+    /** AdminPaymentOut */
+    AdminPaymentOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      user: components["schemas"]["PaymentUserOut"];
+      course: components["schemas"]["PaymentCourseOut"];
+      /** Amountcents */
+      amountCents: number;
+      /** Taxcents */
+      taxCents: number;
+      /** Currency */
+      currency: string;
+      /** Country */
+      country: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "paid" | "refunded";
+      /**
+       * Paidat
+       * Format: date-time
+       */
+      paidAt: string;
+      /** Refundedat */
+      refundedAt: string | null;
+      /** Refundrequestedat */
+      refundRequestedAt: string | null;
+      /**
+       * Withdrawalwaivedat
+       * Format: date-time
+       */
+      withdrawalWaivedAt: string;
+    };
+    /** AdminPaymentPage */
+    AdminPaymentPage: {
+      /** Items */
+      items: components["schemas"]["AdminPaymentOut"][];
+      /** Nextcursor */
+      nextCursor: string | null;
     };
     /** AdminReportsOut */
     AdminReportsOut: {
@@ -1171,6 +1289,21 @@ export interface components {
        * Format: date-time
        */
       issuedAt: string;
+    };
+    /** CheckoutIn */
+    CheckoutIn: {
+      /**
+       * Withdrawalwaiver
+       * @default false
+       */
+      withdrawalWaiver?: boolean;
+    };
+    /** CheckoutOut */
+    CheckoutOut: {
+      /** Checkouturl */
+      checkoutUrl: string;
+      /** Sessionid */
+      sessionId: string;
     };
     /** CommentIn */
     CommentIn: {
@@ -1610,7 +1743,7 @@ export interface components {
     };
     /**
      * ExportOut
-     * @description Droit d'accès RGPD. S'enrichira des paiements au jalon J4.
+     * @description Droit d'accès RGPD.
      */
     ExportOut: {
       /**
@@ -1642,6 +1775,11 @@ export interface components {
        */
       certificates?: components["schemas"]["ExportCertificateOut"][];
       /**
+       * Payments
+       * @default []
+       */
+      payments?: components["schemas"]["ExportPaymentOut"][];
+      /**
        * Reviews
        * @default []
        */
@@ -1656,6 +1794,30 @@ export interface components {
        * @default []
        */
       notifications?: components["schemas"]["ExportNotificationOut"][];
+    };
+    /** ExportPaymentOut */
+    ExportPaymentOut: {
+      /** Coursetitle */
+      courseTitle: string;
+      /** Amountcents */
+      amountCents: number;
+      /** Taxcents */
+      taxCents: number;
+      /** Currency */
+      currency: string;
+      /** Country */
+      country: string | null;
+      /** Status */
+      status: string;
+      /**
+       * Withdrawalwaivedat
+       * Format: date-time
+       */
+      withdrawalWaivedAt: string;
+      /** Paidat */
+      paidAt: string | null;
+      /** Refundedat */
+      refundedAt: string | null;
     };
     /** ExportReviewOut */
     ExportReviewOut: {
@@ -2122,6 +2284,32 @@ export interface components {
       /** Password */
       password: string;
     };
+    /** PaymentCourseOut */
+    PaymentCourseOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
+    };
+    /** PaymentUserOut */
+    PaymentUserOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Firstname */
+      firstName: string;
+      /** Lastname */
+      lastName: string;
+      /** Email */
+      email: string;
+    };
     /** PendingYoutubeOut */
     PendingYoutubeOut: {
       /**
@@ -2331,6 +2519,11 @@ export interface components {
        * Format: date-time
        */
       joinedAt: string;
+    };
+    /** RefundIn */
+    RefundIn: {
+      /** Reason */
+      reason: string;
     };
     /** RegisterIn */
     RegisterIn: {
@@ -4625,6 +4818,142 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CompleteOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  checkout_api_v1_courses__course_id__checkout_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CheckoutIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CheckoutOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  stripe_webhook_api_v1_webhooks_stripe_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "Stripe-Signature"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: boolean;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_payments_api_v1_admin_payments_get: {
+    parameters: {
+      query?: {
+        status?: "paid" | "refunded" | "all";
+        q?: string | null;
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPaymentPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  refund_api_v1_admin_payments__payment_id__refund_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        payment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RefundIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdminPaymentOut"];
         };
       };
       /** @description Validation Error */

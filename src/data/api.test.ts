@@ -19,14 +19,42 @@ describe("catalogue et inscriptions", () => {
     expect(detail.course.status).toBe("draft");
   });
 
-  it("inscrit, enregistre le paiement et reste idempotent", async () => {
+  it("achète un cours payant : renonciation obligatoire, paiement enregistré une fois", async () => {
     const before = await api.getAdminDashboard();
-    await api.enroll("u-marie", "aws-architecte");
-    await api.enroll("u-marie", "aws-architecte");
+    await expect(api.enroll("u-marie", "aws-architecte")).rejects.toBeInstanceOf(api.ValidationError);
+    await expect(api.startCheckout("u-marie", "aws-architecte", false)).rejects.toBeInstanceOf(
+      api.ValidationError,
+    );
+    expect(await api.startCheckout("u-marie", "aws-architecte", true)).toEqual({});
+    await expect(api.startCheckout("u-marie", "aws-architecte", true)).rejects.toBeInstanceOf(
+      api.ValidationError,
+    );
     const mine = await api.listMyCourses("u-marie");
     expect(mine.filter((m) => m.course.id === "aws-architecte")).toHaveLength(1);
     const after = await api.getAdminDashboard();
     expect(after.overview.revenueTotal - before.overview.revenueTotal).toBe(99);
+  });
+
+  it("rembourse : accès retiré, revenu déduit, action au journal", async () => {
+    await api.startCheckout("u-marie", "aws-architecte", true);
+    const before = await api.getAdminDashboard();
+    const [payment] = (await api.listAdminPayments()).filter(
+      (p) => p.course.id === "aws-architecte" && p.user.id === "u-marie",
+    );
+    expect(payment.status).toBe("paid");
+    await expect(api.refundPayment(payment.id, "x")).rejects.toBeInstanceOf(api.ValidationError);
+    const refunded = await api.refundPayment(payment.id, "Demande de l'apprenant");
+    expect(refunded.status).toBe("refunded");
+    await expect(api.refundPayment(payment.id, "Demande de l'apprenant")).rejects.toBeInstanceOf(
+      api.ValidationError,
+    );
+    const mine = await api.listMyCourses("u-marie");
+    expect(mine.some((m) => m.course.id === "aws-architecte")).toBe(false);
+    const after = await api.getAdminDashboard();
+    expect(before.overview.revenueTotal - after.overview.revenueTotal).toBe(99);
+    const [entry] = await api.listAuditLog({ targetType: "payment" });
+    expect(entry.action).toBe("payment.refund");
+    expect(entry.targetLabel).toContain("Achat de");
   });
 });
 
@@ -34,7 +62,7 @@ describe("progression", () => {
   it("met à jour la progression et délivre un certificat à 100 %", async () => {
     await api.enroll("u-marie", "cybersecurite-intro");
     const detail = await api.getCourseDetail("marketing-digital", "u-marie");
-    await api.enroll("u-marie", "marketing-digital");
+    await api.startCheckout("u-marie", "marketing-digital", true);
     let result: api.CompletionResult | undefined;
     for (const id of detail.lessonIds) {
       result = await api.setLessonCompleted("u-marie", "marketing-digital", id, true);

@@ -6,7 +6,9 @@ import type {
   CourseDraft,
   CourseDetail,
   CourseSummary,
+  AdminPaymentRow,
   AdminReviewRow,
+  CheckoutResult,
   AdminUserRow,
   AuditEntryView,
   AuditFilter,
@@ -715,6 +717,60 @@ async function listAdminReviews(state: ReviewState = "all"): Promise<AdminReview
   return rows;
 }
 
+// ---------- Paiements ----------
+
+/** Ouvre la page de paiement Stripe Checkout (ou la page simulée en développement). */
+async function startCheckout(
+  _userId: string,
+  courseId: string,
+  withdrawalWaiver: boolean,
+): Promise<CheckoutResult> {
+  const r = await unwrap(
+    client.POST("/api/v1/courses/{course_id}/checkout", {
+      params: { path: { course_id: courseId } },
+      body: { withdrawalWaiver },
+    }),
+  );
+  return { redirectUrl: r.checkoutUrl };
+}
+
+function toAdminPayment(p: Schemas["AdminPaymentOut"]): AdminPaymentRow {
+  return {
+    id: p.id,
+    user: p.user,
+    course: { id: p.course.slug, title: p.course.title },
+    amountEur: p.amountCents / 100,
+    taxEur: p.taxCents / 100,
+    country: p.country ?? undefined,
+    status: p.status,
+    paidAt: p.paidAt,
+    refundedAt: p.refundedAt ?? undefined,
+    refundRequestedAt: p.refundRequestedAt ?? undefined,
+  };
+}
+
+async function listAdminPayments(): Promise<AdminPaymentRow[]> {
+  const rows: AdminPaymentRow[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await unwrap(client.GET("/api/v1/admin/payments", { params: { query: { cursor } } }));
+    rows.push(...page.items.map(toAdminPayment));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return rows;
+}
+
+async function refundPayment(paymentId: string, reason: string): Promise<AdminPaymentRow> {
+  return toAdminPayment(
+    await unwrap(
+      client.POST("/api/v1/admin/payments/{payment_id}/refund", {
+        params: { path: { payment_id: paymentId } },
+        body: { reason },
+      }),
+    ),
+  );
+}
+
 async function setReviewHidden(reviewId: string, hidden: boolean, reason?: string): Promise<Review> {
   const r = await unwrap(
     client.PATCH("/api/v1/admin/reviews/{review_id}", {
@@ -1082,6 +1138,9 @@ const AVAILABLE = {
   listAdminReviews,
   setReviewHidden,
   listAuditLog,
+  startCheckout,
+  listAdminPayments,
+  refundPayment,
   listInstructorStudents,
   sendMessageToLearner,
   getInstructorDashboard,

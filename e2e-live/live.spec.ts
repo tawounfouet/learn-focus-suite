@@ -784,14 +784,53 @@ test("RGPD : export de ses données, puis suppression du compte et connexion imp
   await expect(page.getByRole("alert")).toContainText("E-mail ou mot de passe incorrect");
 });
 
-test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
+test("cours payant : achat (paiement simulé), puis remboursement par l'admin", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  // Base locale réutilisée d'un passage à l'autre : un achat précédent est d'abord remboursé.
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  const { csrfToken } = (await (await page.request.get("/api/v1/me")).json()) as { csrfToken: string };
+  const previous = (await (
+    await page.request.get("/api/v1/admin/payments?status=paid&q=marie.dupont")
+  ).json()) as { items: { id: string; course: { slug: string }; refundRequestedAt: string | null }[] };
+  for (const p of previous.items.filter((x) => x.course.slug === "ml-fondamentaux")) {
+    await page.request.post(`/api/v1/admin/payments/${p.id}/refund`, {
+      data: { reason: "Remise à zéro du test" },
+      headers: { "X-CSRF-Token": csrfToken },
+    });
+  }
+  await page.context().clearCookies();
+
+  // Achat : renonciation cochée, page de paiement (simulée sans Stripe), retour sur le cours.
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
   await page.goto("/courses/ml-fondamentaux");
   await page.getByRole("button", { name: "S'inscrire au cours" }).click();
-  const dialog = page.getByRole("dialog", { name: "Paiement" });
-  await expect(dialog).toContainText("Le paiement en ligne arrive bientôt");
-  await expect(dialog.getByRole("button", { name: /^Payer/ })).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Paiement sécurisé" });
+  await dialog.getByLabel(/renonce expressément à mon droit de rétractation/).check();
+  await dialog.getByRole("button", { name: "Continuer vers le paiement" }).click();
+  await expect(page.getByText("Paiement confirmé", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/courses\/ml-fondamentaux$/);
+  await expect(page.getByRole("progressbar", { name: "Votre progression dans ce cours" })).toBeVisible();
+  await page.context().clearCookies();
+
+  // Remboursement par l'admin : l'apprenante perd l'accès.
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  await page.goto("/admin/payments");
+  await page.getByLabel("Rechercher un paiement").fill("marie.dupont");
+  const item = page
+    .getByRole("tabpanel")
+    .getByRole("listitem")
+    .filter({ hasText: /Machine learning/ });
+  await item.getByRole("button", { name: /^Rembourser/ }).click();
+  await page.getByRole("dialog").getByLabel("Motif du remboursement").fill("Demande de l'apprenante.");
+  const refunded = page.waitForResponse((r) => r.url().endsWith("/refund") && r.status() === 202);
+  await page.getByRole("dialog").getByRole("button", { name: "Rembourser" }).click();
+  await refunded;
+  await expect(page.getByText("Paiement remboursé", { exact: true })).toBeVisible();
+  await page.context().clearCookies();
+
+  await login(page, "marie.dupont@example.com", SEED_PASSWORD);
+  await page.goto("/courses/ml-fondamentaux");
+  await expect(page.getByRole("button", { name: "S'inscrire au cours" })).toBeVisible();
 });
 
 test("inscription, confirmation de l'e-mail, profil, préférences et déconnexion", async ({ page }) => {

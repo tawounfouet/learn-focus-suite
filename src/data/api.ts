@@ -9,6 +9,7 @@ import type {
   CourseLevel,
   CourseStatus,
   Db,
+  Payment,
   Enrollment,
   Lesson,
   LessonType,
@@ -43,6 +44,7 @@ import {
   monthlyCourseActivity,
   monthlyNewUsers,
   nextLessonId,
+  paidPayments,
   progressDistribution,
   progressPct,
 } from "@/domain/selectors";
@@ -201,36 +203,74 @@ export function listMyCourses(userId: string): Promise<MyCourse[]> {
 export function enroll(userId: string, courseId: string): Promise<Enrollment> {
   return mutate((db) => {
     const course = requireCourse(db, courseId);
-    if (course.status !== "published")
-      throw new ValidationError("Ce cours n'est pas ouvert aux inscriptions.");
-    const existing = findEnrollment(db, userId, courseId);
-    if (existing) return existing;
-    const now = new Date().toISOString();
-    const enrollment: Enrollment = {
-      id: newId("e"),
+    if (course.priceEur && course.priceEur > 0)
+      throw new ValidationError("Ce cours est payant : passez par le paiement.");
+    return enrollIn(db, userId, course);
+  });
+}
+
+/** Résultat de l'ouverture d'un paiement : en mode réel, la page Stripe Checkout à ouvrir. */
+export interface CheckoutResult {
+  redirectUrl?: string;
+}
+
+/**
+ * Achat d'un cours payant. La case de renonciation au délai de rétractation est obligatoire.
+ * Démo : paiement simulé, l'inscription est immédiate (TVA française de 20 % incluse dans le prix).
+ */
+export function startCheckout(
+  userId: string,
+  courseId: string,
+  withdrawalWaiver: boolean,
+): Promise<CheckoutResult> {
+  return mutate((db) => {
+    if (!withdrawalWaiver)
+      throw new ValidationError(
+        "Cochez la case : l'accès immédiat au cours vaut renonciation au délai de rétractation.",
+      );
+    const course = requireCourse(db, courseId);
+    if (!course.priceEur) throw new ValidationError("Ce cours est gratuit : inscrivez-vous directement.");
+    if (findEnrollment(db, userId, courseId)) throw new ValidationError("Vous êtes déjà inscrit à ce cours.");
+    enrollIn(db, userId, course);
+    db.payments.push({
+      id: newId("p"),
       userId,
       courseId,
-      enrolledAt: now,
-      completedLessonIds: [],
-      lastActivityAt: now,
-    };
-    db.enrollments.push(enrollment);
-    if (course.priceEur && course.priceEur > 0) {
-      db.payments.push({ id: newId("p"), userId, courseId, amountEur: course.priceEur, paidAt: now });
-    }
-    db.notifications.unshift({
-      id: newId("n"),
-      userId,
-      title: "Inscription confirmée",
-      message: `Vous êtes inscrit au cours « ${course.title} ». Bon apprentissage !`,
-      kind: "success",
-      read: false,
-      createdAt: now,
-      link: `/courses/${course.id}`,
+      amountEur: course.priceEur,
+      taxEur: Math.round((course.priceEur * 100) / 6) / 100,
+      paidAt: new Date().toISOString(),
     });
-    touchUser(db, userId);
-    return enrollment;
+    return {};
   });
+}
+
+function enrollIn(db: Db, userId: string, course: Course): Enrollment {
+  const courseId = course.id;
+  if (course.status !== "published") throw new ValidationError("Ce cours n'est pas ouvert aux inscriptions.");
+  const existing = findEnrollment(db, userId, courseId);
+  if (existing) return existing;
+  const now = new Date().toISOString();
+  const enrollment: Enrollment = {
+    id: newId("e"),
+    userId,
+    courseId,
+    enrolledAt: now,
+    completedLessonIds: [],
+    lastActivityAt: now,
+  };
+  db.enrollments.push(enrollment);
+  db.notifications.unshift({
+    id: newId("n"),
+    userId,
+    title: "Inscription confirmée",
+    message: `Vous êtes inscrit au cours « ${course.title} ». Bon apprentissage !`,
+    kind: "success",
+    read: false,
+    createdAt: now,
+    link: `/courses/${course.id}`,
+  });
+  touchUser(db, userId);
+  return enrollment;
 }
 
 function touchUser(db: Db, userId: string) {
@@ -621,7 +661,9 @@ export function listInstructorCourses(instructorId: string): Promise<InstructorC
       .map((c) => ({
         ...summarize(db, c),
         completionRate: courseCompletionRate(db, c.id),
-        revenue: db.payments.filter((p) => p.courseId === c.id).reduce((s, p) => s + p.amountEur, 0),
+        revenue: paidPayments(db)
+          .filter((p) => p.courseId === c.id)
+          .reduce((s, p) => s + p.amountEur, 0),
       })),
   );
 }
@@ -1115,6 +1157,89 @@ export function setReviewHidden(reviewId: string, hidden: boolean, reason?: stri
   });
 }
 
+export interface AdminPaymentRow {
+  id: string;
+  user: { id: string; firstName: string; lastName: string; email: string };
+  course: { id: string; title: string };
+  /** Montant TTC et TVA comprise. */
+  amountEur: number;
+  taxEur: number;
+  country?: string;
+  status: "paid" | "refunded";
+  paidAt: string;
+  refundedAt?: string;
+  /** Mode réel : remboursement demandé à Stripe, en attente de sa confirmation. */
+  refundRequestedAt?: string;
+}
+
+function paymentRow(db: Db, p: Payment): AdminPaymentRow {
+  const user = db.users.find((u) => u.id === p.userId);
+  const course = requireCourse(db, p.courseId);
+  return {
+    id: p.id,
+    user: {
+      id: p.userId,
+      firstName: user?.firstName ?? "",
+      lastName: user?.lastName ?? "",
+      email: user?.email ?? "",
+    },
+    course: { id: course.id, title: course.title },
+    amountEur: p.amountEur,
+    taxEur: p.taxEur ?? Math.round((p.amountEur * 100) / 6) / 100,
+    country: "FR",
+    status: p.status ?? "paid",
+    paidAt: p.paidAt,
+    refundedAt: p.refundedAt,
+  };
+}
+
+/** Paiements, les plus récents d'abord (admin). */
+export function listAdminPayments(): Promise<AdminPaymentRow[]> {
+  return query((db) =>
+    [...db.payments].sort((a, b) => b.paidAt.localeCompare(a.paidAt)).map((p) => paymentRow(db, p)),
+  );
+}
+
+/**
+ * Remboursement (R3) : accès au cours retiré, certificat révoqué, avis masqué ; l'apprenant est
+ * prévenu. En mode réel, ces effets suivent la confirmation de Stripe.
+ */
+export function refundPayment(paymentId: string, reason: string): Promise<AdminPaymentRow> {
+  return mutate((db) => {
+    const payment = db.payments.find((p) => p.id === paymentId);
+    if (!payment) throw new NotFoundError("Paiement");
+    if (payment.status === "refunded") throw new ValidationError("Ce paiement est déjà remboursé.");
+    if (reason.trim().length < 5) throw new ValidationError("Indiquez le motif (5 caractères au moins).");
+    const course = requireCourse(db, payment.courseId);
+    const now = new Date().toISOString();
+    payment.status = "refunded";
+    payment.refundedAt = now;
+    db.enrollments = db.enrollments.filter(
+      (e) => !(e.userId === payment.userId && e.courseId === payment.courseId),
+    );
+    for (const c of db.certificates) {
+      if (c.userId === payment.userId && c.courseId === payment.courseId) c.revoked = true;
+    }
+    for (const r of db.reviews) {
+      if (r.userId === payment.userId && r.courseId === payment.courseId && !r.hiddenAt) {
+        r.hiddenAt = now;
+        r.hiddenReason = "Cours remboursé";
+      }
+    }
+    logAudit(db, "payment.refund", "payment", payment.id, { reason: reason.trim(), course: course.title });
+    db.notifications.unshift({
+      id: newId("n"),
+      userId: payment.userId,
+      title: "Remboursement effectué",
+      message: `Votre achat du cours « ${course.title} » a été remboursé ; l'accès au cours est retiré.`,
+      kind: "info",
+      read: false,
+      createdAt: now,
+    });
+    return paymentRow(db, payment);
+  });
+}
+
 export interface AuditEntryView extends AuditEntry {
   actor?: PublicUser;
   /** Libellé lisible de la cible (titre du cours, nom du compte). */
@@ -1141,6 +1266,11 @@ export function listAuditLog(filter: AuditFilter = {}): Promise<AuditEntryView[]
         if (e.targetType === "user") {
           const u = db.users.find((x) => x.id === e.targetId);
           if (u) targetLabel = `${fullName(u)} (${u.email})`;
+        }
+        if (e.targetType === "payment") {
+          const p = db.payments.find((x) => x.id === e.targetId);
+          const c = p && db.courses.find((x) => x.id === p.courseId);
+          if (p && c) targetLabel = `Achat de « ${c.title} » par ${fullName(publicUser(db, p.userId))}`;
         }
         if (e.targetType === "review") {
           const r = db.reviews.find((x) => x.id === e.targetId);
@@ -1364,7 +1494,9 @@ export function getAdminReports(months: number) {
           instructor: fullName(publicUser(db, c.instructorId)),
           learners: courseLearnerCount(db, c.id),
           completionRate: courseCompletionRate(db, c.id),
-          revenue: db.payments.filter((p) => p.courseId === c.id).reduce((s, p) => s + p.amountEur, 0),
+          revenue: paidPayments(db)
+            .filter((p) => p.courseId === c.id)
+            .reduce((s, p) => s + p.amountEur, 0),
         }))
         .sort((a, b) => b.learners - a.learners),
     };

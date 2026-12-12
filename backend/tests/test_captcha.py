@@ -103,8 +103,17 @@ def test_exposed_environment_can_boot_with_keys(monkeypatch: pytest.MonkeyPatch,
         monkeypatch.setenv("LH_S3_ACCESS_KEY", "cle-de-test")
         monkeypatch.setenv("LH_S3_SECRET_KEY", "secret-de-test")
         get_settings.cache_clear()
+        # Les paiements (Stripe) aussi.
+        with pytest.raises(RuntimeError, match="LH_STRIPE_SECRET_KEY"):
+            get_settings()
+        monkeypatch.setenv(
+            "LH_STRIPE_SECRET_KEY", "sk_live_factice" if env == "production" else "sk_test_factice"
+        )
+        monkeypatch.setenv("LH_STRIPE_WEBHOOK_SECRET", "whsec_factice")
+        get_settings.cache_clear()
         assert get_settings().captcha_enabled
         assert get_settings().storage_enabled
+        assert get_settings().payments_mode == "stripe"
     finally:
         get_settings.cache_clear()
 
@@ -166,3 +175,14 @@ async def test_registration_is_not_saved_if_provider_fails(
 async def test_development_without_captcha_is_explicitly_allowed() -> None:
     assert not get_settings().captcha_enabled
     await verify_captcha(None)
+
+
+def test_live_stripe_key_refused_outside_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LH_STRIPE_SECRET_KEY", "sk_live_factice")
+    monkeypatch.setenv("LH_STRIPE_WEBHOOK_SECRET", "whsec_factice")
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="clé de test"):
+            get_settings()
+    finally:
+        get_settings.cache_clear()

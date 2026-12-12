@@ -1,4 +1,4 @@
-"""Tableau de bord et rapports de l'admin. Revenus : paiements au jalon J4 (0 d'ici là)."""
+"""Tableau de bord et rapports de l'admin. Revenus hors taxes des paiements payés."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -27,6 +27,8 @@ from app.modules.catalog.models import Course, CourseStatus
 from app.modules.identity.models import User
 from app.modules.learning.models import Enrollment, EnrollmentStatus
 from app.modules.learning.service import user_zone
+from app.modules.payments.models import Payment
+from app.modules.payments.stats import monthly_revenue, revenue_by_course, revenue_total
 
 
 async def _count(db: AsyncSession, *where: ColumnElement[bool]) -> int:
@@ -56,9 +58,11 @@ async def dashboard(db: AsyncSession, admin: User) -> AdminDashboardOut:
             or 0
         ),
         active_users_30d=await _count(db, live, User.last_active_at >= now - timedelta(days=30)),
-        revenue_total_cents=0,
-        revenue_this_month_cents=0,
-        revenue_trend=None,
+        revenue_total_cents=await revenue_total(db),
+        revenue_this_month_cents=(revenue_month := await revenue_total(db, Payment.paid_at >= month_begin)),
+        revenue_trend=trend_pct(
+            revenue_month, await revenue_total(db, Payment.paid_at >= prev_begin, Payment.paid_at <= prev_end)
+        ),
         pending_reviews=int(
             await db.scalar(select(func.count()).where(Course.status == CourseStatus.REVIEW)) or 0
         ),
@@ -66,6 +70,7 @@ async def dashboard(db: AsyncSession, admin: User) -> AdminDashboardOut:
     today = now.astimezone(zone).date()
     since = local_midnight(month_start(today, 5), zone)
     new_users = await monthly_counts(db, User.joined_at, zone, since, live)
+    revenue = await monthly_revenue(db, zone, since)
     recent = await db.scalars(
         select(User).where(live).order_by(User.joined_at.desc(), User.id.desc()).limit(5)
     )
@@ -73,7 +78,7 @@ async def dashboard(db: AsyncSession, admin: User) -> AdminDashboardOut:
     return AdminDashboardOut(
         overview=overview,
         monthly=[
-            AdminMonthOut(month=k, revenue_cents=0, new_users=new_users.get(k, 0))
+            AdminMonthOut(month=k, revenue_cents=revenue.get(k, 0), new_users=new_users.get(k, 0))
             for k in month_keys(today, 6)
         ],
         recent_users=[
@@ -100,6 +105,8 @@ async def reports(db: AsyncSession, admin: User, months: int) -> AdminReportsOut
     enrolled = await monthly_counts(db, Enrollment.enrolled_at, zone, since, active)
     completed = await monthly_counts(db, Enrollment.completed_at, zone, since, active)
     new_users = await monthly_counts(db, User.joined_at, zone, since, User.anonymized_at.is_(None))
+    revenue = await monthly_revenue(db, zone, since)
+    revenue_per_course = await revenue_by_course(db)
 
     stats = (
         select(
@@ -132,7 +139,7 @@ async def reports(db: AsyncSession, admin: User, months: int) -> AdminReportsOut
                 instructor=f"{instructor.first_name} {instructor.last_name}",
                 learners=learners,
                 completion_rate=round(done * 100 / learners) if learners else 0,
-                revenue_cents=0,
+                revenue_cents=revenue_per_course.get(course.id, 0),
             )
             for course, instructor, learners, done in rows
         ),
@@ -144,7 +151,7 @@ async def reports(db: AsyncSession, admin: User, months: int) -> AdminReportsOut
                 month=k,
                 enrollments=enrolled.get(k, 0),
                 completions=completed.get(k, 0),
-                revenue_cents=0,
+                revenue_cents=revenue.get(k, 0),
                 new_users=new_users.get(k, 0),
             )
             for k in month_keys(today, months)

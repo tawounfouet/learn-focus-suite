@@ -429,8 +429,10 @@ Rappels d'apprentissage envoyés, pour n'en envoyer qu'un par jour local.
 | `stripe_session_id` | `text` | non | | Unique : rend le webhook idempotent |
 | `stripe_payment_intent_id` | `text` | oui | | Unique ; sert au remboursement |
 | `withdrawal_waived_at` | `timestamptz` | non | | Date de la renonciation au délai de rétractation |
-| `paid_at` | `timestamptz` | oui | | |
-| `refunded_at` | `timestamptz` | oui | | |
+| `created_at` | `timestamptz` | non | `now()` | Ouverture du paiement ; purge des `pending` après 48 h |
+| `paid_at` | `timestamptz` | oui | | `CHECK (status <> 'paid' OR paid_at IS NOT NULL)` |
+| `refunded_at` | `timestamptz` | oui | | `CHECK (status <> 'refunded' OR refunded_at IS NOT NULL)` |
+| `refund_requested_at` | `timestamptz` | oui | | Remboursement demandé à Stripe par un admin, en attente du webhook |
 
 **Index** : unique `stripe_session_id` ; unique `stripe_payment_intent_id` ; `(course_id, paid_at)` pour les rapports ; `user_id`.
 **Revenu hors taxes** (calculé) : `amount_cents − tax_cents` des paiements `paid`. Base du reversement mensuel aux formateurs. Conservation : 10 ans.

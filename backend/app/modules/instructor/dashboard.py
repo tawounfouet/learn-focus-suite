@@ -1,4 +1,4 @@
-"""Tableau de bord et statistiques du formateur. Revenus : paiements au jalon J4 (0 d'ici là)."""
+"""Tableau de bord et statistiques du formateur. Revenus hors taxes des paiements payés."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -31,6 +31,8 @@ from app.modules.instructor.schemas import (
 from app.modules.instructor.service import list_courses
 from app.modules.learning.models import Enrollment, EnrollmentStatus
 from app.modules.learning.service import user_zone
+from app.modules.payments.models import Payment
+from app.modules.payments.stats import monthly_revenue, revenue_by_course, revenue_total
 
 ACTIVE_WINDOW = timedelta(days=30)
 BUCKETS = (
@@ -78,16 +80,31 @@ async def _monthly(
     keys = month_keys(today, months)
     enrolled: dict[str, int] = {}
     completed: dict[str, int] = {}
+    revenue: dict[str, int] = {}
     if course_ids:
         scope = (Enrollment.course_id.in_(course_ids), Enrollment.status == EnrollmentStatus.ACTIVE)
         enrolled = await monthly_counts(db, Enrollment.enrolled_at, zone, since, *scope)
         completed = await monthly_counts(db, Enrollment.completed_at, zone, since, *scope)
+        revenue = await monthly_revenue(db, zone, since, Payment.course_id.in_(course_ids))
     return [
         InstructorMonthOut(
-            month=k, enrollments=enrolled.get(k, 0), completions=completed.get(k, 0), revenue_cents=0
+            month=k,
+            enrollments=enrolled.get(k, 0),
+            completions=completed.get(k, 0),
+            revenue_cents=revenue.get(k, 0),
         )
         for k in keys
     ]
+
+
+async def _revenue_this_month(db: AsyncSession, instructor: User, course_ids: list[uuid.UUID]) -> int:
+    if not course_ids:
+        return 0
+    zone = user_zone(instructor)
+    today = datetime.now(UTC).astimezone(zone).date()
+    return await revenue_total(
+        db, Payment.course_id.in_(course_ids), Payment.paid_at >= local_midnight(month_start(today, 0), zone)
+    )
 
 
 async def dashboard(db: AsyncSession, instructor: User) -> InstructorDashboardOut:
@@ -108,8 +125,8 @@ async def dashboard(db: AsyncSession, instructor: User) -> InstructorDashboardOu
         total_learners=len({e.user_id for e in enrollments}),
         active_learners=len({e.user_id for e in enrollments if e.last_activity_at >= now - ACTIVE_WINDOW}),
         average_rating=average,
-        revenue_cents=0,
-        revenue_in_period_cents=0,
+        revenue_cents=sum((await revenue_by_course(db, course_ids)).values()),
+        revenue_in_period_cents=await _revenue_this_month(db, instructor, course_ids),
         completion_rate=_rate(sum(1 for e in enrollments if e.completed_at), len(enrollments)),
     )
     rows = await list_courses(db, instructor)
@@ -157,6 +174,7 @@ async def analytics(db: AsyncSession, instructor: User, months: int) -> Instruct
         pct = int(str(progress_fields(e, orders.get(e.course_id, []), done.get(e.id, set()))["progress"]))
         index = next(i for i, (_, low, high) in enumerate(BUCKETS) if low <= pct <= high)
         counts[index] += 1
+    revenue = await revenue_by_course(db, course_ids)
     per_course = []
     for course in sorted(courses, key=lambda c: c.title):
         if course.status is not CourseStatus.PUBLISHED:
@@ -171,7 +189,7 @@ async def analytics(db: AsyncSession, instructor: User, months: int) -> Instruct
                 rating=float(course.rating_avg)
                 if course.rating_avg is not None and course.review_count >= 3
                 else None,
-                revenue_cents=0,
+                revenue_cents=revenue.get(course.id, 0),
             )
         )
     return InstructorAnalyticsOut(
@@ -179,7 +197,7 @@ async def analytics(db: AsyncSession, instructor: User, months: int) -> Instruct
         totals=InstructorTotalsOut(
             enrollments=sum(m.enrollments for m in monthly),
             completions=sum(m.completions for m in monthly),
-            revenue_cents=0,
+            revenue_cents=sum(m.revenue_cents for m in monthly),
         ),
         distribution=[
             DistributionBucketOut(label=label, count=c)
