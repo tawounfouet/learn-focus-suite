@@ -91,8 +91,13 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
   await expect(page).toHaveURL(/\/catalog$/);
 
-  // 8 cours publiés dans les données de démonstration (le brouillon et le cours en revue sont exclus).
-  await expect(page.getByText(/^8\s+cours affichés$/)).toBeVisible();
+  // Les cours publiés seulement : 8 dans les données de démonstration (le brouillon et le cours en revue
+  // sont exclus), davantage si d'autres tests en ont publié sur la même base.
+  const published = (await (await page.request.get("/api/v1/courses?limit=50")).json()) as {
+    items: unknown[];
+  };
+  expect(published.items.length).toBeGreaterThanOrEqual(8);
+  await expect(page.getByText(new RegExp(`^${published.items.length}\\s+cours affichés$`))).toBeVisible();
   await expect(page.getByText("Deep learning")).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Rechercher dans le catalogue" }).fill("pandas");
@@ -396,6 +401,89 @@ test("formateur : création, édition, soumission, duplication et archivage d'un
   await page.getByRole("button", { name: `Actions pour ${title} (copie)` }).click();
   await page.getByRole("menuitem", { name: "Restaurer" }).click();
   await expect(page.getByText("Cours restauré en brouillon")).toBeVisible();
+});
+
+test("modération : l'admin refuse puis publie un cours soumis, le formateur est prévenu", async ({
+  page,
+}) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  const title = `Géométrie ${Date.now()}`;
+  // Le formateur crée et soumet un cours par l'API (l'éditeur a son propre test).
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  const me = (await (await page.request.get("/api/v1/me")).json()) as { csrfToken: string };
+  const headers = { "X-CSRF-Token": me.csrfToken };
+  const created = await page.request.post("/api/v1/instructor/courses", {
+    headers,
+    data: {
+      title,
+      description:
+        "Les bases de la géométrie plane : angles, triangles, cercles, avec des exercices corrigés.",
+      category: "Business",
+      level: "beginner",
+      modules: [
+        { title: "Les angles", lessons: [{ title: "Mesurer un angle", type: "reading", durationMin: 10 }] },
+      ],
+    },
+  });
+  expect(created.status()).toBe(201);
+  const courseId = ((await created.json()) as { course: { id: string } }).course.id;
+  expect((await page.request.post(`/api/v1/instructor/courses/${courseId}/submit`, { headers })).ok()).toBe(
+    true,
+  );
+
+  // L'admin refuse avec un motif.
+  await page.context().clearCookies();
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  await page.goto("/admin/courses");
+  const item = page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: title });
+  await item.getByRole("button", { name: "Refuser" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Motif du refus").fill("Ajoutez un exercice pratique par module.");
+  const rejected = page.waitForResponse((r) => r.url().endsWith("/moderation") && r.ok());
+  await dialog.getByRole("button", { name: "Refuser le cours" }).click();
+  await rejected;
+  await page.getByRole("tab", { name: /^Brouillons/ }).click();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: title })
+      .getByText(/Ajoutez un exercice pratique/),
+  ).toBeVisible();
+
+  // Le formateur voit le motif, resoumet ; l'admin publie.
+  await page.context().clearCookies();
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  await page.getByRole("button", { name: /^Notifications \(\d+ non lues?\)$/ }).click();
+  await expect(page.getByRole("button", { name: /Cours refusé/ }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto("/instructor/courses");
+  await page.getByLabel("Rechercher un de mes cours").fill(title);
+  await expect(page.getByText(/Motif de la modération.*Ajoutez un exercice pratique/)).toBeVisible();
+  const me2 = (await (await page.request.get("/api/v1/me")).json()) as { csrfToken: string };
+  const resubmitted = await page.request.post(`/api/v1/instructor/courses/${courseId}/submit`, {
+    headers: { "X-CSRF-Token": me2.csrfToken },
+  });
+  expect(resubmitted.ok()).toBe(true);
+
+  await page.context().clearCookies();
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  await page.goto("/admin/courses");
+  const published = page.waitForResponse((r) => r.url().endsWith("/moderation") && r.ok());
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: title })
+    .getByRole("button", { name: "Publier" })
+    .click();
+  await published;
+  await page.getByRole("tab", { name: /^Publiés/ }).click();
+  await expect(page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  // Visible dans le catalogue public.
+  const catalog = (await (
+    await page.request.get(`/api/v1/courses?q=${encodeURIComponent("Géométrie")}`)
+  ).json()) as {
+    items: { course: { title: string } }[];
+  };
+  expect(catalog.items.map((c) => c.course.title)).toContain(title);
 });
 
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {

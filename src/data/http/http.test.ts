@@ -263,6 +263,9 @@ describe("erreurs et session", () => {
       "saveCourse",
       "duplicateCourse",
       "setCourseArchived",
+      "requestCourseReview",
+      "listModerationCourses",
+      "moderateCourse",
     ]);
     await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
     await expect(httpApi.listUsers()).rejects.toBeInstanceOf(NotAvailableError);
@@ -557,6 +560,56 @@ describe("éditeur de cours", () => {
     const [row] = await httpApi.listInstructorCourses("u1");
     expect(row).toMatchObject({ completionRate: 25, revenue: 0, lessonCount: 3 });
     expect(row.course.reviewNote).toBe("Ajoutez un quiz");
+  });
+});
+
+describe("modération", () => {
+  it("envoie la décision, le motif et les identifiants YouTube", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        course: {
+          id: "c1",
+          slug: "c1",
+          title: "Cours",
+          subtitle: "",
+          description: "",
+          category: "Cloud",
+          level: "beginner",
+          tags: [],
+          objectives: [],
+          priceCents: null,
+          currency: "EUR",
+          status: "published",
+          instructorId: "u1",
+          coverUrl: "/images/courses/default.svg",
+          rating: null,
+          reviewCount: 0,
+          createdAt: "2026-12-12T08:00:00Z",
+          updatedAt: "2026-12-12T08:00:00Z",
+          publishedAt: "2026-12-12T08:00:00Z",
+        },
+        instructor: { id: "u1", firstName: "Jean", lastName: "Martin", role: "instructor", bio: "" },
+        lessonCount: 1,
+        durationMin: 10,
+        learnerCount: 0,
+        progress: 0,
+        completed: 0,
+        reviewNote: null,
+        revisionRequestedAt: null,
+        pendingYoutube: [],
+      }),
+    );
+    const course = await httpApi.moderateCourse("c1", "publish", undefined, [
+      { videoId: "v1", youtubeId: "dQw4w9WgXcQ" },
+    ]);
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(new URL(request.url).pathname).toBe("/api/v1/admin/courses/c1/moderation");
+    expect(await request.json()).toEqual({
+      decision: "publish",
+      note: null,
+      youtubeIds: [{ videoId: "v1", youtubeId: "dQw4w9WgXcQ" }],
+    });
+    expect(course.status).toBe("published");
   });
 });
 

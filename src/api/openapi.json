@@ -1895,6 +1895,84 @@
           }
         }
       }
+    },
+    "/api/v1/admin/moderation/courses": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Moderation Courses",
+        "operationId": "moderation_courses_api_v1_admin_moderation_courses_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModerationCourseOut"
+                  },
+                  "type": "array",
+                  "title": "Response Moderation Courses Api V1 Admin Moderation Courses Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/courses/{course_id}/moderation": {
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Moderate Course",
+        "operationId": "moderate_course_api_v1_admin_courses__course_id__moderation_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationCourseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3792,6 +3870,140 @@
         ],
         "title": "MeOut"
       },
+      "ModerationCourseOut": {
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/CourseOut"
+          },
+          "instructor": {
+            "$ref": "#/components/schemas/PublicUserOut"
+          },
+          "lessonCount": {
+            "type": "integer",
+            "title": "Lessoncount"
+          },
+          "durationMin": {
+            "type": "integer",
+            "title": "Durationmin"
+          },
+          "learnerCount": {
+            "type": "integer",
+            "title": "Learnercount"
+          },
+          "enrollment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnrollmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "type": "integer",
+            "title": "Progress",
+            "default": 0
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed",
+            "default": 0
+          },
+          "nextLessonId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextlessonid"
+          },
+          "reviewNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewnote"
+          },
+          "revisionRequestedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revisionrequestedat"
+          },
+          "pendingYoutube": {
+            "items": {
+              "$ref": "#/components/schemas/PendingYoutubeOut"
+            },
+            "type": "array",
+            "title": "Pendingyoutube"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "course",
+          "instructor",
+          "lessonCount",
+          "durationMin",
+          "learnerCount"
+        ],
+        "title": "ModerationCourseOut"
+      },
+      "ModerationIn": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "publish",
+              "reject",
+              "unpublish",
+              "approve_revision"
+            ],
+            "title": "Decision"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "youtubeIds": {
+            "items": {
+              "$ref": "#/components/schemas/YoutubeIdIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Youtubeids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "ModerationIn"
+      },
       "ModuleDraftOut": {
         "properties": {
           "id": {
@@ -4037,6 +4249,37 @@
           "password"
         ],
         "title": "PasswordResetIn"
+      },
+      "PendingYoutubeOut": {
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Videoid"
+          },
+          "lessonTitle": {
+            "type": "string",
+            "title": "Lessontitle"
+          },
+          "downloadUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downloadurl"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "videoId",
+          "lessonTitle"
+        ],
+        "title": "PendingYoutubeOut"
       },
       "PreferencesIn": {
         "properties": {
@@ -4877,6 +5120,27 @@
           "protected"
         ],
         "title": "VideoTier"
+      },
+      "YoutubeIdIn": {
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Videoid"
+          },
+          "youtubeId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "title": "Youtubeid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "videoId",
+          "youtubeId"
+        ],
+        "title": "YoutubeIdIn"
       },
       "app__modules__instructor__schemas__QuizQuestionOut": {
         "properties": {

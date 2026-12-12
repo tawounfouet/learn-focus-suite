@@ -128,16 +128,16 @@ gantt
 **Formateur**
 - [x] Éditeur de cours : création, mise à jour qui conserve les identifiants, duplication, archivage (R10) — couverture et fichiers des ressources avec le stockage des médias (J4)
 - [ ] Choix du niveau de chaque vidéo : Public (case « à publier sur YouTube ») ou Inscrits
-- [x] Soumission à la modération, revue facultative d'un cours publié (R9, R11) — côté formateur ; la décision de l'admin arrive avec la modération
+- [x] Soumission à la modération, revue facultative d'un cours publié (R9, R11) — « Demander une revue » dans la liste des cours du formateur
 - [ ] Liste des apprenants avec statut actif, inactif ou terminé (R8), messages aux apprenants
 - [ ] Tableau de bord et statistiques du formateur
 
 **Administrateur**
-- [ ] Modération des cours : publier, refuser avec motif, dépublier, valider une revue ; renseigner l'identifiant YouTube des vidéos publiques
+- [x] Modération des cours : publier, refuser avec motif, dépublier, valider une revue ; renseigner l'identifiant YouTube des vidéos publiques
 - [ ] Modération des avis (masquer, réafficher)
 - [ ] Gestion des utilisateurs : création, rôle, suspension avec révocation immédiate des sessions
 - [ ] Rapports globaux, dont le revenu hors taxes par formateur pour le reversement mensuel manuel
-- [ ] Journal d'audit de toutes les actions d'administration
+- [ ] Journal d'audit de toutes les actions d'administration — table `audit_log` en place, alimentée par la modération ; consultation et autres actions avec les lots suivants
 
 **Critère de sortie** : les 88 tests Playwright de la maquette passent contre l'API, sans mode démo.
 

@@ -787,9 +787,9 @@ Changer le rôle ou suspendre **révoque immédiatement toutes les sessions** du
 
 ### `GET /admin/moderation/courses`
 
-Réponse 200 : `Page<CourseSummary & { revisionRequestedAt?: string; pendingYoutube: { videoId: string; lessonTitle: string; downloadUrl: string }[] }>`. Ordre : cours en `review`, puis revues demandées, puis le reste par date de modification.
+Réponse 200 : `(CourseSummary & { reviewNote?: string; revisionRequestedAt?: string; pendingYoutube: { videoId: string; lessonTitle: string; downloadUrl?: string }[] })[]`, cours archivés exclus. Ordre : cours en `review`, puis revues demandées, puis le reste par date de modification. Liste complète, sans pagination en v1.
 
-`pendingYoutube` liste les vidéos à publier sur la chaîne LearnHub, avec un lien de téléchargement temporaire.
+`pendingYoutube` liste les vidéos publiques sans identifiant YouTube, à publier sur la chaîne LearnHub. `downloadUrl` : fichier de démonstration du front pour l'instant, URL R2 temporaire au jalon J4.
 
 ### `POST /admin/courses/{id}/moderation`
 
@@ -797,8 +797,10 @@ Réponse 200 : `Page<CourseSummary & { revisionRequestedAt?: string; pendingYout
 { decision: "publish" | "reject" | "unpublish" | "approve_revision";
   note?: string;                                  // obligatoire pour "reject" et "unpublish"
   youtubeIds?: { videoId: string; youtubeId: string }[] }   // vidéos publiées sur la chaîne
-// Réponse 200 : le cours
+// Réponse 200 : la ligne de la file de modération pour ce cours (même forme que GET)
 ```
+
+Motif : 10 à 1 000 caractères ; il est enregistré dans `reviewNote` (refus et dépublication) et repris dans la notification. Identifiant YouTube : 11 caractères `[A-Za-z0-9_-]`.
 
 | Décision | Statut de départ | Effet |
 | --- | --- | --- |
@@ -807,7 +809,7 @@ Réponse 200 : `Page<CourseSummary & { revisionRequestedAt?: string; pendingYout
 | `unpublish` | `published` | `draft`, motif envoyé au formateur |
 | `approve_revision` | `published` avec revue demandée | Reste publié, `revisionRequestedAt` effacé |
 
-Chaque décision notifie le formateur (R14). Erreurs : `validation_error` (motif manquant), `conflict` (statut de départ incorrect), `youtube_pending` (une vidéo publique attend encore son identifiant).
+Chaque décision notifie le formateur (in-app, et e-mail selon `courseUpdates`, R14) et ajoute une ligne à `audit_log` (`course.publish`, `course.reject`, `course.unpublish`, `course.approve_revision`, avec statut avant et après, motif et vidéos renseignées). Publier ou dépublier efface aussi une revue demandée. Erreurs : `validation_error` (motif manquant, vidéo inconnue), `conflict` (statut de départ incorrect), `youtube_pending` (une vidéo publique attend encore son identifiant).
 
 ### `POST /admin/payments/{id}/refund`
 

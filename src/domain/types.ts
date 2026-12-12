@@ -132,8 +132,10 @@ export interface Course {
   createdAt: string;
   updatedAt: string;
   publishedAt?: string;
-  /** Motif du dernier refus en modération. */
+  /** Motif du dernier refus (ou de la dépublication) en modération. */
   reviewNote?: string;
+  /** Revue facultative demandée par le formateur sur un cours publié (R11). */
+  revisionRequestedAt?: string;
 }
 
 export interface Enrollment {
