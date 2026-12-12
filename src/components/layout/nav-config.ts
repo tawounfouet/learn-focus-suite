@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   CreditCard,
+  FileText,
   GraduationCap,
   HelpCircle,
   LayoutDashboard,
@@ -24,28 +25,77 @@ export interface NavItem {
   end?: boolean;
 }
 
-export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
+/** Groupe de liens de la barre latérale ; le premier groupe porte le nom de l'espace. */
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS_BY_ROLE: Record<Role, NavGroup[]> = {
   learner: [
-    { icon: LayoutDashboard, label: "Tableau de bord", to: "/", end: true },
-    { icon: BookOpen, label: "Mes cours", to: "/my-courses" },
-    { icon: GraduationCap, label: "Catalogue", to: "/catalog" },
-    { icon: Award, label: "Certificats", to: "/certificates" },
+    {
+      label: "Espace apprenant",
+      items: [
+        { icon: LayoutDashboard, label: "Tableau de bord", to: "/", end: true },
+        { icon: BookOpen, label: "Mes cours", to: "/my-courses" },
+        { icon: GraduationCap, label: "Catalogue", to: "/catalog" },
+        { icon: Award, label: "Certificats", to: "/certificates" },
+      ],
+    },
   ],
   instructor: [
-    { icon: LayoutDashboard, label: "Tableau de bord", to: "/instructor", end: true },
-    { icon: BookOpen, label: "Mes cours", to: "/instructor/courses" },
-    { icon: Users, label: "Apprenants", to: "/instructor/students" },
-    { icon: LineChart, label: "Statistiques", to: "/instructor/analytics" },
+    {
+      label: "Studio",
+      items: [
+        { icon: LayoutDashboard, label: "Tableau de bord", to: "/studio", end: true },
+        { icon: BookOpen, label: "Cours", to: "/studio/courses" },
+        { icon: FileText, label: "Leçons", to: "/studio/lessons" },
+      ],
+    },
+    {
+      label: "Suivi",
+      items: [
+        { icon: Users, label: "Apprenants", to: "/studio/students" },
+        { icon: LineChart, label: "Statistiques", to: "/studio/analytics" },
+      ],
+    },
   ],
   admin: [
-    { icon: LayoutDashboard, label: "Tableau de bord", to: "/admin", end: true },
-    { icon: Users, label: "Utilisateurs", to: "/admin/users" },
-    { icon: ShieldCheck, label: "Modération", to: "/admin/courses" },
-    { icon: MessageSquareWarning, label: "Avis", to: "/admin/reviews" },
-    { icon: CreditCard, label: "Paiements", to: "/admin/payments" },
-    { icon: BarChart3, label: "Rapports", to: "/admin/reports" },
-    { icon: ScrollText, label: "Journal d'audit", to: "/admin/audit" },
+    {
+      label: "Studio",
+      items: [
+        { icon: LayoutDashboard, label: "Tableau de bord", to: "/studio", end: true },
+        { icon: BookOpen, label: "Cours", to: "/studio/courses" },
+        { icon: FileText, label: "Leçons", to: "/studio/lessons" },
+        { icon: ShieldCheck, label: "Modération", to: "/studio/moderation" },
+      ],
+    },
+    {
+      label: "Communauté",
+      items: [
+        { icon: Users, label: "Utilisateurs", to: "/studio/users" },
+        { icon: MessageSquareWarning, label: "Avis", to: "/studio/reviews" },
+      ],
+    },
+    {
+      label: "Ventes",
+      items: [
+        { icon: CreditCard, label: "Paiements", to: "/studio/payments" },
+        { icon: BarChart3, label: "Rapports", to: "/studio/reports" },
+      ],
+    },
+    {
+      label: "Système",
+      items: [{ icon: ScrollText, label: "Journal d'audit", to: "/studio/audit" }],
+    },
   ],
+};
+
+/** Liste à plat (palette de commandes). */
+export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
+  learner: NAV_GROUPS_BY_ROLE.learner.flatMap((g) => g.items),
+  instructor: NAV_GROUPS_BY_ROLE.instructor.flatMap((g) => g.items),
+  admin: NAV_GROUPS_BY_ROLE.admin.flatMap((g) => g.items),
 };
 
 export const SECONDARY_NAV: NavItem[] = [

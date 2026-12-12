@@ -263,7 +263,7 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
                   ? "Les modifications sont en ligne."
                   : "Il est enregistré en brouillon.",
           });
-          setTimeout(() => navigate("/instructor/courses"), 0);
+          setTimeout(() => navigate("/studio/courses"), 0);
         },
         (e) => toast.error("Enregistrement impossible", { description: errorMessage(e) }),
       ),
@@ -297,7 +297,7 @@ function EditorForm({ initial, courseId, currentStatus, reviewNote }: EditorProp
           isEdit ? initial.title : "Renseignez les informations du cours puis construisez son programme."
         }
         breadcrumbs={[
-          { label: "Mes cours", to: "/instructor/courses" },
+          { label: "Cours", to: "/studio/courses" },
           { label: isEdit ? initial.title : "Nouveau cours" },
         ]}
         actions={

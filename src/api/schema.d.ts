@@ -1042,6 +1042,103 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/studio/courses": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Courses
+     * @description Cours du formateur (tous pour un admin), avec les compteurs par statut.
+     */
+    get: operations["list_courses_api_v1_studio_courses_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/courses/bulk": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Bulk Courses
+     * @description Actions groupées : archiver, désarchiver, changer de catégorie. Résultat cours par cours.
+     */
+    post: operations["bulk_courses_api_v1_studio_courses_bulk_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/lessons": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Lessons */
+    get: operations["list_lessons_api_v1_studio_lessons_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/lessons/bulk": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Bulk Lessons
+     * @description Action groupée : accès (aperçu gratuit ou inscrits). Résultat leçon par leçon.
+     */
+    post: operations["bulk_lessons_api_v1_studio_lessons_bulk_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search
+     * @description Recherche globale du Studio (barre supérieure).
+     */
+    get: operations["search_api_v1_studio_search_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1238,6 +1335,29 @@ export interface components {
       /** Nextcursor */
       nextCursor: string | null;
     };
+    /** BulkOut */
+    BulkOut: {
+      /** Results */
+      results: components["schemas"]["BulkResult"][];
+      /** Done */
+      done: number;
+      /** Failed */
+      failed: number;
+    };
+    /** BulkResult */
+    BulkResult: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Ok */
+      ok: boolean;
+      /** Code */
+      code?: string | null;
+      /** Message */
+      message?: string | null;
+    };
     /** CertificateCourseOut */
     CertificateCourseOut: {
       /**
@@ -1416,6 +1536,18 @@ export interface components {
       courseCompleted: boolean;
       /** Certificateid */
       certificateId?: string | null;
+    };
+    /** CourseBulkIn */
+    CourseBulkIn: {
+      /** Ids */
+      ids: string[];
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "archive" | "unarchive" | "set_category";
+      /** Category */
+      category?: string | null;
     };
     /**
      * CourseCardOut
@@ -1967,6 +2099,17 @@ export interface components {
      * @enum {string}
      */
     LessonAccess: "public" | "enrolled";
+    /** LessonBulkIn */
+    LessonBulkIn: {
+      /** Ids */
+      ids: string[];
+      /**
+       * Action
+       * @constant
+       */
+      action: "set_access";
+      access: components["schemas"]["LessonAccess"];
+    };
     /** LessonDraftOut */
     LessonDraftOut: {
       /**
@@ -2751,6 +2894,27 @@ export interface components {
       /** Reason */
       reason?: string | null;
     };
+    /** SearchHit */
+    SearchHit: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "course" | "lesson" | "user" | "certificate" | "payment";
+      /** Id */
+      id: string;
+      /** Title */
+      title: string;
+      /** Subtitle */
+      subtitle: string;
+      /** Href */
+      href: string;
+    };
+    /** SearchOut */
+    SearchOut: {
+      /** Hits */
+      hits: components["schemas"]["SearchHit"][];
+    };
     /** SessionOut */
     SessionOut: {
       /**
@@ -2833,6 +2997,21 @@ export interface components {
       /** Email */
       email: string;
     };
+    /** StudioCoursePage */
+    StudioCoursePage: {
+      /** Items */
+      items: components["schemas"]["StudioCourseRow"][];
+      /** Total */
+      total: number;
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+      /** Page */
+      page: number;
+      /** Pagesize */
+      pageSize: number;
+    };
     /** StudioCourseRef */
     StudioCourseRef: {
       /**
@@ -2851,6 +3030,21 @@ export interface components {
        */
       updatedAt: string;
     };
+    /** StudioCourseRow */
+    StudioCourseRow: {
+      course: components["schemas"]["CourseOut"];
+      instructor: components["schemas"]["PublicUserOut"];
+      /** Lessoncount */
+      lessonCount: number;
+      /** Learnercount */
+      learnerCount: number;
+      /** Revenuecents */
+      revenueCents: number;
+      /** Reviewnote */
+      reviewNote?: string | null;
+      /** Revisionrequestedat */
+      revisionRequestedAt?: string | null;
+    };
     /**
      * StudioLessonOut
      * @description Leçon complète pour l'éditeur : contenu (images avec clé et URL signée), quiz avec les bonnes
@@ -2866,6 +3060,43 @@ export interface components {
       previousLessonId: string | null;
       /** Nextlessonid */
       nextLessonId: string | null;
+    };
+    /** StudioLessonPage */
+    StudioLessonPage: {
+      /** Items */
+      items: components["schemas"]["StudioLessonRow"][];
+      /** Total */
+      total: number;
+      /** Counts */
+      counts: {
+        [key: string]: number;
+      };
+      /** Page */
+      page: number;
+      /** Pagesize */
+      pageSize: number;
+    };
+    /** StudioLessonRow */
+    StudioLessonRow: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Title */
+      title: string;
+      type: components["schemas"]["LessonType"];
+      access: components["schemas"]["LessonAccess"];
+      /** Durationmin */
+      durationMin: number;
+      /** Hasvideo */
+      hasVideo: boolean;
+      /** Quizcount */
+      quizCount: number;
+      course: components["schemas"]["StudioCourseRef"];
+      module: components["schemas"]["StudioModuleRef"];
+      /** Position */
+      position: number;
     };
     /** StudioModuleRef */
     StudioModuleRef: {
@@ -5145,6 +5376,177 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StudioLessonOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_courses_api_v1_studio_courses_get: {
+    parameters: {
+      query?: {
+        tab?: "all" | "published" | "draft" | "review" | "archived";
+        q?: string | null;
+        category?: string | null;
+        instructorId?: string | null;
+        sort?: "updated" | "title" | "learners" | "created";
+        order?: "asc" | "desc";
+        page?: number;
+        pageSize?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudioCoursePage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  bulk_courses_api_v1_studio_courses_bulk_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CourseBulkIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BulkOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_lessons_api_v1_studio_lessons_get: {
+    parameters: {
+      query?: {
+        tab?: "all" | "video" | "reading" | "quiz" | "exercise";
+        q?: string | null;
+        courseId?: string | null;
+        access?: components["schemas"]["LessonAccess"] | null;
+        page?: number;
+        pageSize?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StudioLessonPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  bulk_lessons_api_v1_studio_lessons_bulk_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LessonBulkIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BulkOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  search_api_v1_studio_search_get: {
+    parameters: {
+      query: {
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SearchOut"];
         };
       };
       /** @description Validation Error */

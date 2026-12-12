@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError, not_found, validation_error
 from app.core.ids import new_id
+from app.modules.admin.models import audit
 from app.modules.catalog.content import image_keys, signed_content
 from app.modules.catalog.models import (
     Course,
@@ -86,12 +87,24 @@ def default_content(title: str, lesson_type: LessonType) -> list[dict[str, Any]]
     return [{"type": "paragraph", "text": f"Contenu de la leçon « {title} », à compléter par le formateur."}]
 
 
+def ensure_editor(course: Course, user: User) -> None:
+    """Formateur du cours, ou admin (Studio : un admin modifie le cours de n'importe quel formateur)."""
+    if user.role is not UserRole.ADMIN:
+        ensure_owner(course, user)
+
+
+def audit_admin_edit(db: AsyncSession, user: User, course: Course, action: str, **details: Any) -> None:
+    """Journalise ce qu'un admin fait sur le cours d'un autre formateur."""
+    if user.role is UserRole.ADMIN and course.instructor_id != user.id:
+        audit(db, user.id, action, "course", course.id, **details)
+
+
 async def _owned(db: AsyncSession, user: User, course_id: uuid.UUID) -> Course:
-    """Cours du formateur, verrouillé pour la durée de la transaction."""
+    """Cours modifiable par l'utilisateur, verrouillé pour la durée de la transaction."""
     course = await db.get(Course, course_id, with_for_update=True)
     if course is None:
         raise not_found("Cours")
-    ensure_owner(course, user)
+    ensure_editor(course, user)
     return course
 
 
@@ -296,6 +309,7 @@ async def update_course(
     await _apply_cover(db, user, course, body)
     course.updated_at = utcnow()
     await _sync_structure(db, user, course, body.modules)
+    audit_admin_edit(db, user, course, "course.edit")
     await db.refresh(course)
     return await draft_out(db, course)
 
@@ -495,7 +509,7 @@ async def _notify_admins(db: AsyncSession, notifier: Notifier, title: str, messa
     )
     for admin in list(admins):
         await notifier.send(
-            admin, kind=NotificationKind.WARNING, title=title, message=message, link="/admin/courses"
+            admin, kind=NotificationKind.WARNING, title=title, message=message, link="/studio/moderation"
         )
 
 
@@ -546,6 +560,7 @@ async def set_archived(db: AsyncSession, user: User, course_id: uuid.UUID, archi
         )
     course.status = CourseStatus.ARCHIVED if archived else CourseStatus.DRAFT
     course.updated_at = utcnow()
+    audit_admin_edit(db, user, course, "course.archive" if archived else "course.unarchive")
     return await draft_out(db, course)
 
 
@@ -554,7 +569,7 @@ async def duplicate(db: AsyncSession, user: User, course_id: uuid.UUID) -> Cours
     source = await db.get(Course, course_id)
     if source is None:
         raise not_found("Cours")
-    ensure_owner(source, user)
+    ensure_editor(source, user)
     title = f"{source.title} (copie)"[:100]
     copy = Course(
         id=new_id(),
@@ -570,7 +585,7 @@ async def duplicate(db: AsyncSession, user: User, course_id: uuid.UUID) -> Cours
         currency=source.currency,
         stripe_tax_code=source.stripe_tax_code,
         status=CourseStatus.DRAFT,
-        instructor_id=user.id,
+        instructor_id=source.instructor_id,  # une copie faite par un admin reste au formateur
         cover_key=source.cover_key,
         review_count=0,
     )

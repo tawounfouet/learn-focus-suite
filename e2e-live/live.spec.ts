@@ -31,6 +31,14 @@ async function login(page: Page, email: string, password: string) {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
+/** Liste des cours du Studio : recherche par titre, puis attente de la liste filtrée. */
+async function searchCourses(page: Page, text: string) {
+  await page.getByLabel("Rechercher un cours").fill(text);
+  const listed = page.waitForResponse((r) => r.url().includes("/api/v1/studio/courses?") && r.ok());
+  await page.getByRole("search").getByRole("button", { name: "Rechercher", exact: true }).click();
+  await listed;
+}
+
 test("visiteur non connecté : redirigé vers la connexion, puis ramené à la page demandée", async ({
   page,
 }) => {
@@ -117,7 +125,7 @@ test("catalogue réel : liste, recherche et fiche d'un cours", async ({ page }) 
 test("tableaux de bord : formateur et admin voient leurs chiffres réels", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "jean.martin@example.com", SEED_PASSWORD);
-  for (const path of ["/instructor", "/instructor/analytics"]) {
+  for (const path of ["/studio", "/studio/analytics"]) {
     const loaded = page.waitForResponse((r) => r.url().includes("/api/v1/instructor/") && r.ok());
     await page.goto(path);
     await loaded;
@@ -128,7 +136,7 @@ test("tableaux de bord : formateur et admin voient leurs chiffres réels", async
 
   await page.context().clearCookies();
   await login(page, "camille.laurent@example.com", SEED_PASSWORD);
-  for (const path of ["/admin", "/admin/reports"]) {
+  for (const path of ["/studio", "/studio/reports"]) {
     const loaded = page.waitForResponse((r) => r.url().includes("/api/v1/admin/") && r.ok());
     await page.goto(path);
     await loaded;
@@ -372,7 +380,7 @@ test("formateur : création, édition, soumission, duplication et archivage d'un
   await login(page, "jean.martin@example.com", SEED_PASSWORD);
 
   // Création en brouillon.
-  await page.goto("/instructor/courses/new");
+  await page.goto("/studio/courses/new");
   await page.getByLabel("Titre du cours").fill(title);
   await page
     .getByLabel("Description")
@@ -384,13 +392,11 @@ test("formateur : création, édition, soumission, duplication et archivage d'un
   const created = page.waitForResponse((r) => r.url().endsWith("/instructor/courses") && r.status() === 201);
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
   await created;
-  await expect(page).toHaveURL(/\/instructor\/courses$/);
+  await expect(page).toHaveURL(/\/studio\/courses$/);
 
   // Édition préremplie depuis l'API, puis soumission à la modération.
-  const search = page.getByLabel("Rechercher un de mes cours");
-  await search.fill(title);
-  const card = page.getByRole("listitem").filter({ hasText: title });
-  await card.getByRole("link", { name: new RegExp(`Modifier ${title}`) }).click();
+  await searchCourses(page, title);
+  await page.getByRole("link", { name: `Modifier ${title}`, exact: true }).click();
   await expect(page.getByLabel("Titre du cours")).toHaveValue(title);
   await expect(page.getByLabel("Titre de la leçon 2 du module 1")).toHaveValue("Moyenne et médiane");
   await page.getByLabel("Titre de la leçon 2 du module 1").fill("Moyenne, médiane et mode");
@@ -399,27 +405,43 @@ test("formateur : création, édition, soumission, duplication et archivage d'un
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
   await submitted;
   await expect(page.getByText("Il a été soumis à la modération.")).toBeVisible();
-  await page.getByRole("button", { name: /^En révision/ }).click();
-  await search.fill(title);
-  await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  await page
+    .getByRole("group", { name: "Filtrer par statut" })
+    .getByRole("button", { name: /^En révision/ })
+    .click();
+  await searchCourses(page, title);
+  await expect(page.getByRole("table").getByRole("link", { name: title, exact: true })).toBeVisible();
 
   // Duplication : la copie s'ouvre dans l'éditeur, en brouillon, avec le programme.
-  await page.getByRole("button", { name: `Actions pour ${title}` }).click();
-  await page.getByRole("menuitem", { name: "Dupliquer" }).click();
+  await page.getByRole("button", { name: `Dupliquer ${title}`, exact: true }).click();
   await expect(page.getByLabel("Titre du cours")).toHaveValue(`${title} (copie)`);
   await expect(page.getByLabel("Titre de la leçon 2 du module 1")).toHaveValue("Moyenne, médiane et mode");
 
-  // Archivage de la copie, puis restauration en brouillon.
-  await page.goto("/instructor/courses");
-  await page.getByLabel("Rechercher un de mes cours").fill(`${title} (copie)`);
-  await page.getByRole("button", { name: `Actions pour ${title} (copie)` }).click();
-  await page.getByRole("menuitem", { name: "Archiver" }).click();
-  await page.getByRole("button", { name: "Archiver", exact: true }).click();
+  // Archivage de la copie (liste du Studio), puis restauration en brouillon.
+  await page.goto("/studio/courses");
+  await searchCourses(page, `${title} (copie)`);
+  await page.getByRole("button", { name: `Archiver ${title} (copie)`, exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Archiver", exact: true }).click();
   await expect(page.getByText("Cours archivé")).toBeVisible();
-  await page.getByRole("button", { name: /^Archivé/ }).click();
-  await page.getByRole("button", { name: `Actions pour ${title} (copie)` }).click();
-  await page.getByRole("menuitem", { name: "Restaurer" }).click();
+  await page
+    .getByRole("group", { name: "Filtrer par statut" })
+    .getByRole("button", { name: /^Archivés/ })
+    .click();
+  await page.getByRole("button", { name: `Restaurer ${title} (copie)`, exact: true }).click();
   await expect(page.getByText("Cours restauré en brouillon")).toBeVisible();
+
+  // Action groupée : la copie, redevenue brouillon, change de catégorie.
+  await page
+    .getByRole("group", { name: "Filtrer par statut" })
+    .getByRole("button", { name: /^Brouillons/ })
+    .click();
+  await page.getByRole("checkbox", { name: `Sélectionner ${title} (copie)`, exact: true }).check();
+  await page.getByLabel("Action groupée").selectOption("set_category");
+  await page.getByLabel("Nouvelle catégorie").selectOption("Design");
+  const bulk = page.waitForResponse((r) => r.url().endsWith("/studio/courses/bulk") && r.ok());
+  await page.getByRole("button", { name: "Appliquer" }).click();
+  await bulk;
+  await expect(page.getByText(/1\scours déplacé\(s\)/)).toBeVisible();
 });
 
 test("modération : l'admin refuse puis publie un cours soumis, le formateur est prévenu", async ({
@@ -453,7 +475,7 @@ test("modération : l'admin refuse puis publie un cours soumis, le formateur est
   // L'admin refuse avec un motif.
   await page.context().clearCookies();
   await login(page, "camille.laurent@example.com", SEED_PASSWORD);
-  await page.goto("/admin/courses");
+  await page.goto("/studio/moderation");
   const item = page.getByRole("tabpanel").getByRole("listitem").filter({ hasText: title });
   await item.getByRole("button", { name: "Refuser" }).click();
   const dialog = page.getByRole("dialog");
@@ -475,8 +497,8 @@ test("modération : l'admin refuse puis publie un cours soumis, le formateur est
   await page.getByRole("button", { name: /^Notifications \(\d+ non lues?\)$/ }).click();
   await expect(page.getByRole("button", { name: /Cours refusé/ }).first()).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.goto("/instructor/courses");
-  await page.getByLabel("Rechercher un de mes cours").fill(title);
+  await page.goto("/studio/courses");
+  await searchCourses(page, title);
   await expect(page.getByText(/Motif de la modération.*Ajoutez un exercice pratique/)).toBeVisible();
   const me2 = (await (await page.request.get("/api/v1/me")).json()) as { csrfToken: string };
   const resubmitted = await page.request.post(`/api/v1/instructor/courses/${courseId}/submit`, {
@@ -486,7 +508,7 @@ test("modération : l'admin refuse puis publie un cours soumis, le formateur est
 
   await page.context().clearCookies();
   await login(page, "camille.laurent@example.com", SEED_PASSWORD);
-  await page.goto("/admin/courses");
+  await page.goto("/studio/moderation");
   const published = page.waitForResponse((r) => r.url().endsWith("/moderation") && r.ok());
   await page
     .getByRole("listitem")
@@ -509,7 +531,7 @@ test("admin : compte créé sur invitation, rôle modifié, suspension puis réa
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   const email = `ines.${Date.now()}@example.com`;
   await login(page, "camille.laurent@example.com", SEED_PASSWORD);
-  await page.goto("/admin/users");
+  await page.goto("/studio/users");
   await page.getByRole("button", { name: "Ajouter un utilisateur" }).click();
   const dialog = page.getByRole("dialog", { name: "Ajouter un utilisateur" });
   await dialog.getByLabel("Prénom").fill("Inès");
@@ -580,7 +602,7 @@ test("invitation : le compte créé par un admin choisit son mot de passe", asyn
 test("admin : avis masqué puis réaffiché, note recalculée, actions au journal d'audit", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "camille.laurent@example.com", SEED_PASSWORD);
-  await page.goto("/admin/reviews");
+  await page.goto("/studio/reviews");
   const item = page.getByRole("tabpanel").getByRole("listitem").first();
   const courseHref = (await item.getByRole("link").first().getAttribute("href")) ?? "";
   const reviewsUrl = `/api/v1${courseHref}/reviews`;
@@ -607,7 +629,7 @@ test("admin : avis masqué puis réaffiché, note recalculée, actions au journa
   await shown;
   expect(await count()).toBe(before);
 
-  await page.goto("/admin/audit");
+  await page.goto("/studio/audit");
   await expect(page.getByRole("row").filter({ hasText: "Avis réaffiché" }).first()).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Avis masqué" }).first()).toContainText(
     "Camille Laurent",
@@ -627,7 +649,7 @@ test("formateur : liste des apprenants et message reçu par l'apprenant", async 
 
   await page.context().clearCookies();
   await login(page, "jean.martin@example.com", SEED_PASSWORD);
-  await page.goto("/instructor/students");
+  await page.goto("/studio/students");
   await page.getByLabel("Rechercher un apprenant").fill("marie.dupont");
   await expect(page.getByText(/^1\s+inscription/)).toBeVisible();
   await page.getByRole("button", { name: "Actions pour Marie Dupont" }).first().click();
@@ -685,7 +707,7 @@ test("médias : photo de profil, couverture et vidéo déposées dans le stockag
 
   // Cours : couverture et vidéo réservée aux inscrits, conservées à la réouverture.
   const title = `Médias ${Date.now()}`;
-  await page.goto("/instructor/courses/new");
+  await page.goto("/studio/courses/new");
   await page.getByLabel("Titre du cours").fill(title);
   await page
     .getByLabel("Description")
@@ -708,7 +730,7 @@ test("médias : photo de profil, couverture et vidéo déposées dans le stockag
   const { course } = (await (await created).json()) as { course: { id: string; coverUrl: string } };
   expect(course.coverUrl).toContain("/uploads/cover/");
 
-  await page.goto(`/instructor/courses/${course.id}/edit`);
+  await page.goto(`/studio/courses/${course.id}/edit`);
   await expect(page.getByLabel("Titre du cours")).toHaveValue(title);
   await expect(page.getByText("Vidéo réservée aux inscrits")).toBeVisible();
   await expect(page.locator('section[aria-labelledby="cover-title"] img')).toHaveAttribute(
@@ -728,7 +750,7 @@ test("médias : photo de profil, couverture et vidéo déposées dans le stockag
   const updated = page.waitForResponse((r) => r.url().endsWith(`/instructor/courses/${course.id}`) && r.ok());
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
   await updated;
-  await page.goto(`/instructor/courses/${course.id}/edit`);
+  await page.goto(`/studio/courses/${course.id}/edit`);
   await expect(page.getByText("Aucune vidéo")).toBeVisible();
   await page.getByRole("button", { name: "Ressources (1) de la leçon 1 du module 1" }).click();
   await expect(page.getByText("PDF · fichier enregistré")).toBeVisible();
@@ -741,7 +763,7 @@ test("Studio : contenu d'une leçon avec image, enregistré puis vu dans l'aper�
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   test.skip(!process.env.LH_S3_ENDPOINT, "stockage S3 requis (LH_S3_ENDPOINT, voir INFRA.md)");
   await login(page, "jean.martin@example.com", SEED_PASSWORD);
-  await page.goto("/instructor/courses/new");
+  await page.goto("/studio/courses/new");
   await page.getByLabel("Titre du cours").fill(`Studio ${Date.now()}`);
   await page
     .getByLabel("Description")
@@ -751,7 +773,7 @@ test("Studio : contenu d'une leçon avec image, enregistré puis vu dans l'aper�
   await page.getByRole("button", { name: "Enregistrer le cours" }).click();
   const { course } = (await (await created).json()) as { course: { id: string } };
 
-  await page.goto(`/instructor/courses/${course.id}/edit`);
+  await page.goto(`/studio/courses/${course.id}/edit`);
   await page.getByRole("link", { name: "Modifier le contenu de la leçon 1 du module 1" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Modifier la leçon");
   await page.getByRole("textbox", { name: /^Contenu de la leçon/ }).click();
@@ -890,7 +912,7 @@ test("cours payant : achat (paiement simulé), puis remboursement par l'admin", 
 
   // Remboursement par l'admin : l'apprenante perd l'accès.
   await login(page, "camille.laurent@example.com", SEED_PASSWORD);
-  await page.goto("/admin/payments");
+  await page.goto("/studio/payments");
   await page.getByLabel("Rechercher un paiement").fill("marie.dupont");
   const item = page
     .getByRole("tabpanel")

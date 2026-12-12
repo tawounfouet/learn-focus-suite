@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchText } from "@/hooks/use-search-text";
 import { useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -64,7 +65,7 @@ export default function AdminUsers() {
   const setRole = useSetUserRole();
   const setStatus = useSetUserStatus();
   const [params, setParams] = useSearchParams();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useSearchText();
   const [role, setRoleFilter] = useState<"all" | Role>("all");
   const [status, setStatusFilter] = useState<"all" | User["status"]>("all");
   const [page, setPage] = useState(1);

@@ -2,6 +2,10 @@ import { isLiveApi } from "@/lib/runtime";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "@/data/backend";
 import type {
+  CourseBulkAction,
+  LessonBulkAction,
+  StudioCourseQuery,
+  StudioLessonQuery,
   LessonSave,
   AuditFilter,
   CourseDraft,
@@ -38,6 +42,9 @@ export const keys = {
   instructorStudents: (id: string) => ["instructor-students", id] as QueryKey,
   courseDraft: (courseId: string) => ["course-draft", courseId] as QueryKey,
   studioLesson: (lessonId: string) => ["studio-lesson", lessonId] as QueryKey,
+  studioCourses: (userId: string, q: StudioCourseQuery) => ["studio-courses", userId, q] as QueryKey,
+  studioLessons: (userId: string, q: StudioLessonQuery) => ["studio-lessons", userId, q] as QueryKey,
+  studioSearch: (userId: string, term: string) => ["studio-search", userId, term] as QueryKey,
   adminDashboard: ["admin-dashboard"] as QueryKey,
   adminUsers: ["admin-users"] as QueryKey,
   moderation: ["moderation"] as QueryKey,
@@ -309,6 +316,52 @@ export function useSaveStudioLesson() {
   return useAppMutation((v: { lessonId: string; data: LessonSave }) =>
     api.saveStudioLesson(v.lessonId, userId, v.data),
   );
+}
+
+// ---------- Studio : listes ----------
+
+export function useStudioCourses(q: StudioCourseQuery) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.studioCourses(userId, q),
+    queryFn: () => api.listStudioCourses(userId, q),
+    // Changer d'onglet ou de page garde l'ancienne liste affichée le temps du chargement.
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useStudioLessons(q: StudioLessonQuery) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.studioLessons(userId, q),
+    queryFn: () => api.listStudioLessons(userId, q),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useBulkStudioCourses() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { ids: string[]; action: CourseBulkAction }) =>
+    api.bulkStudioCourses(userId, v.ids, v.action),
+  );
+}
+
+export function useBulkStudioLessons() {
+  const { userId } = useDemoSession();
+  return useAppMutation((v: { ids: string[]; action: LessonBulkAction }) =>
+    api.bulkStudioLessons(userId, v.ids, v.action),
+  );
+}
+
+export function useStudioSearch(term: string, enabled: boolean) {
+  const { userId } = useDemoSession();
+  return useQuery({
+    queryKey: keys.studioSearch(userId, term),
+    queryFn: () => api.studioSearch(userId, term),
+    enabled: enabled && term.trim().length >= 2,
+    staleTime: 30_000,
+    placeholderData: (prev) => prev,
+  });
 }
 
 export function useDuplicateCourse() {

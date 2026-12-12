@@ -209,6 +209,69 @@ describe("Studio : leçon seule (maquette)", () => {
   });
 });
 
+describe("Studio : listes, actions groupées, recherche (maquette)", () => {
+  it("liste les cours du formateur avec compteurs, tri et pagination ; l'admin voit tout", async () => {
+    const mine = await api.listStudioCourses("u-jean");
+    expect(mine.counts).toMatchObject({ all: 4, published: 2, draft: 1, review: 1, archived: 0 });
+    expect(mine.items.every((r) => r.instructor.id === "u-jean")).toBe(true);
+    const byTitle = await api.listStudioCourses("u-jean", { sort: "title", order: "asc" });
+    const titles = byTitle.items.map((r) => r.course.title);
+    expect(titles).toEqual([...titles].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+    const drafts = await api.listStudioCourses("u-jean", { tab: "draft" });
+    expect(drafts.items.map((r) => r.course.id)).toEqual(["deep-learning"]);
+    const found = await api.listStudioCourses("u-jean", { q: "pyth" });
+    expect(found.items.map((r) => r.course.id)).toEqual(["python-data-science"]);
+    expect(found.counts.all).toBe(4);
+
+    const all = await api.listStudioCourses("u-camille", { pageSize: 10 });
+    expect(all.total).toBeGreaterThan(4);
+    expect(all.items.length).toBeLessThanOrEqual(10);
+  });
+
+  it("actions groupées : chaque cours à part, échecs détaillés, admin journalisé", async () => {
+    const out = await api.bulkStudioCourses("u-jean", ["deep-learning", "nlp-avance", "ux-ui-moderne"], {
+      action: "archive",
+    });
+    expect(out.done).toBe(1);
+    expect(out.results.map((r) => r.code)).toEqual([undefined, "validation_error", "not_found"]);
+    expect((await api.listStudioCourses("u-jean", { tab: "archived" })).total).toBe(1);
+
+    const moved = await api.bulkStudioCourses("u-camille", ["python-data-science"], {
+      action: "set_category",
+      category: "Design",
+    });
+    expect(moved.done).toBe(1);
+    const log = await api.listAuditLog({ targetType: "course" });
+    expect(log[0].action).toBe("course.edit");
+
+    const lessons = await api.listStudioLessons("u-jean", { courseId: "deep-learning" });
+    const ids = lessons.items.slice(0, 2).map((l) => l.id);
+    const access = await api.bulkStudioLessons("u-jean", ids, { action: "set_access", access: "public" });
+    expect(access.done).toBe(2);
+    const open = await api.listStudioLessons("u-jean", { courseId: "deep-learning", access: "public" });
+    expect(open.items.map((l) => l.id)).toEqual(expect.arrayContaining(ids));
+    expect((await api.listStudioLessons("u-anne", { courseId: "deep-learning" })).total).toBe(0);
+  });
+
+  it("recherche globale : périmètre du formateur, personnes pour l'admin", async () => {
+    const hits = await api.studioSearch("u-jean", "python");
+    expect(
+      hits.some((h) => h.kind === "course" && h.href === "/studio/courses/python-data-science/edit"),
+    ).toBe(true);
+    expect(await api.studioSearch("u-jean", "p")).toEqual([]);
+    const people = await api.studioSearch("u-camille", "marie");
+    expect(people.some((h) => h.kind === "user" && h.href.startsWith("/studio/users?q="))).toBe(true);
+  });
+
+  it("l'admin modifie le cours d'un formateur : le cours lui reste, la modification est journalisée", async () => {
+    const draft = await api.getCourseDraft("deep-learning", "u-camille");
+    const saved = await api.saveCourse("u-camille", { ...draft, title: "Deep learning (revu)" });
+    expect(saved.instructorId).toBe("u-jean");
+    const log = await api.listAuditLog({ targetType: "course" });
+    expect(log[0]).toMatchObject({ action: "course.edit", targetId: "deep-learning" });
+  });
+});
+
 describe("modération et administration", () => {
   it("publie un cours en révision et prévient le formateur", async () => {
     await api.moderateCourse("nlp-avance", "publish");

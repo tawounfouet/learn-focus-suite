@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, useParams, type RouteObject } from "react-router";
+import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { RequireRole } from "@/components/layout/RequireRole";
 import type { Role } from "@/domain/types";
@@ -19,14 +19,14 @@ const Profile = lazy(() => import("@/pages/Profile"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const Help = lazy(() => import("@/pages/Help"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
-const InstructorDashboard = lazy(() => import("@/pages/instructor/Dashboard"));
-const InstructorCourses = lazy(() => import("@/pages/instructor/Courses"));
+const StudioHome = lazy(() => import("@/pages/studio/StudioHome"));
+const StudioCourses = lazy(() => import("@/pages/studio/StudioCourses"));
+const StudioLessons = lazy(() => import("@/pages/studio/StudioLessons"));
 const CourseEditor = lazy(() => import("@/pages/instructor/CourseEditor"));
 const LessonEditor = lazy(() => import("@/pages/studio/LessonEditor"));
 const LessonPreview = lazy(() => import("@/pages/studio/LessonPreview"));
 const Students = lazy(() => import("@/pages/instructor/Students"));
 const Analytics = lazy(() => import("@/pages/instructor/Analytics"));
-const AdminDashboard = lazy(() => import("@/pages/admin/Dashboard"));
 const AdminUsers = lazy(() => import("@/pages/admin/Users"));
 const Moderation = lazy(() => import("@/pages/admin/Moderation"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
@@ -40,7 +40,34 @@ const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
 const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
 const VerifyCertificate = lazy(() => import("@/pages/VerifyCertificate"));
 
-const guard = (role: Role, page: ReactNode) => <RequireRole role={role}>{page}</RequireRole>;
+const guard = (role: Role | Role[], page: ReactNode) => <RequireRole role={role}>{page}</RequireRole>;
+// Le Studio réunit les espaces formateur et administrateur.
+const STUDIO: Role[] = ["instructor", "admin"];
+
+/** Ancienne adresse déplacée dans le Studio : paramètres, requête et ancre conservés. */
+function Moved({ to }: { to: string }) {
+  const params = useParams();
+  const { search, hash } = useLocation();
+  const path = to.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ""));
+  return <Navigate to={path + search + hash} replace />;
+}
+
+const MOVED: [string, string][] = [
+  ["instructor", "/studio"],
+  ["instructor/courses", "/studio/courses"],
+  ["instructor/courses/new", "/studio/courses/new"],
+  ["instructor/courses/create", "/studio/courses/new"],
+  ["instructor/courses/:courseId/edit", "/studio/courses/:courseId/edit"],
+  ["instructor/students", "/studio/students"],
+  ["instructor/analytics", "/studio/analytics"],
+  ["admin", "/studio"],
+  ["admin/users", "/studio/users"],
+  ["admin/courses", "/studio/moderation"],
+  ["admin/reports", "/studio/reports"],
+  ["admin/reviews", "/studio/reviews"],
+  ["admin/payments", "/studio/payments"],
+  ["admin/audit", "/studio/audit"],
+];
 
 // Redirections des anciennes URL de la maquette.
 function LegacyCourseRedirect() {
@@ -77,7 +104,7 @@ export const routes: RouteObject[] = [
   {
     // Aperçu d'une leçon du Studio : pleine page, réservé au formateur.
     path: "/studio/lessons/:lessonId/preview",
-    element: standalone(signedIn(guard("instructor", <LessonPreview />))),
+    element: standalone(signedIn(guard(STUDIO, <LessonPreview />))),
   },
   {
     // Le lecteur de leçon a sa propre mise en page plein écran ; ouvert aux visiteurs.
@@ -98,25 +125,24 @@ export const routes: RouteObject[] = [
       { path: "settings", element: <Settings /> },
       { path: "help", element: <Help /> },
 
-      { path: "instructor", element: guard("instructor", <InstructorDashboard />) },
-      { path: "instructor/courses", element: guard("instructor", <InstructorCourses />) },
-      { path: "instructor/courses/new", element: guard("instructor", <CourseEditor />) },
-      { path: "instructor/courses/:courseId/edit", element: guard("instructor", <CourseEditor />) },
-      { path: "studio/lessons/:lessonId", element: guard("instructor", <LessonEditor />) },
-      { path: "instructor/students", element: guard("instructor", <Students />) },
-      { path: "instructor/analytics", element: guard("instructor", <Analytics />) },
-
-      { path: "admin", element: guard("admin", <AdminDashboard />) },
-      { path: "admin/users", element: guard("admin", <AdminUsers />) },
-      { path: "admin/courses", element: guard("admin", <Moderation />) },
-      { path: "admin/reports", element: guard("admin", <Reports />) },
-      { path: "admin/reviews", element: guard("admin", <AdminReviews />) },
-      { path: "admin/payments", element: guard("admin", <AdminPayments />) },
-      { path: "admin/audit", element: guard("admin", <AuditLog />) },
+      { path: "studio", element: guard(STUDIO, <StudioHome />) },
+      { path: "studio/courses", element: guard(STUDIO, <StudioCourses />) },
+      { path: "studio/courses/new", element: guard(STUDIO, <CourseEditor />) },
+      { path: "studio/courses/:courseId/edit", element: guard(STUDIO, <CourseEditor />) },
+      { path: "studio/lessons", element: guard(STUDIO, <StudioLessons />) },
+      { path: "studio/lessons/:lessonId", element: guard(STUDIO, <LessonEditor />) },
+      { path: "studio/students", element: guard("instructor", <Students />) },
+      { path: "studio/analytics", element: guard("instructor", <Analytics />) },
+      { path: "studio/moderation", element: guard("admin", <Moderation />) },
+      { path: "studio/users", element: guard("admin", <AdminUsers />) },
+      { path: "studio/reviews", element: guard("admin", <AdminReviews />) },
+      { path: "studio/payments", element: guard("admin", <AdminPayments />) },
+      { path: "studio/reports", element: guard("admin", <Reports />) },
+      { path: "studio/audit", element: guard("admin", <AuditLog />) },
+      ...MOVED.map(([path, to]) => ({ path, element: <Moved to={to} /> })),
 
       { path: "course/:id", element: <LegacyCourseRedirect /> },
       { path: "lesson/:id", element: <LegacyLessonRedirect /> },
-      { path: "instructor/courses/create", element: <Navigate to="/instructor/courses/new" replace /> },
 
       { path: "*", element: <NotFound /> },
     ],

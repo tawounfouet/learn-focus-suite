@@ -94,7 +94,7 @@ async def test_publish_and_reject(client: httpx.AsyncClient, db: AsyncSession, m
     notes = await _instructor_notifications(client)
     assert notes[0]["title"] == "Cours refusé"
     assert "Ajoutez un quiz par module." in notes[0]["message"]
-    assert notes[0]["link"] == f"/instructor/courses/{nlp}/edit"
+    assert notes[0]["link"] == f"/studio/courses/{nlp}/edit"
     assert [m.subject for m in mailer.outbox] == ["Cours refusé"]
 
     # Le formateur corrige et soumet ; l'admin publie.

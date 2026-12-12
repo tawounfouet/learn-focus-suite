@@ -14,8 +14,8 @@ export const DEMO_ACCOUNTS: Record<Role, string> = {
 
 export const ROLE_HOME: Record<Role, string> = {
   learner: "/",
-  instructor: "/instructor",
-  admin: "/admin",
+  instructor: "/studio",
+  admin: "/studio",
 };
 
 export interface DemoSessionValue {

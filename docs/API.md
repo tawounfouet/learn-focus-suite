@@ -594,8 +594,13 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
 | `POST /uploads` | formateur ; connecté pour l'avatar | — | 201 |
 | `POST /uploads/{id}/complete` | auteur du dépôt | — | 200 |
 | `POST /instructor/videos` | formateur | — | 201 |
-| `GET /studio/lessons/{id}` | formateur du cours | `getStudioLesson` | 200 |
-| `PUT /studio/lessons/{id}` | formateur du cours | `saveStudioLesson` | 200 |
+| `GET /studio/lessons/{id}` | formateur du cours ou admin | `getStudioLesson` | 200 |
+| `PUT /studio/lessons/{id}` | formateur du cours ou admin | `saveStudioLesson` | 200 |
+| `GET /studio/courses` | formateur (ses cours) ou admin (tous) | `listStudioCourses` | 200 |
+| `POST /studio/courses/bulk` | formateur du cours ou admin | `bulkStudioCourses` | 200 |
+| `GET /studio/lessons` | formateur (ses leçons) ou admin (toutes) | `listStudioLessons` | 200 |
+| `POST /studio/lessons/bulk` | formateur du cours ou admin | `bulkStudioLessons` | 200 |
+| `GET /studio/search?q=` | formateur ou admin | `studioSearch` | 200 |
 | `POST /webhooks/bunny` | Bunny (signature) | — | 200 (v1.1) |
 
 ### `GET /instructor/dashboard`
@@ -766,7 +771,7 @@ Seul un admin renseigne l'identifiant YouTube, pendant la modération (section 5
 { title; type; durationMin; access?; summary?; content?: Block[]; quiz?; resources?; videoId?; removeVideo? }
 ```
 
-Mêmes règles que l'enregistrement du cours : un cours en modération ne se modifie pas (`course_in_review`, 409) ; un cours publié reste publié. Un cours d'un autre formateur répond `not_found`.
+Mêmes règles que l'enregistrement du cours : un cours en modération ne se modifie pas (`course_in_review`, 409) ; un cours publié reste publié. Un cours d'un autre formateur répond `not_found` (sauf pour l'admin, voir plus bas).
 
 #### Blocs de contenu
 
@@ -784,6 +789,50 @@ Mêmes règles que l'enregistrement du cours : un cours en modération ne se mod
 | `embed` | `provider` : `youtube`, `videoId` (11 caractères) | Le front ne charge YouTube qu'au clic |
 
 Le texte des blocs (sauf `code`) accepte un balisage restreint, sans HTML : `**gras**`, `*italique*`, `` `code` `` et `[lien](https://…)` ; `\` échappe un caractère spécial. Seuls les liens `https://` et `mailto:` sont acceptés. Les champs inconnus sont refusés ; les valeurs par défaut sont ajoutées à l'enregistrement. Une image retirée est effacée du stockage par la tâche de nuit, sauf si elle sert encore (cours dupliqué).
+
+### Listes du Studio : `GET /studio/courses` et `GET /studio/lessons`
+
+```ts
+// GET /studio/courses?tab=all|published|draft|review|archived&q=&category=&instructorId=&sort=updated|title|learners|created&order=asc|desc&page=1&pageSize=10|25|50|100
+{ items: { course: Course; instructor: PublicUser; lessonCount; learnerCount; revenueCents;   // HT, non remboursé
+           reviewNote: string | null; revisionRequestedAt: string | null }[];
+  total: number;                       // avec tous les filtres
+  counts: Record<tab, number>;         // par onglet, avec catégorie et formateur, sans statut ni recherche
+  page: number; pageSize: number }
+
+// GET /studio/lessons?tab=all|video|reading|quiz|exercise&q=&courseId=&access=public|enrolled&page=&pageSize=
+{ items: { id; title; type; access; durationMin; hasVideo; quizCount;
+           course: { id; slug; title; status; updatedAt }; module: { id; title; position }; position }[];
+  total; counts: Record<tab, number>; page; pageSize }   // tri : cours (titre), module, leçon
+```
+
+Un formateur ne voit que ses cours ; l'admin voit tout et peut filtrer par formateur. `pageSize` hors des valeurs permises : `validation_error` (422).
+
+### Actions groupées : `POST /studio/courses/bulk` et `POST /studio/lessons/bulk`
+
+```ts
+// Cours : 1 à 100 identifiants
+{ ids: string[]; action: "archive" | "unarchive" | "set_category"; category?: Category }
+// Leçons : 1 à 200 identifiants
+{ ids: string[]; action: "set_access"; access: "public" | "enrolled" }
+
+// Réponse 200 : chaque élément est traité à part, un échec n'annule pas les autres
+{ results: { id; ok: boolean; code: string | null; message: string | null }[]; done: number; failed: number }
+```
+
+Codes d'échec par élément : `not_found` (cours d'un autre formateur), `course_in_review`, `validation_error`. Une catégorie inconnue refuse toute la requête (422).
+
+### Recherche globale : `GET /studio/search?q=`
+
+```ts
+{ hits: { kind: "course" | "lesson" | "user" | "certificate" | "payment"; id; title; subtitle; href }[] }
+```
+
+Deux caractères au moins ; cinq résultats au plus par sorte ; 120 requêtes par minute. Cours et leçons du périmètre ; apprenants du formateur (`href` vers `/studio/students?q=`) ou tous les comptes pour l'admin (`/studio/users?q=`) ; pour l'admin, certificats par début de code (`/verify/{code}`) et paiements par identifiant Stripe commençant par `cs_` ou `pi_` (`/studio/payments?q=`).
+
+### Admin et cours d'un formateur
+
+L'admin lit et modifie un cours d'un formateur avec les mêmes routes (`/instructor/courses/{id}`, `/studio/lessons/{id}`, archivage, duplication, actions groupées). Le cours reste au formateur, la copie d'une duplication aussi. Chaque écriture de l'admin sur le cours d'un autre est journalisée : `course.edit` (avec `lessonId` pour une leçon), `course.archive`, `course.unarchive`.
 
 ### `POST /webhooks/bunny` (v1.1)
 

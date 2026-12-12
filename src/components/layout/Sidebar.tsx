@@ -2,20 +2,13 @@ import { Link } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useModerationCourses } from "@/hooks/queries";
 import { useDemoSession, ROLE_HOME } from "@/session/DemoSession";
-import type { Role } from "@/domain/types";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { NAV_BY_ROLE, SECONDARY_NAV } from "./nav-config";
+import { NAV_GROUPS_BY_ROLE, SECONDARY_NAV } from "./nav-config";
 import { NavList } from "./NavList";
 import { RoleSwitcher } from "./RoleSwitcher";
 import { isLiveApi } from "@/lib/runtime";
 import { Logo } from "./Logo";
-
-const SPACE_LABELS: Record<Role, string> = {
-  learner: "Espace apprenant",
-  instructor: "Espace formateur",
-  admin: "Administration",
-};
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 export const SIDEBAR_SHORTCUT = isMac ? "⌘ B" : "Ctrl B";
@@ -25,7 +18,7 @@ export function usePendingReviewBadge(): Record<string, number> {
   const moderation = useModerationCourses();
   if (role !== "admin" || !moderation.data) return {};
   const pending = moderation.data.filter((c) => c.course.status === "review").length;
-  return pending ? { "/admin/courses": pending } : {};
+  return pending ? { "/studio/moderation": pending } : {};
 }
 
 /**
@@ -54,10 +47,16 @@ export function SidebarContent({
             : "px-3 [scrollbar-width:thin]",
         )}
       >
-        {!collapsed && (
-          <p className="mb-1.5 px-3 text-xs font-medium text-muted-foreground">{SPACE_LABELS[role]}</p>
-        )}
-        <NavList items={NAV_BY_ROLE[role]} collapsed={collapsed} onNavigate={onNavigate} badges={badges} />
+        {NAV_GROUPS_BY_ROLE[role].map((group, i) => (
+          <div key={group.label} className={cn(i > 0 && "mt-4")}>
+            {collapsed ? (
+              i > 0 && <div className="mx-auto mb-3 h-px w-8 bg-sidebar-border" aria-hidden="true" />
+            ) : (
+              <p className="mb-1.5 px-3 text-xs font-medium text-muted-foreground">{group.label}</p>
+            )}
+            <NavList items={group.items} collapsed={collapsed} onNavigate={onNavigate} badges={badges} />
+          </div>
+        ))}
         <div
           className={cn("my-3 h-px bg-sidebar-border", collapsed ? "mx-auto w-8" : "mx-3")}
           aria-hidden="true"
