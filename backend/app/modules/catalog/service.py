@@ -270,7 +270,7 @@ class CatalogFilters:
     cursor: str | None = None
 
 
-def _lesson_stats() -> Select[uuid.UUID, int, int]:
+def lesson_stats() -> Select[uuid.UUID, int, int]:
     return select(
         Lesson.course_id.label("course_id"),
         func.count(Lesson.id).label("lesson_count"),
@@ -279,7 +279,7 @@ def _lesson_stats() -> Select[uuid.UUID, int, int]:
 
 
 async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User | None = None) -> CoursePage:
-    stats = _lesson_stats().subquery()
+    stats = lesson_stats().subquery()
     lesson_count = func.coalesce(stats.c.lesson_count, 0)
     duration = func.coalesce(stats.c.duration_min, 0)
     learners_sq = learner_count_subquery().subquery()

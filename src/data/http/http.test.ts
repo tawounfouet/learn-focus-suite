@@ -258,6 +258,11 @@ describe("erreurs et session", () => {
       "listNotifications",
       "markNotificationRead",
       "markAllNotificationsRead",
+      "listInstructorCourses",
+      "getCourseDraft",
+      "saveCourse",
+      "duplicateCourse",
+      "setCourseArchived",
     ]);
     await expect(httpApi.getInstructorDashboard("u")).rejects.toBeInstanceOf(NotAvailableError);
     await expect(httpApi.listUsers()).rejects.toBeInstanceOf(NotAvailableError);
@@ -471,6 +476,87 @@ describe("avis et discussion", () => {
     expect(summary.rating).toBeNull();
     expect(summary.distribution[5]).toBe(1);
     expect(summary.mine?.userId).toBe("u2");
+  });
+});
+
+describe("éditeur de cours", () => {
+  const courseOut = (status: string) => ({
+    id: "c1",
+    slug: "docker",
+    title: "Docker pour tous",
+    subtitle: "",
+    description: "…",
+    category: "Cloud",
+    level: "beginner",
+    tags: [],
+    objectives: [],
+    priceCents: 2900,
+    currency: "EUR",
+    status,
+    instructorId: "u1",
+    coverUrl: "/images/courses/default.svg",
+    rating: null,
+    reviewCount: 0,
+    createdAt: "2026-12-12T08:00:00Z",
+    updatedAt: "2026-12-12T08:00:00Z",
+    publishedAt: null,
+  });
+  const draftOut = (status: string) => ({
+    course: courseOut(status),
+    reviewNote: null,
+    revisionRequestedAt: null,
+    modules: [{ id: "m1", title: "Intro", lessons: [] }],
+  });
+
+  it("enregistre puis soumet à la modération, prix converti en centimes", async () => {
+    fetchMock.mockResolvedValueOnce(json(draftOut("draft"))).mockResolvedValueOnce(json(draftOut("review")));
+    const course = await httpApi.saveCourse("u1", {
+      id: "c1",
+      title: "Docker pour tous",
+      subtitle: "",
+      description: "…",
+      category: "Cloud",
+      level: "beginner",
+      tags: [],
+      priceEur: 29,
+      coverUrl: "",
+      objectives: [],
+      status: "review",
+      modules: [
+        { id: "m1", title: "Intro", lessons: [{ title: "Bienvenue", type: "video", durationMin: 5 }] },
+      ],
+    });
+    const [put, submit] = fetchMock.mock.calls.map((c) => c[0] as Request);
+    expect(put.method).toBe("PUT");
+    expect(new URL(put.url).pathname).toBe("/api/v1/instructor/courses/c1");
+    const body = await put.json();
+    expect(body.priceCents).toBe(2900);
+    expect(body.modules[0].lessons[0]).toEqual({ title: "Bienvenue", type: "video", durationMin: 5 });
+    expect(new URL(submit.url).pathname).toBe("/api/v1/instructor/courses/c1/submit");
+    expect(course).toMatchObject({ id: "c1", status: "review", priceEur: 29, moduleIds: ["m1"] });
+  });
+
+  it("liste les cours du formateur avec revenu en euros et motif de refus", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json([
+        {
+          course: courseOut("draft"),
+          instructor: { id: "u1", firstName: "Jean", lastName: "Martin", role: "instructor", bio: "" },
+          lessonCount: 3,
+          durationMin: 30,
+          learnerCount: 4,
+          progress: 0,
+          completed: 0,
+          completionRate: 25,
+          revenueCents: 0,
+          reviewNote: "Ajoutez un quiz",
+          revisionRequestedAt: null,
+        },
+      ]),
+    );
+    const [row] = await httpApi.listInstructorCourses("u1");
+    expect(row).toMatchObject({ completionRate: 25, revenue: 0, lessonCount: 3 });
+    expect(row.course.reviewNote).toBe("Ajoutez un quiz");
   });
 });
 

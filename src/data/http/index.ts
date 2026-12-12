@@ -3,8 +3,10 @@ import type {
   CertificateView,
   CommentView,
   CompletionResult,
+  CourseDraft,
   CourseDetail,
   CourseSummary,
+  InstructorCourseRow,
   LearnerProgress,
   MyCourse,
   ProfileInput,
@@ -404,6 +406,118 @@ export function certificatePdfUrl(id: string): string {
   return `/api/v1/certificates/${encodeURIComponent(id)}/pdf`;
 }
 
+// ---------- Espace formateur : éditeur de cours ----------
+
+function toDraftCourse(d: Schemas["CourseDraftOut"]): Course {
+  return {
+    ...toCourse(
+      d.course,
+      d.modules.map((m) => m.id),
+    ),
+    reviewNote: d.reviewNote ?? undefined,
+  };
+}
+
+async function listInstructorCourses(_instructorId: string): Promise<InstructorCourseRow[]> {
+  const rows = await unwrap(client.GET("/api/v1/instructor/courses"));
+  return rows.map((r) => {
+    const summary = toSummary(r);
+    return {
+      course: { ...summary.course, reviewNote: r.reviewNote ?? undefined },
+      instructor: summary.instructor,
+      lessonCount: summary.lessonCount,
+      durationMin: summary.durationMin,
+      learnerCount: summary.learnerCount,
+      completionRate: r.completionRate,
+      revenue: r.revenueCents / 100,
+    };
+  });
+}
+
+async function getCourseDraft(courseId: string, _instructorId: string) {
+  const d = await unwrap(
+    client.GET("/api/v1/instructor/courses/{course_id}", { params: { path: { course_id: courseId } } }),
+  );
+  const c = d.course;
+  return {
+    id: c.id,
+    title: c.title,
+    subtitle: c.subtitle,
+    description: c.description,
+    category: c.category as Category,
+    level: c.level,
+    tags: c.tags,
+    priceEur: c.priceCents ? c.priceCents / 100 : null,
+    coverUrl: c.coverUrl,
+    objectives: c.objectives,
+    // Comme la maquette : le statut réel (publié, archivé…) sert à l'affichage de l'éditeur.
+    status: c.status as CourseDraft["status"],
+    reviewNote: d.reviewNote ?? undefined,
+    modules: d.modules.map((m) => ({
+      id: m.id,
+      title: m.title,
+      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, type: l.type, durationMin: l.durationMin })),
+    })),
+  };
+}
+
+/** Enregistre le cours (les contenus détaillés des leçons existantes sont conservés), puis le soumet
+ * à la modération si le formateur l'a demandé. */
+async function saveCourse(_instructorId: string, draft: CourseDraft): Promise<Course> {
+  const body = {
+    title: draft.title,
+    subtitle: draft.subtitle,
+    description: draft.description,
+    category: draft.category,
+    level: draft.level,
+    tags: draft.tags,
+    objectives: draft.objectives,
+    priceCents: draft.priceEur ? Math.round(draft.priceEur * 100) : null,
+    modules: draft.modules.map((m) => ({
+      id: m.id,
+      title: m.title,
+      lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, type: l.type, durationMin: l.durationMin })),
+    })),
+  };
+  let saved = draft.id
+    ? await unwrap(
+        client.PUT("/api/v1/instructor/courses/{course_id}", {
+          params: { path: { course_id: draft.id } },
+          body,
+        }),
+      )
+    : await unwrap(client.POST("/api/v1/instructor/courses", { body }));
+  if (draft.status === "review" && saved.course.status === "draft") {
+    saved = await unwrap(
+      client.POST("/api/v1/instructor/courses/{course_id}/submit", {
+        params: { path: { course_id: saved.course.id } },
+      }),
+    );
+  }
+  return toDraftCourse(saved);
+}
+
+async function duplicateCourse(_instructorId: string, courseId: string): Promise<Course> {
+  const copy = await unwrap(
+    client.POST("/api/v1/instructor/courses/{course_id}/duplicate", {
+      params: { path: { course_id: courseId } },
+    }),
+  );
+  return toDraftCourse(copy);
+}
+
+async function setCourseArchived(
+  _instructorId: string,
+  courseId: string,
+  archived: boolean,
+): Promise<Course> {
+  const params = { params: { path: { course_id: courseId } } };
+  const out = archived
+    ? await unwrap(client.POST("/api/v1/instructor/courses/{course_id}/archive", params))
+    : await unwrap(client.POST("/api/v1/instructor/courses/{course_id}/unarchive", params));
+  return toDraftCourse(out);
+}
+
 // ---------- Tableau de bord et notifications ----------
 
 async function getLearnerDashboard(_userId: string) {
@@ -568,6 +682,11 @@ const AVAILABLE = {
   listNotifications,
   markNotificationRead,
   markAllNotificationsRead,
+  listInstructorCourses,
+  getCourseDraft,
+  saveCourse,
+  duplicateCourse,
+  setCourseArchived,
 };
 
 // ---------- Fonctions à venir ----------

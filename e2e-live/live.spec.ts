@@ -342,6 +342,62 @@ test("tableau de bord et notifications : le formateur est prévenu d'une questio
   await expect(page.getByText(question)).toHaveCount(0);
 });
 
+test("formateur : création, édition, soumission, duplication et archivage d'un cours", async ({ page }) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  const title = `Statistiques ${Date.now()}`;
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+
+  // Création en brouillon.
+  await page.goto("/instructor/courses/new");
+  await page.getByLabel("Titre du cours").fill(title);
+  await page
+    .getByLabel("Description")
+    .fill(
+      "Une introduction claire aux statistiques descriptives : moyenne, médiane, dispersion et graphiques.",
+    );
+  await page.getByRole("button", { name: "Ajouter une leçon au module 1" }).click();
+  await page.getByLabel("Titre de la leçon 2 du module 1").fill("Moyenne et médiane");
+  const created = page.waitForResponse((r) => r.url().endsWith("/instructor/courses") && r.status() === 201);
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  await created;
+  await expect(page).toHaveURL(/\/instructor\/courses$/);
+
+  // Édition préremplie depuis l'API, puis soumission à la modération.
+  const search = page.getByLabel("Rechercher un de mes cours");
+  await search.fill(title);
+  const card = page.getByRole("listitem").filter({ hasText: title });
+  await card.getByRole("link", { name: new RegExp(`Modifier ${title}`) }).click();
+  await expect(page.getByLabel("Titre du cours")).toHaveValue(title);
+  await expect(page.getByLabel("Titre de la leçon 2 du module 1")).toHaveValue("Moyenne et médiane");
+  await page.getByLabel("Titre de la leçon 2 du module 1").fill("Moyenne, médiane et mode");
+  await page.getByText("Soumettre pour révision").click();
+  const submitted = page.waitForResponse((r) => r.url().endsWith("/submit") && r.ok());
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  await submitted;
+  await expect(page.getByText("Il a été soumis à la modération.")).toBeVisible();
+  await page.getByRole("button", { name: /^En révision/ }).click();
+  await search.fill(title);
+  await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+
+  // Duplication : la copie s'ouvre dans l'éditeur, en brouillon, avec le programme.
+  await page.getByRole("button", { name: `Actions pour ${title}` }).click();
+  await page.getByRole("menuitem", { name: "Dupliquer" }).click();
+  await expect(page.getByLabel("Titre du cours")).toHaveValue(`${title} (copie)`);
+  await expect(page.getByLabel("Titre de la leçon 2 du module 1")).toHaveValue("Moyenne, médiane et mode");
+
+  // Archivage de la copie, puis restauration en brouillon.
+  await page.goto("/instructor/courses");
+  await page.getByLabel("Rechercher un de mes cours").fill(`${title} (copie)`);
+  await page.getByRole("button", { name: `Actions pour ${title} (copie)` }).click();
+  await page.getByRole("menuitem", { name: "Archiver" }).click();
+  await page.getByRole("button", { name: "Archiver", exact: true }).click();
+  await expect(page.getByText("Cours archivé")).toBeVisible();
+  await page.getByRole("button", { name: /^Archivé/ }).click();
+  await page.getByRole("button", { name: `Actions pour ${title} (copie)` }).click();
+  await page.getByRole("menuitem", { name: "Restaurer" }).click();
+  await expect(page.getByText("Cours restauré en brouillon")).toBeVisible();
+});
+
 test("cours payant : pas d'inscription tant que le paiement en ligne n'existe pas", async ({ page }) => {
   test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
   await login(page, "marie.dupont@example.com", SEED_PASSWORD);
