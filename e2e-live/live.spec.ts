@@ -809,7 +809,7 @@ test("cours payant : achat (paiement simulé), puis remboursement par l'admin", 
   await dialog.getByRole("button", { name: "Continuer vers le paiement" }).click();
   await expect(page.getByText("Paiement confirmé", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/courses\/ml-fondamentaux$/);
-  await expect(page.getByText(/sur \d+$/)).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Votre progression dans ce cours" })).toBeVisible();
   await page.context().clearCookies();
 
   // Remboursement par l'admin : l'apprenante perd l'accès.
