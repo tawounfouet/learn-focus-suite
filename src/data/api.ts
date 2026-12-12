@@ -683,7 +683,8 @@ export function getInstructorAnalytics(instructorId: string, months: number) {
           title: c.title,
           learners: courseLearnerCount(db, c.id),
           completionRate: courseCompletionRate(db, c.id),
-          rating: c.rating,
+          // R12 : pas de note affichée sous 3 avis.
+          rating: c.reviewCount >= 3 ? c.rating : null,
         })),
     };
   });

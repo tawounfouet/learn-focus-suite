@@ -130,13 +130,13 @@ gantt
 - [ ] Choix du niveau de chaque vidéo : Public (case « à publier sur YouTube ») ou Inscrits
 - [x] Soumission à la modération, revue facultative d'un cours publié (R9, R11) — « Demander une revue » dans la liste des cours du formateur
 - [x] Liste des apprenants avec statut actif, inactif ou terminé (R8), messages aux apprenants (in-app et e-mail)
-- [ ] Tableau de bord et statistiques du formateur
+- [x] Tableau de bord et statistiques du formateur (revenus avec les paiements, J4)
 
 **Administrateur**
 - [x] Modération des cours : publier, refuser avec motif, dépublier, valider une revue ; renseigner l'identifiant YouTube des vidéos publiques
 - [x] Modération des avis (masquer avec motif, réafficher) — note du cours recalculée
 - [x] Gestion des utilisateurs : création sur invitation, rôle, suspension avec révocation immédiate des sessions, dernier admin protégé
-- [ ] Rapports globaux, dont le revenu hors taxes par formateur pour le reversement mensuel manuel
+- [x] Rapports globaux et tableau de bord admin — le revenu hors taxes par formateur pour le reversement arrive avec les paiements (J4)
 - [x] Journal d'audit de toutes les actions d'administration : décisions de modération, comptes, avis ; écran de consultation filtrable (les remboursements s'y ajouteront au jalon J4)
 
 **Critère de sortie** : les 88 tests Playwright de la maquette passent contre l'API, sans mode démo.

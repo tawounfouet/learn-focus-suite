@@ -590,18 +590,27 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
 
 ### `GET /instructor/dashboard`
 
-Réponse 200 : indicateurs (cours publiés, apprenants, taux d'achèvement, revenu hors taxes du mois et tendance, note moyenne) et activité récente.
+```ts
+// Réponse 200 (cours archivés exclus)
+{ overview: { totalCourses; publishedCourses; totalLearners; activeLearners;   // actifs : 30 derniers jours
+              averageRating: number | null;   // moyenne pondérée par le nombre d'avis visibles
+              revenueCents; revenueInPeriodCents; completionRate };
+  monthly: { month: "AAAA-MM"; enrollments; completions; revenueCents }[];   // 6 mois, fuseau du formateur
+  courses: (CourseSummary & { completionRate; revenueCents; reviewNote? })[];   // cours publiés
+  recentComments: { id; body; createdAt; author: PublicUser; lesson: { id; title; courseId } }[] }   // 5 derniers, hors formateur
+```
 
 ### `GET /instructor/analytics?months=6`
 
 ```ts
 // Réponse 200
 { monthly: { month: string; enrollments: number; completions: number; revenueCents: number }[];   // hors taxes
-  progressDistribution: { bucket: "0-25" | "25-50" | "50-75" | "75-100" | "100"; count: number }[];
+  totals: { enrollments: number; completions: number; revenueCents: number };   // sur la période
+  distribution: { label: "0–24 %" | "25–49 %" | "50–74 %" | "75–99 %" | "Terminé"; count: number }[];
   perCourse: { id: string; title: string; learners: number; completionRate: number; rating: number | null; revenueCents: number }[] }
 ```
 
-`months` : 3, 6 ou 12.
+`months` : 3, 6 ou 12 (`validation_error` sinon). `rating` est nul sous 3 avis visibles (R12). Revenus à 0 jusqu'aux paiements (J4).
 
 ### `GET /instructor/courses`
 
@@ -753,18 +762,27 @@ Toutes ces routes exigent le rôle `admin`. Chaque action d'écriture ajoute une
 
 ### `GET /admin/dashboard`
 
-Réponse 200 : utilisateurs actifs, nouveaux comptes, inscriptions, chiffre d'affaires TTC et hors taxes, cours en attente de modération, séries sur 6 mois.
+```ts
+// Réponse 200
+{ overview: { totalUsers; newUsersThisMonth; newUsersTrend: number | null;   // même période du mois précédent
+              publishedCourses; publishedThisMonth; activeUsers30d;
+              revenueTotalCents; revenueThisMonthCents; revenueTrend: number | null;
+              pendingReviews };   // cours en attente de modération
+  monthly: { month: "AAAA-MM"; revenueCents; newUsers }[];   // 6 mois, fuseau de l'admin
+  recentUsers: (PublicUser & { email; joinedAt })[];          // 5 derniers comptes
+  latestCourses: CourseSummary[] }                            // 5 derniers cours modifiés, hors archives
+```
 
 ### `GET /admin/reports?months=6`
 
 ```ts
 // Réponse 200
-{ monthly: { month: string; enrollments: number; completions: number; newUsers: number;
-             grossCents: number; taxCents: number; refundedCents: number }[];
-  perCourse: { id: string; title: string; learners: number; completionRate: number;
-               rating: number | null; netRevenueCents: number }[];
-  perInstructor: { instructor: PublicUser; courses: number; netRevenueCents: number }[] }   // base du reversement mensuel
+{ monthly: { month: string; enrollments: number; completions: number; revenueCents: number; newUsers: number }[];
+  perCourse: { id: string; title: string; instructor: string; learners: number; completionRate: number;
+               revenueCents: number }[] }   // cours publiés, les plus suivis d'abord
 ```
+
+`months` : 3, 6 ou 12. Au jalon J4, les montants se détailleront (brut TTC, taxes, remboursements, net) et `perInstructor` donnera la base du reversement mensuel. Comptes anonymisés exclus des nouveaux comptes.
 
 ### `GET /admin/users`
 
