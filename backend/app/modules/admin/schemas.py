@@ -154,12 +154,38 @@ class AdminDashboardOut(CamelModel):
     latest_courses: list[CourseCardOut]
 
 
+class ReportTotalOut(CamelModel):
+    """Montants d'une période : ventes encaissées (TTC, TVA), remboursements (TTC), net hors taxes."""
+
+    sales: int
+    gross_cents: int
+    tax_cents: int
+    refunds: int
+    refunds_cents: int
+    net_cents: int  # (brut − TVA) − (remboursé − TVA remboursée)
+
+
+class ReportMoneyOut(ReportTotalOut):
+    month: str
+
+
 class ReportMonthOut(CamelModel):
     month: str
     enrollments: int
     completions: int
-    revenue_cents: int
+    revenue_cents: int  # net hors taxes du mois (= money.net_cents)
     new_users: int
+    money: ReportMoneyOut
+
+
+class ReportInstructorOut(CamelModel):
+    """Base du reversement : net hors taxes des ventes de ses cours, mois par mois."""
+
+    id: uuid.UUID
+    name: str
+    email: str
+    monthly: list[ReportMoneyOut]
+    total: ReportTotalOut
 
 
 class ReportCourseOut(CamelModel):
@@ -174,3 +200,5 @@ class ReportCourseOut(CamelModel):
 class AdminReportsOut(CamelModel):
     monthly: list[ReportMonthOut]
     per_course: list[ReportCourseOut]
+    totals: ReportTotalOut  # sur la période
+    per_instructor: list[ReportInstructorOut]  # formateurs ayant vendu ou remboursé sur la période

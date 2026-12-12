@@ -1,5 +1,7 @@
 """Tableau de bord et rapports de l'admin. Revenus hors taxes des paiements payés."""
 
+import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, func, select
@@ -21,14 +23,23 @@ from app.modules.admin.schemas import (
     AdminReportsOut,
     RecentUserOut,
     ReportCourseOut,
+    ReportInstructorOut,
+    ReportMoneyOut,
     ReportMonthOut,
+    ReportTotalOut,
 )
 from app.modules.catalog.models import Course, CourseStatus
 from app.modules.identity.models import User
 from app.modules.learning.models import Enrollment, EnrollmentStatus
 from app.modules.learning.service import user_zone
-from app.modules.payments.models import Payment
-from app.modules.payments.stats import monthly_revenue, revenue_by_course, revenue_total
+from app.modules.payments.stats import (
+    Breakdown,
+    breakdown_by,
+    monthly_revenue,
+    net_between,
+    revenue_by_course,
+    revenue_total,
+)
 
 
 async def _count(db: AsyncSession, *where: ColumnElement[bool]) -> int:
@@ -59,10 +70,8 @@ async def dashboard(db: AsyncSession, admin: User) -> AdminDashboardOut:
         ),
         active_users_30d=await _count(db, live, User.last_active_at >= now - timedelta(days=30)),
         revenue_total_cents=await revenue_total(db),
-        revenue_this_month_cents=(revenue_month := await revenue_total(db, Payment.paid_at >= month_begin)),
-        revenue_trend=trend_pct(
-            revenue_month, await revenue_total(db, Payment.paid_at >= prev_begin, Payment.paid_at <= prev_end)
-        ),
+        revenue_this_month_cents=(revenue_month := await net_between(db, zone, month_begin)),
+        revenue_trend=trend_pct(revenue_month, await net_between(db, zone, prev_begin, prev_end)),
         pending_reviews=int(
             await db.scalar(select(func.count()).where(Course.status == CourseStatus.REVIEW)) or 0
         ),
@@ -105,8 +114,34 @@ async def reports(db: AsyncSession, admin: User, months: int) -> AdminReportsOut
     enrolled = await monthly_counts(db, Enrollment.enrolled_at, zone, since, active)
     completed = await monthly_counts(db, Enrollment.completed_at, zone, since, active)
     new_users = await monthly_counts(db, User.joined_at, zone, since, User.anonymized_at.is_(None))
-    revenue = await monthly_revenue(db, zone, since)
+    cells = await breakdown_by(db, zone, since, by_instructor=True)
     revenue_per_course = await revenue_by_course(db)
+    keys = month_keys(today, months)
+    by_month: dict[str, Breakdown] = {k: Breakdown() for k in keys}
+    by_instructor: dict[uuid.UUID, dict[str, Breakdown]] = {}
+    for (instructor_id, month), cell in cells.items():
+        if month in by_month and instructor_id is not None:
+            by_month[month].add(cell)
+            by_instructor.setdefault(instructor_id, {k: Breakdown() for k in keys})[month].add(cell)
+    instructors = (
+        {u.id: u for u in await db.scalars(select(User).where(User.id.in_(list(by_instructor))))}
+        if by_instructor
+        else {}
+    )
+    per_instructor = sorted(
+        (
+            ReportInstructorOut(
+                id=instructor_id,
+                name=f"{instructors[instructor_id].first_name} {instructors[instructor_id].last_name}",
+                email=instructors[instructor_id].email,
+                monthly=[_money(k, cell) for k, cell in months_.items()],
+                total=_total(months_.values()),
+            )
+            for instructor_id, months_ in by_instructor.items()
+            if instructor_id in instructors
+        ),
+        key=lambda r: (-r.total.net_cents, r.name),
+    )
 
     stats = (
         select(
@@ -151,10 +186,33 @@ async def reports(db: AsyncSession, admin: User, months: int) -> AdminReportsOut
                 month=k,
                 enrollments=enrolled.get(k, 0),
                 completions=completed.get(k, 0),
-                revenue_cents=revenue.get(k, 0),
+                revenue_cents=by_month[k].net_cents,
                 new_users=new_users.get(k, 0),
+                money=_money(k, by_month[k]),
             )
-            for k in month_keys(today, months)
+            for k in keys
         ],
         per_course=per_course,
+        totals=_total(by_month.values()),
+        per_instructor=per_instructor,
     )
+
+
+def _money(month: str, cell: Breakdown) -> ReportMoneyOut:
+    return ReportMoneyOut(
+        month=month,
+        sales=cell.sales,
+        gross_cents=cell.gross_cents,
+        tax_cents=cell.tax_cents,
+        refunds=cell.refunds,
+        refunds_cents=cell.refunds_cents,
+        net_cents=cell.net_cents,
+    )
+
+
+def _total(cells: Iterable[Breakdown]) -> ReportTotalOut:
+    total = Breakdown()
+    for cell in cells:
+        total.add(cell)
+    money = _money("", total)
+    return ReportTotalOut(**money.model_dump(exclude={"month"}))

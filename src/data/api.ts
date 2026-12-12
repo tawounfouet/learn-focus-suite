@@ -46,6 +46,11 @@ import {
   monthlyNewUsers,
   nextLessonId,
   paidPayments,
+  paymentTax,
+  sumNet,
+  moneyBreakdown,
+  monthKey,
+  type MoneyBreakdown,
   progressDistribution,
   progressPct,
 } from "@/domain/selectors";
@@ -662,9 +667,7 @@ export function listInstructorCourses(instructorId: string): Promise<InstructorC
       .map((c) => ({
         ...summarize(db, c),
         completionRate: courseCompletionRate(db, c.id),
-        revenue: paidPayments(db)
-          .filter((p) => p.courseId === c.id)
-          .reduce((s, p) => s + p.amountEur, 0),
+        revenue: sumNet(paidPayments(db).filter((p) => p.courseId === c.id)),
       })),
   );
 }
@@ -1222,7 +1225,7 @@ function paymentRow(db: Db, p: Payment): AdminPaymentRow {
     },
     course: { id: course.id, title: course.title },
     amountEur: p.amountEur,
-    taxEur: p.taxEur ?? Math.round((p.amountEur * 100) / 6) / 100,
+    taxEur: paymentTax(p),
     country: "FR",
     status: p.status ?? "paid",
     paidAt: p.paidAt,
@@ -1509,11 +1512,56 @@ export function moderateCourse(
   });
 }
 
+/** Total des montants de plusieurs mois. */
+function addMoney(items: MoneyBreakdown[]): MoneyBreakdown {
+  const c = (n: number) => Math.round(n * 100) / 100;
+  return items.reduce<MoneyBreakdown>(
+    (t, m) => ({
+      sales: t.sales + m.sales,
+      gross: c(t.gross + m.gross),
+      tax: c(t.tax + m.tax),
+      refunds: t.refunds + m.refunds,
+      refundsAmount: c(t.refundsAmount + m.refundsAmount),
+      net: c(t.net + m.net),
+    }),
+    { sales: 0, gross: 0, tax: 0, refunds: 0, refundsAmount: 0, net: 0 },
+  );
+}
+
+export interface InstructorPayout {
+  id: string;
+  name: string;
+  email: string;
+  /** Un élément par mois du rapport (même ordre que `monthly`). */
+  monthly: (MoneyBreakdown & { key: string })[];
+  total: MoneyBreakdown;
+}
+
 export function getAdminReports(months: number) {
   return query((db) => {
     const now = new Date();
     const activity = monthlyCourseActivity(db, null, months, now);
     const users = monthlyNewUsers(db, months, now);
+    const inMonth = (key: string) => (iso: string) => monthKey(new Date(iso)) === key;
+    const money = activity.map((m) => moneyBreakdown(db.payments, inMonth(m.key)));
+    const instructorOf = (courseId: string) => db.courses.find((c) => c.id === courseId)?.instructorId;
+    const perInstructor: InstructorPayout[] = [
+      ...new Set(db.payments.map((p) => instructorOf(p.courseId)).filter(Boolean) as string[]),
+    ]
+      .map((id) => {
+        const payments = db.payments.filter((p) => instructorOf(p.courseId) === id);
+        const monthly = activity.map((m) => ({ key: m.key, ...moneyBreakdown(payments, inMonth(m.key)) }));
+        const user = db.users.find((u) => u.id === id);
+        return {
+          id,
+          name: fullName(publicUser(db, id)),
+          email: user?.email ?? "",
+          monthly,
+          total: addMoney(monthly),
+        };
+      })
+      .filter((p) => p.total.sales > 0 || p.total.refunds > 0)
+      .sort((a, b) => b.total.net - a.total.net || a.name.localeCompare(b.name));
     return {
       monthly: activity.map((m, i) => ({
         key: m.key,
@@ -1522,7 +1570,10 @@ export function getAdminReports(months: number) {
         completions: m.completions,
         revenue: m.revenue,
         newUsers: users[i].users,
+        money: money[i],
       })),
+      totals: addMoney(money),
+      perInstructor,
       perCourse: db.courses
         .filter((c) => c.status === "published")
         .map((c) => ({
@@ -1531,9 +1582,7 @@ export function getAdminReports(months: number) {
           instructor: fullName(publicUser(db, c.instructorId)),
           learners: courseLearnerCount(db, c.id),
           completionRate: courseCompletionRate(db, c.id),
-          revenue: paidPayments(db)
-            .filter((p) => p.courseId === c.id)
-            .reduce((s, p) => s + p.amountEur, 0),
+          revenue: sumNet(paidPayments(db).filter((p) => p.courseId === c.id)),
         }))
         .sort((a, b) => b.learners - a.learners),
     };

@@ -198,7 +198,7 @@ export function instructorOverview(
   const since = now.getTime() - periodDays * DAY_MS;
   const published = courses.filter((c) => c.status === "published");
   const ratingWeight = published.reduce((s, c) => s + c.reviewCount, 0);
-  const payments = paidPayments(db).filter((p) => courseIds.has(p.courseId));
+  const payments = db.payments.filter((p) => courseIds.has(p.courseId));
   return {
     totalCourses: courses.length,
     publishedCourses: published.length,
@@ -209,10 +209,8 @@ export function instructorOverview(
     averageRating: ratingWeight
       ? Math.round((published.reduce((s, c) => s + c.rating * c.reviewCount, 0) / ratingWeight) * 10) / 10
       : null,
-    revenue: payments.reduce((s, p) => s + p.amountEur, 0),
-    revenueInPeriod: payments
-      .filter((p) => new Date(p.paidAt).getTime() >= since)
-      .reduce((s, p) => s + p.amountEur, 0),
+    revenue: sumNet(payments.filter((p) => p.status !== "refunded")),
+    revenueInPeriod: moneyBreakdown(payments, (iso) => new Date(iso).getTime() >= since).net,
     completionRate: enrollments.length
       ? Math.round((enrollments.filter((e) => e.completedAt).length / enrollments.length) * 100)
       : 0,
@@ -232,6 +230,51 @@ export function paidPayments(db: Db): Payment[] {
   return db.payments.filter((p) => p.status !== "refunded");
 }
 
+const cents = (eur: number) => Math.round(eur * 100) / 100;
+
+/** TVA comprise dans un paiement (TVA française de 20 % dans la démo, à défaut). */
+export function paymentTax(p: Payment): number {
+  return p.taxEur ?? cents(p.amountEur / 6);
+}
+
+/** Revenu hors taxes d'un paiement. */
+export function paymentNet(p: Payment): number {
+  return cents(p.amountEur - paymentTax(p));
+}
+
+export function sumNet(payments: Payment[]): number {
+  return cents(payments.reduce((s, p) => s + paymentNet(p), 0));
+}
+
+export interface MoneyBreakdown {
+  sales: number;
+  /** TTC encaissé et TVA de ces ventes. */
+  gross: number;
+  tax: number;
+  refunds: number;
+  /** TTC remboursé. */
+  refundsAmount: number;
+  /** Hors taxes encaissé moins hors taxes remboursé : base du reversement. */
+  net: number;
+}
+
+/**
+ * Montants d'une fenêtre de temps, en trésorerie : une vente compte au moment de l'encaissement,
+ * un remboursement au moment où il a lieu (comme l'API).
+ */
+export function moneyBreakdown(payments: Payment[], inWindow: (iso: string) => boolean): MoneyBreakdown {
+  const sold = payments.filter((p) => inWindow(p.paidAt));
+  const refunded = payments.filter((p) => p.status === "refunded" && p.refundedAt && inWindow(p.refundedAt));
+  return {
+    sales: sold.length,
+    gross: cents(sold.reduce((s, p) => s + p.amountEur, 0)),
+    tax: cents(sold.reduce((s, p) => s + paymentTax(p), 0)),
+    refunds: refunded.length,
+    refundsAmount: cents(refunded.reduce((s, p) => s + p.amountEur, 0)),
+    net: cents(sumNet(sold) - sumNet(refunded)),
+  };
+}
+
 export function monthlyCourseActivity(db: Db, courseIds: Set<string> | null, months: number, now: Date) {
   return lastMonths(months, now).map<MonthlyCourseActivity>((date) => {
     const key = monthKey(date);
@@ -243,9 +286,10 @@ export function monthlyCourseActivity(db: Db, courseIds: Set<string> | null, mon
       enrollments: enrollments.filter((e) => monthKey(new Date(e.enrolledAt)) === key).length,
       completions: enrollments.filter((e) => e.completedAt && monthKey(new Date(e.completedAt)) === key)
         .length,
-      revenue: paidPayments(db)
-        .filter((p) => inScope(p.courseId) && monthKey(new Date(p.paidAt)) === key)
-        .reduce((s, p) => s + p.amountEur, 0),
+      revenue: moneyBreakdown(
+        db.payments.filter((p) => inScope(p.courseId)),
+        (iso) => monthKey(new Date(iso)) === key,
+      ).net,
     };
   });
 }
@@ -313,12 +357,8 @@ export function adminOverview(db: Db, now: Date): AdminOverview {
   const since30 = now.getTime() - 30 * DAY_MS;
   const newThis = db.users.filter((u) => inCurrentMonthToDate(u.joinedAt, now)).length;
   const newPrev = db.users.filter((u) => inPreviousMonthToDate(u.joinedAt, now)).length;
-  const revThis = paidPayments(db)
-    .filter((p) => inCurrentMonthToDate(p.paidAt, now))
-    .reduce((s, p) => s + p.amountEur, 0);
-  const revPrev = paidPayments(db)
-    .filter((p) => inPreviousMonthToDate(p.paidAt, now))
-    .reduce((s, p) => s + p.amountEur, 0);
+  const revThis = moneyBreakdown(db.payments, (iso) => inCurrentMonthToDate(iso, now)).net;
+  const revPrev = moneyBreakdown(db.payments, (iso) => inPreviousMonthToDate(iso, now)).net;
   return {
     totalUsers: db.users.length,
     newUsersThisMonth: newThis,
@@ -328,7 +368,7 @@ export function adminOverview(db: Db, now: Date): AdminOverview {
       (c) => c.status === "published" && inMonth(c.publishedAt, thisMonth),
     ).length,
     activeUsers30d: db.users.filter((u) => new Date(u.lastActiveAt).getTime() >= since30).length,
-    revenueTotal: paidPayments(db).reduce((s, p) => s + p.amountEur, 0),
+    revenueTotal: sumNet(paidPayments(db)),
     revenueThisMonth: revThis,
     revenueTrend: trendPct(revThis, revPrev),
     pendingReviews: db.courses.filter((c) => c.status === "review").length,
