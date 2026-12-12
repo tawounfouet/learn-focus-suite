@@ -465,6 +465,15 @@ Rappels d'apprentissage envoyés, pour n'en envoyer qu'un par jour local.
 
 Une tâche quotidienne supprime de R2 et de la table les dépôts restés `pending` plus de 24 h.
 
+### `storage_garbage`
+
+| Colonne | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `key` | `text` | non | Clé primaire : fichier remplacé ou retiré (photo, couverture, ressource) |
+| `discarded_at` | `timestamptz` | non | `now()`, indexé |
+
+Écrite dans la transaction qui retire le fichier. La tâche de nuit efface du stockage les fichiers notés depuis plus de 24 h (durée des URL signées des images), sauf ceux encore référencés par `users.avatar_key`, `courses.cover_key`, `resources.storage_key` ou `videos.storage_key` (un cours dupliqué partage les fichiers de l'original) ; un échec laisse la ligne pour la nuit suivante.
+
 ---
 
 ## Correspondance avec la maquette

@@ -51,6 +51,7 @@ from app.modules.instructor.schemas import (
     VideoOut,
 )
 from app.modules.learning.models import Enrollment, EnrollmentStatus, LessonProgress
+from app.modules.media.garbage import discard
 from app.modules.media.service import ready_upload
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import Notifier
@@ -249,11 +250,14 @@ def _apply_fields(course: Course, body: CourseDraftIn) -> None:
 async def _apply_cover(db: AsyncSession, user: User, course: Course, body: CourseDraftIn) -> None:
     if "cover_upload_id" not in body.model_fields_set:
         return
+    previous = course.cover_key
     if body.cover_upload_id is None:
         course.cover_key = None
-        return
-    upload = await ready_upload(db, user, body.cover_upload_id, "cover", "coverUploadId")
-    course.cover_key = upload.storage_key
+    else:
+        upload = await ready_upload(db, user, body.cover_upload_id, "cover", "coverUploadId")
+        course.cover_key = upload.storage_key
+    if previous != course.cover_key:
+        await discard(db, [previous])
 
 
 async def create_course(db: AsyncSession, user: User, body: CourseDraftIn) -> CourseDraftOut:
@@ -325,7 +329,11 @@ async def _sync_structure(db: AsyncSession, user: User, course: Course, modules_
                     f"La leçon « {lesson.title} » a déjà été suivie par des apprenants : "
                     "elle ne peut pas être supprimée.",
                 )
-        await db.execute(delete(LessonModel).where(LessonModel.id.in_([lesson.id for lesson in removed])))
+        removed_ids = [lesson.id for lesson in removed]
+        await discard(
+            db, await db.scalars(select(Resource.storage_key).where(Resource.lesson_id.in_(removed_ids)))
+        )
+        await db.execute(delete(LessonModel).where(LessonModel.id.in_(removed_ids)))
     # Positions : contraintes d'unicité différées, l'ordre final seul compte.
     for position, module_in in enumerate(modules_in):
         module = modules.get(module_in.id) if module_in.id else None
@@ -418,6 +426,7 @@ async def _sync_resources(
         raise validation_error("Ressource inconnue pour cette leçon.", "resources")
     stale = [i for i in existing if i not in keep]
     if stale:
+        await discard(db, [existing[i].storage_key for i in stale])
         await db.execute(delete(Resource).where(Resource.id.in_(stale)))
     for r_in in resources_in:
         # Le dépôt est lu avant de créer la ressource : une lecture déclenche l'écriture des objets
@@ -440,6 +449,8 @@ async def _sync_resources(
             resource = Resource(id=new_id(), lesson_id=lesson.id)
         resource.name = r_in.name
         resource.kind = r_in.kind
+        if resource.storage_key and (upload is not None or r_in.url is not None):
+            await discard(db, [resource.storage_key])  # fichier remplacé
         if upload is not None:
             resource.storage_key = upload.storage_key
             resource.size_bytes = upload.size_bytes

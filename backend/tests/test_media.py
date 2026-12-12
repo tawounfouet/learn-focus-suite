@@ -9,13 +9,16 @@ import boto3
 import httpx
 import pytest
 from moto import mock_aws
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import storage as storage_module
 from app.core.config import get_settings
+from app.core.storage import get_storage
 from app.modules.catalog.models import Course, MediaUpload
 from app.modules.media import service as media_service
+from app.modules.media.garbage import collect_garbage, discard
+from app.modules.media.models import StorageGarbage
 from app.scripts.seed import seed_database
 from tests.helpers import csrf, login
 
@@ -365,3 +368,115 @@ async def test_abandoned_uploads_are_purged(client: httpx.AsyncClient, db: Async
     await db.commit()
     assert await db.scalar(select(MediaUpload).where(MediaUpload.id == upload_id)) is None
     assert s3.list_objects_v2(Bucket=BUCKET).get("KeyCount") == 0
+
+
+def _keys(s3: Any) -> set[str]:
+    return {o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET).get("Contents", [])}
+
+
+async def _key(db: AsyncSession, upload_id: str) -> str:
+    key = await db.scalar(select(MediaUpload.storage_key).where(MediaUpload.id == upload_id))
+    assert key is not None
+    return key
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_replaced_files_are_erased(client: httpx.AsyncClient, db: AsyncSession, s3: Any) -> None:
+    # Photo remplacée, puis retirée : les deux fichiers sont notés.
+    learner = await _as(client, LEARNER)
+    first = await _upload(client, learner, s3, db, "avatar", "image/png", PNG)
+    second = await _upload(client, learner, s3, db, "avatar", "image/png", PNG)
+    await client.patch("/api/v1/me", json={"avatarUploadId": first}, headers=learner)
+    await client.patch("/api/v1/me", json={"avatarUploadId": second}, headers=learner)
+    await client.patch("/api/v1/me", json={"firstName": "Marie"}, headers=learner)  # sans effet
+    await client.patch("/api/v1/me", json={"avatarUploadId": None}, headers=learner)
+
+    # Couverture et ressource d'un cours, puis cours dupliqué : les fichiers partagés restent.
+    headers = await _as(client, INSTRUCTOR)
+    python_id = await db.scalar(select(Course.id).where(Course.slug == "python-data-science"))
+    draft = (await client.get(f"/api/v1/instructor/courses/{python_id}")).json()
+    cover = await _upload(client, headers, s3, db, "cover", "image/png", PNG)
+    pdf = await _upload(client, headers, s3, db, "resource", "application/pdf", PDF)
+    zip_ = await _upload(client, headers, s3, db, "resource", "application/zip", b"PK\x03\x04" + b"\0" * 64)
+    lesson_id = draft["modules"][0]["lessons"][0]["id"]
+
+    def body(**extra: Any) -> dict[str, Any]:
+        resources = extra.pop("resources", None)
+        return {
+            **{
+                k: draft["course"][k]
+                for k in ("title", "subtitle", "description", "category", "level", "tags")
+            },
+            "objectives": draft["course"]["objectives"],
+            "priceCents": draft["course"]["priceCents"],
+            **extra,
+            "modules": [
+                {
+                    "id": m["id"],
+                    "title": m["title"],
+                    "lessons": [
+                        {
+                            "id": x["id"],
+                            "title": x["title"],
+                            "type": x["type"],
+                            "durationMin": x["durationMin"],
+                        }
+                        | ({"resources": resources} if resources is not None and x["id"] == lesson_id else {})
+                        for x in m["lessons"]
+                    ],
+                }
+                for m in draft["modules"]
+            ],
+        }
+
+    url = f"/api/v1/instructor/courses/{python_id}"
+    saved = await client.put(
+        url,
+        json=body(coverUploadId=cover, resources=[{"name": "Fiche", "kind": "pdf", "uploadId": pdf}]),
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    [resource] = saved.json()["modules"][0]["lessons"][0]["resources"]
+    copy = await client.post(f"{url}/duplicate", headers=headers)
+    assert copy.status_code == 201, copy.text
+    # Le fichier de la ressource est remplacé, la couverture retirée.
+    replaced = body(
+        coverUploadId=None,
+        resources=[{"id": resource["id"], "name": "Fiche", "kind": "zip", "uploadId": zip_}],
+    )
+    assert (await client.put(url, json=replaced, headers=headers)).status_code == 200
+
+    before = _keys(s3)
+    noted = set(await db.scalars(select(StorageGarbage.key)))
+    assert noted == {
+        await _key(db, first),
+        await _key(db, second),
+        await _key(db, cover),
+        await _key(db, pdf),
+    }
+
+    # Rien n'est effacé pendant le délai de grâce ; ensuite, seuls les fichiers inutilisés.
+    storage = get_storage()
+    assert await collect_garbage(db, storage) == 0
+    later = datetime.now(UTC) + timedelta(hours=25)
+    assert await collect_garbage(db, storage, later) == 2
+    await db.commit()
+    gone = before - _keys(s3)
+    assert gone == {await _key(db, first), await _key(db, second)}  # couverture et PDF : copiés
+    assert await db.scalar(select(func.count()).select_from(StorageGarbage)) == 0
+    assert await _key(db, zip_) in _keys(s3)
+
+
+async def test_failed_erasure_is_retried(db: AsyncSession, s3: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    await discard(db, ["uploads/avatar/x/y/a.png", "/demo-resources/statique.pdf", None])
+    await db.commit()
+    assert list(await db.scalars(select(StorageGarbage.key))) == ["uploads/avatar/x/y/a.png"]
+    storage = get_storage()
+
+    async def broken(key: str) -> None:
+        raise RuntimeError("stockage injoignable")
+
+    monkeypatch.setattr(storage, "delete", broken)
+    later = datetime.now(UTC) + timedelta(hours=25)
+    assert await collect_garbage(db, storage, later) == 0
+    assert await db.scalar(select(func.count()).select_from(StorageGarbage)) == 1
