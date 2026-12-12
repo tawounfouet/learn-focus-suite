@@ -152,7 +152,8 @@ gantt
 - [x] Webhook `checkout.session.completed` : paiement et inscription créés dans la même transaction, de façon idempotente (R3) ; signature vérifiée
 - [x] Remboursement par un administrateur (page Paiements), webhook `charge.refunded` : accès retiré, certificat révoqué, avis masqué
 - [x] Revenus hors taxes dans les tableaux de bord, statistiques et rapports ; paiements dans l'export RGPD
-- [x] Dépôts dans Cloudflare R2 par URL pré-signée : images, PDF, vidéos MP4 (dépôt en plusieurs parties, 4 Go au plus) — photo de profil, couverture et vidéos branchées dans le front ; fichiers des ressources prêts côté API (`uploadId`), l'éditeur ne gère pas encore les ressources ; s3rver en local et en CI
+- [x] Dépôts dans Cloudflare R2 par URL pré-signée : images, PDF, vidéos MP4 (dépôt en plusieurs parties, 4 Go au plus) — photo de profil, couverture, vidéos et ressources des leçons (liens https, fichiers PDF ou ZIP) branchées dans l'éditeur ; s3rver en local et en CI
+- [ ] Suppression dans le stockage des fichiers remplacés ou retirés (ressources, couvertures, photos) : ils y restent pour l'instant
 - [x] Lecture des vidéos réservées aux inscrits par URL pré-signée de 2 h ; téléchargement par l'admin pendant la modération
 - [x] Contrôle du type et de la taille des fichiers à la finalisation, purge des dépôts abandonnés
 - [x] Choix du niveau de chaque vidéo (Inscrits, ou Public à publier sur YouTube) dans l'éditeur de cours

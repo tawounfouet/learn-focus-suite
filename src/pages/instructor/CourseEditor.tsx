@@ -37,6 +37,7 @@ import { errorMessage } from "@/lib/errors";
 import { readImageFile } from "@/lib/image";
 import { formatDuration } from "@/lib/format";
 import { isLiveApi } from "@/lib/runtime";
+import { LessonResourcesField, MAX_RESOURCES } from "./LessonResourcesField";
 import { LessonVideoField } from "./LessonVideoField";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +65,25 @@ const lessonSchema = z.object({
       youtubeId: z.string().optional(),
     })
     .nullable()
+    .optional(),
+  resources: z
+    .array(
+      z
+        .object({
+          id: z.string().optional(),
+          name: z.string().trim().min(1, "Nommez la ressource.").max(200, "200 caractères maximum."),
+          kind: z.enum(["pdf", "zip", "link"]),
+          url: z.string().trim().max(2000, "2 000 caractères maximum.").optional(),
+          hasFile: z.boolean().optional(),
+          uploadId: z.string().optional(),
+          fileName: z.string().optional(),
+        })
+        .superRefine((r, ctx) => {
+          if (r.kind === "link" && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(r.url ?? ""))
+            ctx.addIssue({ code: "custom", path: ["url"], message: "Lien https:// attendu." });
+        }),
+    )
+    .max(MAX_RESOURCES, `${MAX_RESOURCES} ressources maximum.`)
     .optional(),
 });
 
@@ -814,6 +834,11 @@ function ModuleEditor({ index, count, control, register, errors, onMove, onRemov
                     lessonLabel={lessonLabel}
                   />
                 )}
+                <LessonResourcesField
+                  control={control as unknown as Control<FieldValues>}
+                  name={`modules.${index}.lessons.${li}`}
+                  lessonLabel={lessonLabel}
+                />
               </div>
               <div className="flex gap-2">
                 <div className="w-32">

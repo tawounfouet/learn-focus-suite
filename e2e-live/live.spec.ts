@@ -653,6 +653,7 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+const PDF = Buffer.from("%PDF-1.4\n%âãÏÓ\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n");
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypmp42"), Buffer.alloc(2048)]);
 
 test("médias : photo de profil, couverture et vidéo déposées dans le stockage", async ({ page }) => {
@@ -714,6 +715,23 @@ test("médias : photo de profil, couverture et vidéo déposées dans le stockag
     "src",
     /\/uploads\/cover\//,
   );
+
+  // Ressource PDF déposée, puis vidéo retirée : conservées à la réouverture.
+  await page.getByRole("button", { name: "Ressources (0) de la leçon 1 du module 1" }).click();
+  await page.getByLabel("Fichier de ressource pour la leçon 1 du module 1").setInputFiles({
+    name: "support.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  await expect(page.getByLabel("Nom de la ressource 1 de la leçon 1 du module 1")).toHaveValue("support");
+  await page.getByRole("button", { name: "Retirer la vidéo de la leçon 1 du module 1" }).click();
+  const updated = page.waitForResponse((r) => r.url().endsWith(`/instructor/courses/${course.id}`) && r.ok());
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  await updated;
+  await page.goto(`/instructor/courses/${course.id}/edit`);
+  await expect(page.getByText("Aucune vidéo")).toBeVisible();
+  await page.getByRole("button", { name: "Ressources (1) de la leçon 1 du module 1" }).click();
+  await expect(page.getByText("PDF · fichier enregistré")).toBeVisible();
 });
 
 test("compte existant : profil et préférence enregistrés par l'API, puis rétablis", async ({ page }) => {
