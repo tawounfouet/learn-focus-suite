@@ -51,11 +51,15 @@ jobs:
 
       - name: PostgreSQL 16 et Mailpit (Ubuntu)
         if: runner.os == 'Linux'
+        env:
+          # Le script de Mailpit interroge l'API GitHub : sans jeton, la limite anonyme le fait échouer.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-16
           sudo systemctl start postgresql
-          curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh | sudo bash
+          curl -sL https://raw.githubusercontent.com/axllent/mailpit/develop/install.sh \
+            | sudo env GITHUB_TOKEN="$GITHUB_TOKEN" bash
 
       - name: PostgreSQL 16 et Mailpit (macOS)
         if: runner.os == 'macOS'
