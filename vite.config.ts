@@ -1,6 +1,5 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
-import path from "path";
 import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
@@ -41,18 +40,21 @@ export default defineConfig(({ mode }) => ({
   ].filter(Boolean),
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": `${import.meta.dirname}/src`,
     },
   },
   build: {
     // Recharts (≈ 160 ko gzip) n'est chargé que par les pages qui affichent des graphiques :
     // on le laisse hors de manualChunks pour qu'il ne soit jamais préchargé au démarrage.
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    // Vite 8 (Rolldown) : `codeSplitting` remplace `manualChunks`, qui n'accepte plus d'objet.
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          react: ["react", "react-dom", "react-router"],
-          query: ["@tanstack/react-query"],
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+            { name: "query", test: /node_modules[\\/]@tanstack[\\/]/ },
+          ],
         },
       },
     },
