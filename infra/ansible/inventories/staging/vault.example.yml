@@ -36,6 +36,11 @@ vault_stripe_webhook_secret: <secret de signature du webhook>
 # Friendly Captcha, obligatoire : l'API refuse de démarrer sans ces clés (LFS-RM-001).
 vault_captcha_api_key: <clé>
 vault_captcha_sitekey: <clé du site>
+# Supervision, facultative : laisser commenté pour la désactiver (docs/operations/MONITORING.md).
+# vault_sentry_dsn: https://<clé>@<organisation>.ingest.de.sentry.io/<projet API>
+# vault_sentry_frontend_dsn: https://<clé>@<organisation>.ingest.de.sentry.io/<projet front>
+# vault_otel_exporter_endpoint: https://<collecteur OTLP>
+# vault_otel_exporter_headers: Authorization=Basic <jeton>
 
 # Facultatif : si le paquet GHCR de l'image est privé (jeton read:packages).
 # vault_registry_username: <compte GitHub>

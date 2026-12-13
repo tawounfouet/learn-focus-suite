@@ -40,3 +40,10 @@ postgres_pgbackrest_repo_path: "/pgbackrest/{{ infra_env }}/{{ infra_provider }}
 postgres_pgbackrest_retention_full: 5
 postgres_pgbackrest_full_schedule: "Sun *-*-* 02:30:00"
 postgres_pgbackrest_diff_schedule: "Mon..Sat *-*-* 02:30:00"
+
+# Alertes par signal de vie (docs/operations/MONITORING.md), facultatives : vide = désactivé.
+# Chaque URL est un moniteur « cron » (Sentry Crons ou équivalent) qui alerte quand le signal
+# n'arrive pas à l'heure : sauvegarde échouée ou absente, disque des données trop plein.
+postgres_backup_checkin_url: ""
+postgres_disk_checkin_url: ""
+postgres_disk_alert_percent: 85

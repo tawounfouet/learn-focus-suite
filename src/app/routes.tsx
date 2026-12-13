@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, useLocation, useParams, type RouteObject } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { RequireRole } from "@/components/layout/RequireRole";
+import { RouteError } from "./RouteError";
 import type { Role } from "@/domain/types";
 import { isLiveApi } from "@/lib/runtime";
 import { AuthGate, FullPageSpinner, GuestOnly, VisitorAllowed } from "@/session/LiveSession";
@@ -97,7 +98,7 @@ const authRoutes: RouteObject[] = isLiveApi
     ]
   : [];
 
-export const routes: RouteObject[] = [
+const pageRoutes: RouteObject[] = [
   ...authRoutes,
   // Vérification publique d'un certificat : sans compte, dans les deux modes.
   { path: "/verify/:code", element: standalone(<VerifyCertificate />) },
@@ -148,3 +149,7 @@ export const routes: RouteObject[] = [
     ],
   },
 ];
+
+// Page d'erreur commune : une erreur de rendu ou de chargement d'une page n'affiche plus l'écran
+// anglais par défaut de React Router.
+export const routes: RouteObject[] = pageRoutes.map((route) => ({ ...route, errorElement: <RouteError /> }));

@@ -21,6 +21,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/health/ready": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Ready */
+    get: operations["ready_api_v1_health_ready_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/telemetry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Telemetry */
+    get: operations["telemetry_api_v1_telemetry_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/captcha": {
     parameters: {
       query?: never;
@@ -2784,6 +2818,18 @@ export interface components {
       /** Explanation */
       explanation: string;
     };
+    /** ReadinessOut */
+    ReadinessOut: {
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "ok" | "degraded";
+      /** Checks */
+      checks: {
+        [key: string]: "ok" | "late" | "error";
+      };
+    };
     /** RecentCommentOut */
     RecentCommentOut: {
       /**
@@ -3247,6 +3293,15 @@ export interface components {
       /** Position */
       position: number;
     };
+    /** TelemetryOut */
+    TelemetryOut: {
+      /** Sentrydsn */
+      sentryDsn: string | null;
+      /** Environment */
+      environment: string;
+      /** Release */
+      release: string | null;
+    };
     /** TokenIn */
     TokenIn: {
       /** Token */
@@ -3474,6 +3529,55 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  ready_api_v1_health_ready_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadinessOut"];
+        };
+      };
+      /** @description Un contrôle a échoué */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReadinessOut"];
+        };
+      };
+    };
+  };
+  telemetry_api_v1_telemetry_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TelemetryOut"];
         };
       };
     };

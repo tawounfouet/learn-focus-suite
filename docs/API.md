@@ -1004,6 +1004,18 @@ Paramètres : `action` (préfixe, par exemple `course.`), `targetType` (`course`
 
 ---
 
+## Supervision
+
+Publiques, sans authentification (`docs/operations/MONITORING.md`).
+
+| Route | Réponse |
+| --- | --- |
+| `GET /health` | `{ status: "ok" }` si l'API joint la base (vivacité) |
+| `GET /health/ready` | `{ status: "ok" \| "degraded"; checks: { database, worker, mail } }` avec chaque contrôle à `ok`, `late` ou `error` ; 503 si l'un échoue |
+| `GET /telemetry` | `{ sentryDsn: string \| null; environment: string; release: string \| null }` : réglages de supervision du front |
+
+Chaque réponse porte un en-tête `X-Request-ID`, repris de la requête s'il est fourni et valide (8 à 64 caractères parmi lettres, chiffres, `.`, `_` et `-`).
+
 ## Back-office technique (hors contrat)
 
 `/api/internal/db/` sert le back-office SQLAdmin en lecture seule (`docs/BACKOFFICE.md`) : pages HTML, absentes du schéma OpenAPI, réservées aux comptes admin par la session de l'application, et, en recette et en production, aux adresses autorisées par le proxy. Toute méthode autre que `GET` ou `HEAD` sur `/api/internal/*` répond 405 ; désactivé, l'adresse répond 404. La consultation d'une fiche à données personnelles écrit `backoffice.view` au journal d'audit.

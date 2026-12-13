@@ -74,15 +74,29 @@ app_s3_endpoint: ""
 app_s3_bucket: ""
 app_s3_access_key: ""
 app_s3_secret_key: ""
+# Supervision (docs/operations/MONITORING.md), facultative : vide = désactivée.
+# Sentry : DSN de l'API et du worker (secret) et DSN du front (public, servi au navigateur).
+app_sentry_dsn: ""
+app_sentry_frontend_dsn: ""
+app_sentry_traces_sample_rate: 0
+# Traces OpenTelemetry (OTLP HTTP) ; en-têtes au format OTEL_EXPORTER_OTLP_HEADERS (secret).
+app_otel_exporter_endpoint: ""
+app_otel_exporter_headers: ""
+app_log_level: INFO
+
 # Politique de sécurité du contenu (CSP) du front, source unique security/csp.json (aussi appliquée
 # par `vite preview` dans les tests de bout en bout). {media} y devient l'origine du stockage des
-# médias (URL signées en adressage par chemin : schéma et hôte de app_s3_endpoint).
+# médias (URL signées en adressage par chemin : schéma et hôte de app_s3_endpoint), {sentry} celle
+# de l'ingestion Sentry du front (hôte du DSN, sans la clé).
 app_csp_file: "{{ role_path }}/../../../../security/csp.json"
 app_csp_media_origin: "{{ (app_s3_endpoint | urlsplit('scheme')) ~ '://' ~ (app_s3_endpoint | urlsplit('netloc')) if app_s3_endpoint else '' }}"
+app_csp_sentry_origin: "{{ 'https://' ~ (app_sentry_frontend_dsn | urlsplit('hostname')) if app_sentry_frontend_dsn else '' }}"
 app_content_security_policy: >-
   {%- set ns = namespace(parts=[]) -%}
   {%- for name, sources in (lookup('ansible.builtin.file', app_csp_file) | from_json).directives.items() -%}
-  {%- set ns.parts = ns.parts + [([name] + (sources | map('replace', '{media}', app_csp_media_origin) | select | list)) | join(' ')] -%}
+  {%- set values = sources | map('replace', '{media}', app_csp_media_origin)
+      | map('replace', '{sentry}', app_csp_sentry_origin) | select | list -%}
+  {%- set ns.parts = ns.parts + [([name] + values) | join(' ')] -%}
   {%- endfor -%}
   {{ ns.parts | join('; ') }}
 # Paiements (Stripe) ; vides en développement seulement (paiement simulé). Recette : clé de test.
