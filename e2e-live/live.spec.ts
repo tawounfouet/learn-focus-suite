@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "../e2e/csp-guard";
 
 // Parcours réels contre l'API (voir playwright.live.config.ts).
 

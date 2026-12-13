@@ -39,7 +39,9 @@ def create_app() -> FastAPI:
         title="LearnHub API",
         version="1.0.0",
         lifespan=lifespan,
-        openapi_url=f"{API_PREFIX}/openapi.json",
+        # Contrat et documentation interactive : développement et tests seulement ;
+        # le contrat versionné reste dans src/api/openapi.json (app.scripts.export_openapi).
+        openapi_url=f"{API_PREFIX}/openapi.json" if not settings.is_production_like else None,
         docs_url=f"{API_PREFIX}/docs" if not settings.is_production_like else None,
         redoc_url=None,
     )

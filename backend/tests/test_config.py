@@ -50,3 +50,23 @@ def test_vercel_variables_are_ignored_outside_preview(monkeypatch: pytest.Monkey
     assert settings.allowed_origins == ["https://staging.learnhub.test"]
     assert settings.effective_tasks_mode == "background"
     assert Settings(environment="staging", tasks_mode="inline").effective_tasks_mode == "inline"
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+async def test_openapi_and_docs_hidden_when_production_like(
+    environment: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Le contrat et la documentation interactive ne sont servis qu'en développement et en test.
+    import httpx
+
+    from app import main
+
+    async def status(env: str, path: str) -> int:
+        monkeypatch.setattr(main, "get_settings", lambda: Settings(environment=env))
+        transport = httpx.ASGITransport(app=main.create_app())
+        async with httpx.AsyncClient(transport=transport, base_url="https://testserver") as client:
+            return (await client.get(path)).status_code
+
+    assert await status(environment, "/api/v1/openapi.json") == 404
+    assert await status(environment, "/api/v1/docs") == 404
+    assert await status("development", "/api/v1/openapi.json") == 200

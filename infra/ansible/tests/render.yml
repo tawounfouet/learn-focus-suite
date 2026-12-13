@@ -26,6 +26,8 @@
         app_domain: learnhub.example.com
         acme_email: ops@example.com
         lh_environment: staging
+        app_csp_file: "{{ playbook_dir }}/../../../security/csp.json"
+        app_s3_endpoint: https://compte.r2.cloudflarestorage.com/
 
     - name: Créer le dossier de rendu
       ansible.builtin.file:
@@ -52,6 +54,19 @@
         render_compose: "{{ lookup('ansible.builtin.file', render_dir ~ '/compose.yml') | from_yaml }}"
         render_nginx: "{{ lookup('ansible.builtin.file', render_dir ~ '/learnhub.conf') }}"
         render_unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/learnhub-api.service') }}"
+
+    - name: Contrôler la politique CSP (source security/csp.json, origine des médias)
+      vars:
+        csp_start: 'Content-Security-Policy "default-src ''self''; script-src ''self'';'
+        csp_media: "img-src 'self' data: blob: https://compte.r2.cloudflarestorage.com;"
+        csp_end: 'frame-ancestors ''none''"'
+      ansible.builtin.assert:
+        that:
+          - csp_start in render_caddy and ('add_header ' ~ csp_start) in render_nginx
+          - csp_media in render_caddy and csp_media in render_nginx
+          - csp_end in render_caddy and csp_end in render_nginx
+          - "'{media}' not in render_caddy and '{media}' not in render_nginx"
+          - "'Strict-Transport-Security' in render_caddy and 'Strict-Transport-Security' in render_nginx"
 
     - name: Contrôler l'adresse de l'API et les dossiers du front
       ansible.builtin.assert:

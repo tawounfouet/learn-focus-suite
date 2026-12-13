@@ -72,6 +72,17 @@ app_s3_endpoint: ""
 app_s3_bucket: ""
 app_s3_access_key: ""
 app_s3_secret_key: ""
+# Politique de sécurité du contenu (CSP) du front, source unique security/csp.json (aussi appliquée
+# par `vite preview` dans les tests de bout en bout). {media} y devient l'origine du stockage des
+# médias (URL signées en adressage par chemin : schéma et hôte de app_s3_endpoint).
+app_csp_file: "{{ role_path }}/../../../../security/csp.json"
+app_csp_media_origin: "{{ (app_s3_endpoint | urlsplit('scheme')) ~ '://' ~ (app_s3_endpoint | urlsplit('netloc')) if app_s3_endpoint else '' }}"
+app_content_security_policy: >-
+  {%- set ns = namespace(parts=[]) -%}
+  {%- for name, sources in (lookup('ansible.builtin.file', app_csp_file) | from_json).directives.items() -%}
+  {%- set ns.parts = ns.parts + [([name] + (sources | map('replace', '{media}', app_csp_media_origin) | select | list)) | join(' ')] -%}
+  {%- endfor -%}
+  {{ ns.parts | join('; ') }}
 # Paiements (Stripe) ; vides en développement seulement (paiement simulé). Recette : clé de test.
 app_stripe_secret_key: ""
 app_stripe_webhook_secret: ""
