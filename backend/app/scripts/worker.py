@@ -10,9 +10,11 @@ import asyncio
 import contextlib
 import logging
 
-from app.core.db import dispose_engine
+from app.core.config import get_settings
+from app.core.db import dispose_engine, get_engine
 from app.core.jobs import jobs
 from app.core.mail import Mailer, get_mailer
+from app.core.observability import configure_logging, init_sentry, init_tracing, trace_engine
 from app.modules.notifications.outbox import process_outbox_batch
 
 log = logging.getLogger(__name__)
@@ -32,7 +34,11 @@ async def outbox_loop(mailer: Mailer) -> None:
 
 
 async def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    settings = get_settings()
+    configure_logging(settings, "worker")
+    init_sentry(settings, "worker")
+    if init_tracing(settings, "worker"):
+        trace_engine(get_engine())
     outbox = asyncio.create_task(outbox_loop(get_mailer()))
     try:
         async with jobs.open_async():

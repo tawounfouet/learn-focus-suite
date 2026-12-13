@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Signal de vie du disque des données PostgreSQL
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/learnhub/disk-check.sh

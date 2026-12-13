@@ -7,6 +7,9 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
 RUN uv sync --frozen --no-dev
+# Version déployée (SHA), lue par l'API pour les journaux, Sentry et les traces.
+ARG LH_RELEASE=""
+RUN printf '%s\n' "$LH_RELEASE" > RELEASE
 
 FROM python:3.12-slim
 # Appliquer les correctifs de sécurité Debian avant de figer l'image runtime.

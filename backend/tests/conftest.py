@@ -33,8 +33,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 TABLES = (
     "rate_limit_buckets, storage_garbage, audit_log, payments, notification_outbox, learning_reminders, "
     "notifications, comments, course_reviews, activity_daily, lesson_progress, certificates, enrollments, "
-    "procrastinate_jobs, resources, quiz_questions, lessons, modules, videos, media_uploads, courses, "
-    "email_tokens, sessions, users"
+    "procrastinate_periodic_defers, procrastinate_jobs, resources, quiz_questions, lessons, modules, videos, "
+    "media_uploads, courses, email_tokens, sessions, users"
 )
 
 
