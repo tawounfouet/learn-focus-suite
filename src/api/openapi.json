@@ -30,6 +30,28 @@
         }
       }
     },
+    "/api/v1/auth/captcha": {
+      "get": {
+        "tags": [
+          "Authentification et compte"
+        ],
+        "summary": "Captcha Config",
+        "description": "Clé de site (publique) du widget Friendly Captcha : un même build du front sert la recette\net la production, la clé vient donc de l'API plutôt que du build.",
+        "operationId": "captcha_config_api_v1_auth_captcha_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaConfigOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -4386,6 +4408,37 @@
           "ok"
         ],
         "title": "BulkResult"
+      },
+      "CaptchaConfigOut": {
+        "properties": {
+          "sitekey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitekey"
+          },
+          "endpoint": {
+            "type": "string",
+            "enum": [
+              "eu",
+              "global"
+            ],
+            "title": "Endpoint"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sitekey",
+          "endpoint"
+        ],
+        "title": "CaptchaConfigOut",
+        "description": "Réglages publics du widget anti-robot de l'inscription ; `sitekey` nul : pas de contrôle."
       },
       "CertificateCourseOut": {
         "properties": {

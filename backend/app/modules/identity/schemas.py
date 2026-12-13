@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
@@ -82,6 +82,13 @@ class DeleteMeIn(CamelModel):
 
 
 # ---------- Sorties ----------
+
+
+class CaptchaConfigOut(CamelModel):
+    """Réglages publics du widget anti-robot de l'inscription ; `sitekey` nul : pas de contrôle."""
+
+    sitekey: str | None
+    endpoint: Literal["eu", "global"]
 
 
 class PreferencesOut(CamelModel):

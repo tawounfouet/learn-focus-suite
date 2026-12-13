@@ -186,3 +186,21 @@ def test_live_stripe_key_refused_outside_production(monkeypatch: pytest.MonkeyPa
             get_settings()
     finally:
         get_settings.cache_clear()
+
+
+async def test_public_captcha_config(monkeypatch: pytest.MonkeyPatch, client: httpx.AsyncClient) -> None:
+    # Sans clés : aucun widget à afficher.
+    response = await client.get("/api/v1/auth/captcha")
+    assert response.status_code == 200
+    assert response.json() == {"sitekey": None, "endpoint": "global"}
+    # Clés présentes : la clé de site (publique) est exposée, jamais la clé d'API.
+    monkeypatch.setenv("LH_CAPTCHA_API_KEY", "cle-de-test")
+    monkeypatch.setenv("LH_CAPTCHA_SITEKEY", "site-de-test")
+    monkeypatch.setenv("LH_CAPTCHA_VERIFY_URL", "https://eu.frcapi.com/api/v2/captcha/siteverify")
+    get_settings.cache_clear()
+    try:
+        response = await client.get("/api/v1/auth/captcha")
+    finally:
+        get_settings.cache_clear()
+    assert response.json() == {"sitekey": "site-de-test", "endpoint": "eu"}
+    assert "cle-de-test" not in response.text

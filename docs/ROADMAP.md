@@ -171,7 +171,7 @@ gantt
 **Objectif** : une production sûre, supervisée et conforme.
 
 - [ ] Test de charge k6 : p95 sous 300 ms en lecture et sous 500 ms en écriture
-- [ ] Revue de sécurité (OWASP ASVS niveau 2), en-têtes CSP et HSTS, `pip-audit` et `npm audit` — revue initiale (`docs/SECURITY.md`), CSP unique pour Caddy, Nginx et les tests de bout en bout, `npm audit` en CI, contrat OpenAPI masqué en production faits ; restent les constats S-1 à S-6 (widget CAPTCHA avant la recette, second facteur pour les admins)
+- [ ] Revue de sécurité (OWASP ASVS niveau 2), en-têtes CSP et HSTS, `pip-audit` et `npm audit` — revue initiale (`docs/SECURITY.md`), CSP unique pour Caddy, Nginx et les tests de bout en bout, `npm audit` en CI, contrat OpenAPI masqué en production faits ; widget CAPTCHA de l'inscription (S-1) fait ; restent les constats S-2 à S-6 (second facteur pour les admins en tête)
 - [ ] RGPD : export des données (`GET /me/export`, bouton « Télécharger mes données » fait au J3), suppression par anonymisation (faite), registre des traitements, accords de sous-traitance (Hetzner, Cloudflare, Neon, Stripe)
 - [ ] Supervision : traces OpenTelemetry, Sentry, alertes (erreurs 5xx, file de tâches, disque de la base, échec de sauvegarde)
 - [ ] Exercice de reprise complet sur un VPS jetable, puis runbook de restauration

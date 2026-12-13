@@ -20,6 +20,7 @@ from app.modules.identity import service
 from app.modules.identity.deps import CurrentAuth
 from app.modules.identity.models import EmailTokenPurpose, UserSession, UserStatus
 from app.modules.identity.schemas import (
+    CaptchaConfigOut,
     DeleteMeIn,
     ExportActivityOut,
     ExportCertificateOut,
@@ -85,6 +86,17 @@ async def _send_later(
     # avant la réponse sur Vercel (aucun worker permanent) ; le worker reprend les échecs.
     event_id = await enqueue_mail(db, mail, ttl_seconds=ttl_seconds)
     tasks.enqueue(process_outbox_batch, mailer, only_id=event_id)
+
+
+@router.get("/auth/captcha", response_model=CaptchaConfigOut)
+async def captcha_config() -> CaptchaConfigOut:
+    """Clé de site (publique) du widget Friendly Captcha : un même build du front sert la recette
+    et la production, la clé vient donc de l'API plutôt que du build."""
+    settings = get_settings()
+    return CaptchaConfigOut(
+        sitekey=settings.captcha_sitekey if settings.captcha_enabled else None,
+        endpoint=settings.captcha_endpoint,
+    )
 
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED, response_model=MeOut)
