@@ -14,8 +14,11 @@ from sqlalchemy import (
     Sequence,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
+    text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -43,6 +46,11 @@ class Enrollment(Base):
     last_activity_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # Effacé si une leçon est décochée (R6).
     completed_at: Mapped[datetime | None]
+    # Leçons dont les minutes ont déjà été comptées (R5) : décocher puis recocher une leçon ne
+    # les ajoute pas une seconde fois. Pas de clé étrangère (tableau) ; une leçon supprimée y reste.
+    credited_lesson_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid), default=list, server_default=text("'{}'::uuid[]")
+    )
 
     __table_args__ = (
         # Une inscription par apprenant et par cours, réactivée en cas de rachat (R2).

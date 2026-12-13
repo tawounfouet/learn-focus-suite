@@ -114,6 +114,10 @@ async def test_minutes_are_counted_on_the_first_validation_only(
     assert await _minutes(db) == lessons[0].duration_min + lessons[1].duration_min
     # Une seule ligne par jour local.
     assert await db.scalar(select(func.count()).select_from(ActivityDaily)) == 1
+    # Décocher puis recocher une leçon ne compte pas ses minutes une seconde fois.
+    await _complete(client, headers, lessons[0], completed=False)
+    await _complete(client, headers, lessons[0])
+    assert await _minutes(db) == lessons[0].duration_min + lessons[1].duration_min
 
 
 @pytest.mark.usefixtures("seeded")

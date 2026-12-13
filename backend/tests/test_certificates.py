@@ -67,8 +67,12 @@ async def _as(client: httpx.AsyncClient, email: str) -> dict[str, str]:
 
 
 def test_certificate_code_format() -> None:
-    assert certificate_code(7, datetime(2026, 12, 11, tzinfo=UTC)) == "LH-2026-00007"
-    assert certificate_code(123456, datetime(2027, 1, 1, tzinfo=UTC)) == "LH-2027-123456"
+    assert certificate_code(7, datetime(2026, 12, 11, tzinfo=UTC), "7KQ3XM") == "LH-2026-00007-7KQ3XM"
+    assert certificate_code(123456, datetime(2027, 1, 1, tzinfo=UTC), "ABCDEF") == "LH-2027-123456-ABCDEF"
+    # Suffixe aléatoire : six caractères sans ambiguïté (ni 0/O, ni 1/I/L), différent à chaque émission.
+    codes = {certificate_code(7, datetime(2026, 12, 11, tzinfo=UTC)) for _ in range(50)}
+    assert len(codes) == 50
+    assert all(re.fullmatch(r"LH-2026-00007-[2-9A-HJKMNP-Z]{6}", code) for code in codes)
 
 
 @pytest.mark.usefixtures("seeded")
@@ -94,7 +98,7 @@ async def test_certificate_issued_once_when_the_course_is_completed(
     mine = (await client.get("/api/v1/me/certificates")).json()
     assert len(mine) == 1
     assert mine[0]["id"] == certificate_id
-    assert re.fullmatch(r"LH-\d{4}-\d{5,}", mine[0]["code"])
+    assert re.fullmatch(r"LH-\d{4}-\d{5,}-[2-9A-HJKMNP-Z]{6}", mine[0]["code"])
     assert mine[0]["course"]["title"] == "Introduction à la cybersécurité"
     assert mine[0]["revoked"] is False
     assert mine[0]["durationMin"] == sum(lesson.duration_min for lesson in lessons)
@@ -179,6 +183,9 @@ async def test_public_verification_reveals_only_the_name_and_the_course(
         "issuedAt": response.json()["issuedAt"],
     }
     assert (await client.get("/api/v1/certificates/verify/LH-2026-99999")).status_code == 404
+    # Le numéro de séquence seul ne suffit pas : sans le suffixe aléatoire, le code est inconnu.
+    without_suffix = code.rsplit("-", 1)[0]
+    assert (await client.get(f"/api/v1/certificates/verify/{without_suffix}")).status_code == 404
 
     # Révoqué (remboursement, jalon J4) : toujours vérifiable, mais invalide.
     certificate = await db.get(Certificate, certificate_id)

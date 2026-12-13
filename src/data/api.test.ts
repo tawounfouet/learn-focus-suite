@@ -1,5 +1,5 @@
 import * as api from "./api";
-import { __setDbForTests } from "./mockDb";
+import { __setDbForTests, peek } from "./mockDb";
 import { buildSeed } from "./seed";
 
 beforeEach(() => {
@@ -89,6 +89,31 @@ describe("progression", () => {
     await expect(
       api.setLessonCompleted("u-marie", "aws-architecte", "aws-architecte-m1-l1", true),
     ).rejects.toBeInstanceOf(api.ValidationError);
+  });
+
+  it("compte les minutes d'une leçon une seule fois, même décochée puis recochée", async () => {
+    const minutes = () =>
+      peek((db) => db.activity.filter((a) => a.userId === "u-marie").reduce((sum, a) => sum + a.minutes, 0));
+    const lesson = "python-data-science-m1-l1"; // déjà terminée dans les données de démo
+    const before = await minutes();
+    await api.setLessonCompleted("u-marie", "python-data-science", lesson, false);
+    await api.setLessonCompleted("u-marie", "python-data-science", lesson, true);
+    expect(await minutes()).toBe(before);
+
+    const detail = await api.getCourseDetail("python-data-science", "u-marie");
+    const done = await peek(
+      (db) =>
+        db.enrollments.find((e) => e.userId === "u-marie" && e.courseId === "python-data-science")!
+          .completedLessonIds,
+    );
+    const fresh = detail.lessonIds.find((id) => !done.includes(id));
+    if (!fresh) throw new Error("aucune leçon restante dans les données de démo");
+    await api.setLessonCompleted("u-marie", "python-data-science", fresh, true);
+    const once = await minutes();
+    expect(once).toBeGreaterThan(before);
+    await api.setLessonCompleted("u-marie", "python-data-science", fresh, false);
+    await api.setLessonCompleted("u-marie", "python-data-science", fresh, true);
+    expect(await minutes()).toBe(once);
   });
 
   it("permet d'annuler une leçon terminée", async () => {

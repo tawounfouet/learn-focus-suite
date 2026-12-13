@@ -513,7 +513,7 @@ Réponse 200 : `(CourseSummary & LearnerProgress)[]`, inscriptions actives uniqu
   certificateId?: string }
 ```
 
-Effets (R5, R6) : ajoute les minutes de la leçon au jour local de l'utilisateur à la première validation ; émet le certificat une seule fois quand toutes les leçons sont terminées. Décocher une leçon efface `completedAt` mais conserve le certificat. Accès : inscrit actif (`forbidden` sinon) ; une leçon d'un autre cours donne `not_found`. Deux validations simultanées ne terminent le cours qu'une fois (verrou sur l'inscription). Le certificat arrive au lot 4 du jalon J2 : d'ici là, `certificateId` est absent.
+Effets (R5, R6) : ajoute les minutes de la leçon au jour local de l'utilisateur à la première validation, une seule fois (décocher puis recocher ne les compte pas de nouveau) ; émet le certificat une seule fois quand toutes les leçons sont terminées. Décocher une leçon efface `completedAt` mais conserve le certificat. Accès : inscrit actif (`forbidden` sinon) ; une leçon d'un autre cours donne `not_found`. Deux validations simultanées ne terminent le cours qu'une fois (verrou sur l'inscription). Le certificat arrive au lot 4 du jalon J2 : d'ici là, `certificateId` est absent.
 
 ### `PUT /me/courses/{id}/last-lesson`
 
@@ -557,7 +557,7 @@ Réponse 302 vers une URL R2 pré-signée (10 min). Si le PDF n'est pas encore g
 { valid: boolean; revoked: boolean; holderName: string; courseTitle: string; issuedAt: string }
 ```
 
-Aucune autre donnée personnelle. `not_found` si le code n'existe pas. Le code est insensible à la casse. Limite : 30 vérifications par minute et par adresse IP, car les codes sont séquentiels et ne doivent pas permettre de lister les titulaires.
+Aucune autre donnée personnelle. `not_found` si le code n'existe pas. Le code est insensible à la casse. Format `LH-AAAA-NNNNN-XXXXXX` : le suffixe aléatoire empêche de deviner un code à partir du numéro de séquence. Limite : 30 vérifications par minute et par adresse IP, pour empêcher de lister les titulaires.
 
 ### `GET /me/notifications`
 

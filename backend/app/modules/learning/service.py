@@ -330,7 +330,8 @@ async def set_completion(
 ) -> CompletionOut:
     """Coche ou décoche une leçon (R4 à R6).
 
-    - Première validation : les minutes de la leçon s'ajoutent au jour local de l'utilisateur (R5).
+    - Première validation : les minutes de la leçon s'ajoutent au jour local de l'utilisateur (R5),
+      une seule fois : décocher puis recocher ne les compte pas de nouveau.
     - Toutes les leçons terminées : le cours est terminé une seule fois (`courseCompleted`).
     - Décocher efface l'achèvement du cours ; le certificat, lui, sera conservé (R6, lot 4).
     """
@@ -352,7 +353,9 @@ async def set_completion(
             .on_conflict_do_nothing()
             .returning(LessonProgress.lesson_id)
         )
-        if inserted is not None:
+        # Minutes comptées une seule fois par leçon (R5), même après un décochage.
+        if inserted is not None and lesson.id not in enrollment.credited_lesson_ids:
+            enrollment.credited_lesson_ids = [*enrollment.credited_lesson_ids, lesson.id]
             await db.execute(
                 insert(ActivityDaily)
                 .values(user_id=user.id, day=local_day(user, now), minutes=lesson.duration_min)

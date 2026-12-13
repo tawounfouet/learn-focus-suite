@@ -311,6 +311,7 @@ Un cours ne peut pas être publié tant qu'une de ses vidéos est en `awaiting_y
 | `last_lesson_id` | `uuid` | oui | | → `lessons.id`, `ON DELETE SET NULL` |
 | `last_activity_at` | `timestamptz` | non | `now()` | |
 | `completed_at` | `timestamptz` | oui | | Effacé si une leçon est décochée (R6) |
+| `credited_lesson_ids` | `uuid[]` | non | `'{}'` | Leçons dont les minutes ont été comptées (R5) : recocher une leçon ne les ajoute pas deux fois |
 
 **Index** : unique `(user_id, course_id)` (une inscription par apprenant et par cours, réactivée en cas de rachat) ; `(course_id, status)`.
 
@@ -333,7 +334,7 @@ Un cours ne peut pas être publié tant qu'une de ses vidéos est en `awaiting_y
 | `day` | `date` | non | Date locale de l'utilisateur au moment de l'activité |
 | `minutes` | `integer` | non | `CHECK (minutes >= 0)` |
 
-**Clé primaire** : `(user_id, day)`. Incrémentée par `INSERT … ON CONFLICT DO UPDATE` à la première validation d'une leçon (R5). Un changement de fuseau ne réécrit pas les jours passés (R7).
+**Clé primaire** : `(user_id, day)`. Incrémentée par `INSERT … ON CONFLICT DO UPDATE` à la première validation d'une leçon (R5), une seule fois par leçon et par inscription (`enrollments.credited_lesson_ids`). Un changement de fuseau ne réécrit pas les jours passés (R7).
 
 ### `certificates`
 
@@ -343,7 +344,7 @@ Un cours ne peut pas être publié tant qu'une de ses vidéos est en `awaiting_y
 | `user_id` | `uuid` | non | → `users.id`, `ON DELETE RESTRICT` |
 | `course_id` | `uuid` | non | → `courses.id`, `ON DELETE RESTRICT` |
 | `number` | `bigint` | non | Issu de la séquence `certificate_number_seq` ; unique |
-| `code` | `text` | non | `LH-AAAA-NNNNN` : année d'émission et numéro ; unique, vérifiable publiquement |
+| `code` | `text` | non | `LH-AAAA-NNNNN-XXXXXX` : année d'émission, numéro et suffixe aléatoire de six caractères sans ambiguïté (le numéro seul ne permet pas de deviner un code) ; unique, vérifiable publiquement. Les codes émis sans suffixe restent valables |
 | `issued_at` | `timestamptz` | non | |
 | `revoked_at` | `timestamptz` | oui | Après un remboursement (R3) |
 | `pdf_key` | `text` | oui | PDF généré par le worker, dans R2 |

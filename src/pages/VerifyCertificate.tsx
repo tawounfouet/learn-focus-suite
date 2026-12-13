@@ -74,7 +74,7 @@ export default function VerifyCertificate() {
               id="other-code"
               value={other}
               onChange={(e) => setOther(e.target.value)}
-              placeholder="LH-2026-00001"
+              placeholder="LH-2026-00001-7KQ3XM"
               className="font-mono"
               autoComplete="off"
             />
