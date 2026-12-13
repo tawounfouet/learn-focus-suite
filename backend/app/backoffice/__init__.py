@@ -28,7 +28,8 @@ from app.core.rate_limit import limiter
 INTERNAL_PREFIX = "/api/internal/"
 READ_METHODS = frozenset({"GET", "HEAD"})
 STATEMENT_TIMEOUT = "5s"
-RATE_LIMIT = 120  # requêtes par minute et par admin (ou par adresse sans session)
+RATE_LIMIT = 120  # pages par minute et par admin (ou par adresse sans session)
+STATICS_PREFIX = f"{BASE_URL}/statics/"
 
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",
@@ -77,9 +78,16 @@ def install_guard(app: FastAPI) -> None:
             response.headers["Allow"] = "GET, HEAD"
         else:
             try:
-                await limiter.hit(_client_key(request), limit=RATE_LIMIT, window_s=60)
+                # Seules les pages comptent : chacune charge une douzaine de fichiers statiques.
+                if not request.url.path.startswith(STATICS_PREFIX):
+                    await limiter.hit(_client_key(request), limit=RATE_LIMIT, window_s=60)
             except ApiError as exc:
-                response = problem(exc.code, exc.status, exc.detail, headers=exc.headers)
+                response = problem(
+                    exc.code,
+                    exc.status,
+                    f"Plus de {RATE_LIMIT} pages du back-office en une minute : réessayez dans un instant.",
+                    headers=exc.headers,
+                )
             else:
                 # Pas d'écran de connexion propre : celui du front, qui ramène ici.
                 if request.url.path == f"{BASE_URL}/login":

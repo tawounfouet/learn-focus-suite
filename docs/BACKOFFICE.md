@@ -251,5 +251,6 @@ Précisions par rapport à la spécification :
 - **Grosses tables** (`lesson_progress`, `activity_daily`) : seulement filtrées, depuis la fiche d'une inscription ou d'un utilisateur ; le comptage estimé n'a donc pas été nécessaire.
 - **Liens** : chaque clé étrangère mène à sa fiche (identifiant tronqué en liste) ; les fiches de compte, cours et leçon donnent leurs compteurs et des listes liées ; « Ouvrir dans le Studio » sur les comptes, cours, leçons, paiements, avis, certificats et le journal.
 - **Connexion** : `/api/internal/db/login` renvoie vers la connexion du front, qui revient au back-office après authentification ; le lien « Déconnexion » de SQLAdmin ramène au front sans fermer la session.
+- **Limite de débit** : 120 pages par minute ; les fichiers statiques de SQLAdmin (une douzaine par page) ne comptent pas.
 - **Variable Ansible** : `app_backoffice_allowed_cidrs` (et non `edge_…`) : ansible-lint exige le préfixe du rôle.
 - **Proxy** : Caddy (`client_ip`) et Nginx (`geo`) répondent 404 sur `/api/internal/*` hors de `app_backoffice_allowed_cidrs` ; comportement de Caddy vérifié localement, rendu des trois variantes contrôlé par `infra/ansible/tests/render.yml`.
