@@ -34,6 +34,17 @@
 		}
 	}
 {% else %}
+	# Back-office technique : 404 hors des adresses autorisées (docs/BACKOFFICE.md, 5.4).
+	@backoffice_denied {
+		path /api/internal/*
+{% if edge_backoffice_allowed_cidrs | length > 0 %}
+		not client_ip {{ edge_backoffice_allowed_cidrs | join(' ') }}
+{% endif %}
+	}
+	handle @backoffice_denied {
+		respond 404
+	}
+
 	# API : même origine que le front, donc ni CORS ni cookie tiers.
 	handle /api/* {
 		reverse_proxy {{ app_api_upstream }}

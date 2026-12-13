@@ -1,6 +1,6 @@
 # Back-office technique — spécification
 
-Statut : validé le 12 décembre 2026, décisions en section 13 (non commencé). Jalon : socle (lots 1 et 2) juste avant la recette du J4, après les lots 1 à 3 du Studio (`docs/STUDIO.md`).
+Statut : validé le 12 décembre 2026, décisions en section 13. Lots 1 et 2 livrés le 13 décembre 2026, ainsi que les gabarits du lot 3 (variables Ansible, règle du proxy) ; reste la vérification en recette (critère 9). Écarts et précisions en section 14.
 
 ## 1. Objet
 
@@ -236,3 +236,19 @@ Prises le 12 décembre 2026.
 | Actions d'écriture | Aucune dans le back-office ; elles vont dans le Studio |
 | Confirmation du mot de passe à l'entrée | Non : session admin valide et liste d'adresses suffisent |
 | Calendrier | Lots 1 et 2 juste avant la recette du J4 ; lot 3 pendant la recette |
+
+## 14. Réalisation (lots 1 et 2)
+
+Code : `backend/app/backoffice/` (montage, `auth.py`, `views/` par domaine, gabarits). Tests : `backend/tests/test_backoffice.py` (critères 1 à 8, exclusion des secrets sur toutes les vues).
+
+Précisions par rapport à la spécification :
+
+- **Adresses des vues** : SQLAdmin les nomme d'après la classe du modèle (`/api/internal/db/user/list`, `course`, `user-session`, `email-outbox`…), pas d'après la table.
+- **Troisième garde d'écriture** : les sessions SQLAlchemy du back-office ouvrent des transactions PostgreSQL `READ ONLY`, avec `statement_timeout` à 5 secondes. Seule l'écriture du journal (`backoffice.view`) passe par une session ordinaire.
+- **Journal** : `target_type` reprend les types de l'admin du produit quand ils existent (`user`, `payment`, `review`), pour que `/studio/audit` affiche la cible ; sinon le nom de la table. L'action s'y affiche « Fiche consultée (back-office) ».
+- **Limites de débit** : page libre plutôt que vue de modèle, car la clé hachée est la clé primaire et SQLAdmin l'aurait écrite en entier dans la page ; seuls 8 caractères s'affichent.
+- **Tâches de fond** : page libre sur `procrastinate_jobs` ; « dernière erreur » est le dernier événement de la tâche (procrastinate ne garde pas le message).
+- **Grosses tables** (`lesson_progress`, `activity_daily`) : seulement filtrées, depuis la fiche d'une inscription ou d'un utilisateur ; le comptage estimé n'a donc pas été nécessaire.
+- **Liens** : chaque clé étrangère mène à sa fiche (identifiant tronqué en liste) ; les fiches de compte, cours et leçon donnent leurs compteurs et des listes liées ; « Ouvrir dans le Studio » sur les comptes, cours, leçons, paiements, avis, certificats et le journal.
+- **Connexion** : `/api/internal/db/login` renvoie vers la connexion du front, qui revient au back-office après authentification ; le lien « Déconnexion » de SQLAdmin ramène au front sans fermer la session.
+- **Proxy** : Caddy (`client_ip`) et Nginx (`geo`) répondent 404 sur `/api/internal/*` hors de `edge_backoffice_allowed_cidrs` ; comportement de Caddy vérifié localement, rendu des trois variantes contrôlé par `infra/ansible/tests/render.yml`.

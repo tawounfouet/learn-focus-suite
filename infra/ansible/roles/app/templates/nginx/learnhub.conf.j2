@@ -16,6 +16,14 @@
 {% endif %}
 {%- endmacro %}
 
+# Back-office technique : adresses autorisées (docs/BACKOFFICE.md, 5.4) ; aucune par défaut.
+geo $learnhub_backoffice_allowed {
+    default 0;
+{% for cidr in edge_backoffice_allowed_cidrs %}
+    {{ cidr }} 1;
+{% endfor %}
+}
+
 acme_issuer letsencrypt {
     uri https://acme-v02.api.letsencrypt.org/directory;
     contact {{ app_acme_email }};
@@ -76,6 +84,14 @@ server {
 {{ security_headers('        ') }}
     }
 {% else %}
+    # Back-office technique : 404 hors des adresses autorisées, admin ou non.
+    location /api/internal/ {
+        if ($learnhub_backoffice_allowed = 0) {
+            return 404;
+        }
+        proxy_pass http://{{ app_api_upstream }};
+    }
+
     # API : même origine que le front, donc ni CORS ni cookie tiers.
     location /api/ {
         proxy_pass http://{{ app_api_upstream }};

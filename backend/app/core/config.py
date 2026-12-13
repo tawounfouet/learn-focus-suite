@@ -87,6 +87,19 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr | None = None
     s3_region: str = "auto"
 
+    # Back-office technique en lecture seule (docs/BACKOFFICE.md), sous /api/internal/db/.
+    # Vide : actif en développement et en test seulement. Activé par Ansible en recette et en
+    # production, derrière une liste d'adresses autorisées dans Caddy. Jamais dans les aperçus.
+    backoffice_enabled: bool | None = None
+
+    @property
+    def backoffice_active(self) -> bool:
+        if self.environment == "preview":
+            return False
+        if self.backoffice_enabled is not None:
+            return self.backoffice_enabled
+        return self.environment in ("development", "test")
+
     @property
     def storage_enabled(self) -> bool:
         return bool(

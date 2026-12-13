@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 ERROR_TYPE_BASE = "https://learnhub.example/errors/"
 
 TITLES: dict[str, str] = {
+    "method_not_allowed": "Méthode non autorisée",
     "unauthenticated": "Authentification requise",
     "invalid_credentials": "Identifiants incorrects",
     "account_suspended": "Compte suspendu",

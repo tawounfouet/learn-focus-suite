@@ -1,0 +1,9 @@
+{% extends "sqladmin/list.html" %}
+{% block model_list_table %}
+{% if filtered_only_empty %}
+<div class="card-body">
+  <p class="mb-0">Cette table grossit vite : ouvrez-la depuis une fiche liée (inscription ou utilisateur), qui la filtre.</p>
+</div>
+{% endif %}
+{{ super() }}
+{% endblock %}

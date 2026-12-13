@@ -62,6 +62,16 @@
           - (app_web_root ~ ('/maintenance' if app_maintenance | bool else '/current')) in render_nginx
           - "'ops@example.com' in render_caddy"
 
+    - name: Contrôler le back-office (fermé par défaut, ouvert aux adresses autorisées)
+      ansible.builtin.assert:
+        that:
+          - ('path /api/internal/*' in render_caddy) != (app_maintenance | bool)
+          - ('respond 404' in render_caddy) != (app_maintenance | bool)
+          - ('not client_ip' in render_caddy) == ((edge_backoffice_allowed_cidrs | length > 0) and not (app_maintenance | bool))
+          - "'geo $learnhub_backoffice_allowed' in render_nginx"
+          - ('location /api/internal/' in render_nginx) != (app_maintenance | bool)
+          - (edge_backoffice_allowed_cidrs | map('regex_replace', '$', ' 1;') | select('in', render_nginx) | list | length) == (edge_backoffice_allowed_cidrs | length)
+
     - name: Contrôler Compose
       ansible.builtin.assert:
         that:

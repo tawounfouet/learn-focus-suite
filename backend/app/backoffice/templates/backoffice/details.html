@@ -1,0 +1,23 @@
+{% extends "sqladmin/details.html" %}
+{% block details_table %}
+{{ super() }}
+{% if studio_url or extras %}
+<div class="mt-3">
+  {% if extras %}
+  <table class="table card-table table-vcenter table-bordered">
+    <tbody>
+      {% for label, value, href in extras %}
+      <tr>
+        <td class="w-1 text-nowrap">{{ label }}</td>
+        <td>{% if href %}<a href="{{ href }}">{{ value }}</a>{% else %}{{ value }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if studio_url %}
+  <p class="mt-3 mb-0"><a class="btn btn-outline-primary" href="{{ studio_url }}">Ouvrir dans le Studio</a></p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
