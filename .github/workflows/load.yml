@@ -67,7 +67,8 @@ jobs:
           uv run --no-dev alembic upgrade head
           uv run --no-dev python -m app.scripts.seed
           uv run --no-dev python -m app.scripts.loadtest_users 20
-          nohup uv run --no-dev uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers \
+          # uvicorn lancé directement (pas via `uv run`, qui garderait le verrou du cache de uv).
+          nohup .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers \
             > ../api.log 2>&1 &
           for _ in $(seq 1 30); do curl -sf http://localhost:8000/api/v1/health && break; sleep 1; done
           curl -sf http://localhost:8000/api/v1/health > /dev/null || { cat ../api.log; exit 1; }
@@ -84,6 +85,9 @@ jobs:
       - name: Résumé
         if: always()
         run: node loadtest/k6/summary.mjs summary.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Arrêter l'API
+        if: always()
+        run: pkill -f "uvicorn app.main:app" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

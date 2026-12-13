@@ -43,6 +43,8 @@ k6 run -e BASE_URL=http://localhost:8000 -e LOADTEST_PASSWORD=$LH_LOADTEST_PASSW
 
 | Date | Contexte | Lecture p95 | Écriture p95 | Connexion p95 | Erreurs |
 | --- | --- | --- | --- | --- | --- |
-| _à compléter_ | GitHub Actions (2 vCPU, PostgreSQL 16 local), débits par défaut | | | | |
+| 13 déc. 2026 | GitHub Actions (PostgreSQL 16 local), débits par défaut, 8 950 requêtes en 3 min | 13 ms | 21 ms | 107 ms | 0 % |
+
+Large marge en CI : médiane de 7 ms, p99 de 86 ms toutes requêtes confondues. Un run à débits plus élevés (workflow lancé à la main) dira où se situe la limite d'un processus.
 
 À refaire en recette, sur le VPS et la base Neon réels, avant la mise en production : la latence réseau vers la base y pèsera davantage qu'en CI.
