@@ -1,9 +1,12 @@
 """Inscription, vérification d'e-mail, connexion, déconnexion, mot de passe oublié."""
 
 import secrets
+import threading
 from datetime import timedelta
+from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -291,3 +294,27 @@ async def test_password_reset_applies_password_rules(client: httpx.AsyncClient, 
     assert response.status_code == 422
     assert response.json()["errors"][0]["field"] == "password"
     assert (await login(client, password=PASSWORD)).status_code == 200  # rien n'a changé
+
+
+async def test_password_hashing_runs_off_the_event_loop(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Argon2id (~100 ms) ne doit pas bloquer les autres requêtes du processus : calcul hors de la
+    # boucle d'événements, sur un fil du pool.
+    from app.core import security
+
+    threads: list[str] = []
+    for name in ("hash_password", "verify_password"):
+        original = getattr(security, name)
+
+        def spy(*args: str | None, _original: Any = original) -> Any:
+            threads.append(threading.current_thread().name)
+            return _original(*args)
+
+        monkeypatch.setattr(security, name, spy)
+
+    await register(client)
+    client.cookies.clear()
+    assert (await login(client)).status_code == 200
+    assert len(threads) == 2
+    assert threading.main_thread().name not in threads

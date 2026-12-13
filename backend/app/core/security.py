@@ -8,6 +8,7 @@ from importlib import resources
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 
@@ -30,6 +31,17 @@ def verify_password(password_hash: str | None, password: str) -> bool:
         return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
     except (VerificationError, InvalidHashError):
         return False
+
+
+# Argon2id prend environ 100 ms de calcul : appelé directement dans une route asynchrone, il
+# bloquerait toutes les autres requêtes du processus pendant ce temps. argon2-cffi libère le GIL,
+# le calcul part donc sur un fil du pool d'AnyIO.
+async def hash_password_async(password: str) -> str:
+    return await run_in_threadpool(hash_password, password)
+
+
+async def verify_password_async(password_hash: str | None, password: str) -> bool:
+    return await run_in_threadpool(verify_password, password_hash, password)
 
 
 def needs_rehash(password_hash: str) -> bool:
