@@ -236,3 +236,27 @@ def test_activation_by_environment() -> None:
     assert not Settings(environment="preview", backoffice_enabled=True).backoffice_active
     # Valeur vide (fichier .env) : comme absente.
     assert Settings.model_validate({"environment": "test", "backoffice_enabled": ""}).backoffice_active
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_rate_limit_counts_pages_not_static_files(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.backoffice as backoffice
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
+    monkeypatch.setattr(backoffice, "RATE_LIMIT", 3)
+    await _as(client, ADMIN)
+    page = await client.get(f"{BASE}/user/list")
+    assert page.status_code == 200
+    statics = re.findall(r'(?:href|src)="[^"]*(/api/internal/db/statics/[^"?]+)', page.text)
+    assert len(statics) > 3
+    # Les fichiers statiques d'une page ne consomment pas la limite.
+    for path in statics:
+        assert (await client.get(path)).status_code == 200, path
+    assert (await client.get(f"{BASE}/course/list")).status_code == 200
+    assert (await client.get(f"{BASE}/lesson/list")).status_code == 200
+    limited = await client.get(f"{BASE}/comment/list")
+    assert limited.status_code == 429
+    assert "pages du back-office" in limited.json()["detail"]
