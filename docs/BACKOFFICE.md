@@ -68,7 +68,7 @@ En recette et en production, l'activation se fait par Ansible, avec la liste d'a
 ### 5.4 Réseau
 
 - **Développement** : ouvert sur `localhost`.
-- **Recette et production** : Caddy refuse (404) toute requête sur `/api/internal/*` dont l'adresse source n'est pas dans `edge_backoffice_allowed_cidrs`, une variable Ansible vide par défaut. Liste vide = back-office injoignable, même pour un admin.
+- **Recette et production** : Caddy refuse (404) toute requête sur `/api/internal/*` dont l'adresse source n'est pas dans `app_backoffice_allowed_cidrs`, une variable Ansible vide par défaut. Liste vide = back-office injoignable, même pour un admin.
 - Décision v1 : liste d'adresses. Un accès par VPN (Tailscale, WireGuard) pourra la remplacer plus tard.
 
 ### 5.5 En-têtes et protections
@@ -200,7 +200,7 @@ Les tâches de fond n'ont pas de modèle SQLAlchemy : une page libre lit les tab
 
 - Dépendance : `sqladmin` (groupe principal du backend).
 - `backend/.env.example` : `LH_BACKOFFICE_ENABLED`.
-- Ansible : `app_backoffice_enabled` (faux par défaut) et `edge_backoffice_allowed_cidrs` (liste vide par défaut) dans les `group_vars` de chaque environnement ; règle Caddy correspondante dans le gabarit de l'edge.
+- Ansible : `app_backoffice_enabled` (faux par défaut) et `app_backoffice_allowed_cidrs` (liste vide par défaut) dans les `group_vars` de chaque environnement ; règle Caddy correspondante dans le gabarit de l'edge.
 - Documentation : `docs/API.md` (adresse interne, hors contrat public), `infra/README.md` (ouverture réseau), `docs/ROADMAP.md`.
 - Le schéma OpenAPI ne contient pas les routes du back-office (`include_in_schema=False`).
 
@@ -214,7 +214,7 @@ Les tâches de fond n'ont pas de modèle SQLAlchemy : une page libre lit les tab
 6. Toute tentative de création, modification, suppression, export ou import (formulaire ou requête forgée) est refusée (403 ou 405) et ne change rien en base.
 7. L'ouverture d'une fiche des tables listées en 5.7 écrit `backoffice.view` au journal d'audit.
 8. Toute requête autre que `GET` ou `HEAD` sur `/api/internal/*` répond 405.
-9. Recette : depuis une adresse hors de `edge_backoffice_allowed_cidrs`, `/api/internal/db/` répond 404, même avec une session admin.
+9. Recette : depuis une adresse hors de `app_backoffice_allowed_cidrs`, `/api/internal/db/` répond 404, même avec une session admin.
 10. CI verte : ruff, mypy strict, pytest (dont les tests ci-dessus), e2e inchangés.
 
 ## 12. Découpage
@@ -251,4 +251,5 @@ Précisions par rapport à la spécification :
 - **Grosses tables** (`lesson_progress`, `activity_daily`) : seulement filtrées, depuis la fiche d'une inscription ou d'un utilisateur ; le comptage estimé n'a donc pas été nécessaire.
 - **Liens** : chaque clé étrangère mène à sa fiche (identifiant tronqué en liste) ; les fiches de compte, cours et leçon donnent leurs compteurs et des listes liées ; « Ouvrir dans le Studio » sur les comptes, cours, leçons, paiements, avis, certificats et le journal.
 - **Connexion** : `/api/internal/db/login` renvoie vers la connexion du front, qui revient au back-office après authentification ; le lien « Déconnexion » de SQLAdmin ramène au front sans fermer la session.
-- **Proxy** : Caddy (`client_ip`) et Nginx (`geo`) répondent 404 sur `/api/internal/*` hors de `edge_backoffice_allowed_cidrs` ; comportement de Caddy vérifié localement, rendu des trois variantes contrôlé par `infra/ansible/tests/render.yml`.
+- **Variable Ansible** : `app_backoffice_allowed_cidrs` (et non `edge_…`) : ansible-lint exige le préfixe du rôle.
+- **Proxy** : Caddy (`client_ip`) et Nginx (`geo`) répondent 404 sur `/api/internal/*` hors de `app_backoffice_allowed_cidrs` ; comportement de Caddy vérifié localement, rendu des trois variantes contrôlé par `infra/ansible/tests/render.yml`.

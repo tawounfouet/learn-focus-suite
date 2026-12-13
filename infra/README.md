@@ -184,7 +184,7 @@ Le back-office en lecture seule (`docs/BACKOFFICE.md`) est désactivé par défa
 
 ```yaml
 app_backoffice_enabled: true
-edge_backoffice_allowed_cidrs:
+app_backoffice_allowed_cidrs:
   - 203.0.113.7/32 # adresse fixe de l'administrateur
 ```
 

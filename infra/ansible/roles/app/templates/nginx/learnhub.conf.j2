@@ -19,7 +19,7 @@
 # Back-office technique : adresses autorisées (docs/BACKOFFICE.md, 5.4) ; aucune par défaut.
 geo $learnhub_backoffice_allowed {
     default 0;
-{% for cidr in edge_backoffice_allowed_cidrs %}
+{% for cidr in app_backoffice_allowed_cidrs %}
     {{ cidr }} 1;
 {% endfor %}
 }

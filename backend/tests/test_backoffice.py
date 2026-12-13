@@ -234,3 +234,5 @@ def test_activation_by_environment() -> None:
     assert Settings(environment="staging", backoffice_enabled=True).backoffice_active
     # Jamais dans les aperçus, même demandé.
     assert not Settings(environment="preview", backoffice_enabled=True).backoffice_active
+    # Valeur vide (fichier .env) : comme absente.
+    assert Settings.model_validate({"environment": "test", "backoffice_enabled": ""}).backoffice_active

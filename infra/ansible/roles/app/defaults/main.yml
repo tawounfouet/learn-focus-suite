@@ -51,7 +51,7 @@ app_noindex: false
 # Désactivé par défaut. Même activé, il n'est joignable que depuis les adresses ci-dessous :
 # le proxy répond 404 à toutes les autres, admin ou non. Liste vide : injoignable.
 app_backoffice_enabled: false
-edge_backoffice_allowed_cidrs: []
+app_backoffice_allowed_cidrs: []
 # Recette : données de démonstration (seed idempotent).
 app_seed_demo: false
 app_seed_password: ""
