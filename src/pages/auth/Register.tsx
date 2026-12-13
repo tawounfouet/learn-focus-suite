@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { client, unwrap } from "@/data/http/client";
 import { useLiveAuth } from "@/session/LiveSession";
 import { AuthField, AuthLayout, FormError, PASSWORD_HINT } from "./AuthLayout";
+import { CaptchaWidget, type CaptchaWidgetHandle } from "./CaptchaWidget";
 import { applyApiError } from "./forms";
 
 const schema = z.object({
@@ -30,6 +32,16 @@ export default function Register() {
   const { signedIn } = useLiveAuth();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
+  // Contrôle anti-robot : exigé par l'API en recette et en production (clé de site fournie par l'API).
+  const captcha = useQuery({
+    queryKey: ["auth", "captcha"],
+    queryFn: () => unwrap(client.GET("/api/v1/auth/captcha")),
+    staleTime: Infinity,
+    retry: 1,
+  });
+  const sitekey = captcha.data?.sitekey ?? null;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const captchaRef = useRef<CaptchaWidgetHandle>(null);
   const {
     register,
     handleSubmit,
@@ -42,13 +54,21 @@ export default function Register() {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
+    if (sitekey && !captchaToken) {
+      setFormError("Patientez quelques secondes : le contrôle anti-robot n'est pas encore terminé.");
+      return;
+    }
     try {
       const me = await unwrap(
-        client.POST("/api/v1/auth/register", { body: { ...values, timezone: browserTimezone() } }),
+        client.POST("/api/v1/auth/register", {
+          body: { ...values, timezone: browserTimezone(), captchaToken },
+        }),
       );
       signedIn(me);
       navigate("/catalog", { replace: true });
     } catch (error) {
+      // Le jeton a été consommé par la vérification : il faut refaire le contrôle.
+      captchaRef.current?.reset();
       setFormError(applyApiError(error, setError, ["firstName", "lastName", "email", "password"]));
     }
   });
@@ -101,7 +121,15 @@ export default function Register() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {sitekey && captcha.data && (
+          <CaptchaWidget
+            ref={captchaRef}
+            sitekey={sitekey}
+            endpoint={captcha.data.endpoint}
+            onToken={setCaptchaToken}
+          />
+        )}
+        <Button type="submit" className="w-full" disabled={isSubmitting || captcha.isPending}>
           {isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
           Créer mon compte
         </Button>

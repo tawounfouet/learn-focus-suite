@@ -214,6 +214,7 @@ interface Page<T> { items: T[]; nextCursor: string | null }
 
 | Méthode et chemin | Accès | Remplace | Succès |
 | --- | --- | --- | --- |
+| `GET /auth/captcha` | public | — | 200 |
 | `POST /auth/register` | public | — | 201 |
 | `POST /auth/login` | public | `DemoSession` | 200 |
 | `POST /auth/logout` | connecté | `clearDemoRole` | 204 |
@@ -227,6 +228,15 @@ interface Page<T> { items: T[]; nextCursor: string | null }
 | `GET /me/export` | connecté | — | 200 |
 | `DELETE /me` | connecté | — | 204 |
 
+### `GET /auth/captcha`
+
+Réglages publics du widget Friendly Captcha de l'inscription. Un même build du front sert la recette et la production, la clé de site vient donc de l'API.
+
+```ts
+// Réponse 200 ; sitekey nul : pas de contrôle (développement, tests, aperçus)
+{ sitekey: string | null; endpoint: "eu" | "global" }
+```
+
 ### `POST /auth/register`
 
 Crée un compte `learner`, ouvre une session et envoie l'e-mail de vérification.
@@ -234,7 +244,7 @@ Crée un compte `learner`, ouvre une session et envoie l'e-mail de vérification
 ```ts
 // Requête
 { firstName: string; lastName: string; email: string; password: string;  // 12 caractères au moins
-  timezone: string; captchaToken: string }
+  timezone: string; captchaToken: string | null }  // jeton du widget, exigé quand GET /auth/captcha donne une clé
 // Réponse 201 : Me (cookie de session posé)
 ```
 

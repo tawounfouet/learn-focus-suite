@@ -1,5 +1,5 @@
 {
-  "$comment": "Politique de sécurité du contenu (CSP) de l'application, source unique : gabarits Caddy et Nginx (Ansible) et `vite preview` des tests de bout en bout. {media} : origine du stockage des médias (R2), retirée si vide.",
+  "$comment": "Politique de sécurité du contenu (CSP) de l'application, source unique : gabarits Caddy et Nginx (Ansible) et `vite preview` des tests de bout en bout. {media} : origine du stockage des médias (R2), retirée si vide. Cadres de Friendly Captcha (widget de l'inscription) : *.frcapi.com.",
   "directives": {
     "default-src": ["'self'"],
     "script-src": ["'self'"],
@@ -8,7 +8,7 @@
     "media-src": ["'self'", "blob:", "{media}"],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", "{media}"],
-    "frame-src": ["https://www.youtube-nocookie.com"],
+    "frame-src": ["https://www.youtube-nocookie.com", "https://*.frcapi.com"],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

@@ -140,6 +140,11 @@ class Settings(BaseSettings):
         return bool(self.captcha_api_key and self.captcha_api_key.get_secret_value() and self.captcha_sitekey)
 
     @property
+    def captcha_endpoint(self) -> Literal["eu", "global"]:
+        """Point d'accès du widget, assorti à l'URL de vérification (hébergement UE ou mondial)."""
+        return "eu" if "://eu." in self.captcha_verify_url else "global"
+
+    @property
     def is_production_like(self) -> bool:
         return self.environment in ("preview", "staging", "production")
 

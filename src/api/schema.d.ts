@@ -21,6 +21,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/auth/captcha": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Captcha Config
+     * @description Clé de site (publique) du widget Friendly Captcha : un même build du front sert la recette
+     *     et la production, la clé vient donc de l'API plutôt que du build.
+     */
+    get: operations["captcha_config_api_v1_auth_captcha_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/register": {
     parameters: {
       query?: never;
@@ -1454,6 +1475,19 @@ export interface components {
       code?: string | null;
       /** Message */
       message?: string | null;
+    };
+    /**
+     * CaptchaConfigOut
+     * @description Réglages publics du widget anti-robot de l'inscription ; `sitekey` nul : pas de contrôle.
+     */
+    CaptchaConfigOut: {
+      /** Sitekey */
+      sitekey: string | null;
+      /**
+       * Endpoint
+       * @enum {string}
+       */
+      endpoint: "eu" | "global";
     };
     /** CertificateCourseOut */
     CertificateCourseOut: {
@@ -3440,6 +3474,26 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  captcha_config_api_v1_auth_captcha_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CaptchaConfigOut"];
         };
       };
     };

@@ -10,11 +10,11 @@ Légende : **Conforme** · **Partiel** (mesure en place, écart noté) · **À f
 
 L'essentiel du niveau 2 est en place : mots de passe Argon2id, sessions opaques stockées hachées et révocables, CSRF à double protection, limitation de débit sur toutes les routes sensibles, contrôle d'accès côté serveur, journal d'audit, en-têtes de sécurité et CSP, chaîne de dépendances scannée en CI.
 
-Constats ouverts, par priorité :
+Constats, par priorité :
 
 | N° | Constat | Priorité | Échéance |
 | --- | --- | --- | --- |
-| S-1 | Widget Friendly Captcha absent du front : l'inscription serait refusée en recette | **Bloquant recette** | Avant la recette |
+| S-1 | ~~Widget Friendly Captcha absent du front~~ : corrigé (widget sur l'inscription) | — | Fait |
 | S-2 | Pas de second facteur (MFA), même pour les administrateurs | Haute | J5 |
 | S-3 | L'inscription révèle qu'une adresse a déjà un compte (409) | Moyenne | J5 (décision) |
 | S-4 | Cookie de session sans préfixe `__Host-` | Basse | J5 |
@@ -74,7 +74,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Politique de mot de passe | Conforme | 12 caractères minimum, 128 maximum, liste de mots de passe courants, refus des mots de passe proches du nom ou de l'e-mail |
 | Stockage | Conforme | Argon2id (paramètres par défaut d'argon2-cffi, conformes aux recommandations OWASP) |
 | Anti-force brute | Conforme | 10 essais par minute et par IP, verrouillage du compte 15 min après 10 échecs |
-| Anti-robots à l'inscription | **À faire** | Vérification serveur Friendly Captcha prête et exigée en recette et en production ; widget absent du front (S-1) |
+| Anti-robots à l'inscription | Conforme | Friendly Captcha (sans cookie) : widget sur l'inscription, clé de site servie par `GET /auth/captcha`, jeton vérifié côté serveur en mode fermé, exigé en recette et en production (S-1 corrigé) |
 | Réinitialisation | Conforme | Jeton à usage unique, aléatoire 256 bits, stocké haché, à durée limitée ; réponse identique que le compte existe ou non ; toutes les sessions révoquées |
 | Énumération des comptes | Partiel | Mot de passe oublié neutre ; l'inscription répond 409 sur une adresse connue (S-3) |
 | Second facteur | **À faire** | Aucun (S-2) ; ré-authentification déjà exigée pour les actions sensibles (`confirm-password`) |
@@ -134,7 +134,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 
 ## 3. Constats ouverts
 
-**S-1 — Widget Friendly Captcha absent (bloquant recette).** L'API exige `captchaToken` à l'inscription dès que l'environnement est exposé, mais le formulaire ne l'envoie pas. À faire : exposer la clé de site (publique) par l'API, afficher le widget sur la page d'inscription, ajouter son origine à la CSP.
+**S-1 — Widget Friendly Captcha (corrigé).** L'API exige `captchaToken` à l'inscription dès que l'environnement est exposé. Le formulaire charge le SDK à la demande, avec la clé de site donnée par `GET /auth/captcha`. Il refuse l'envoi tant que le contrôle n'est pas terminé et relance le contrôle après chaque refus, car un jeton ne sert qu'une fois. La CSP autorise les cadres `*.frcapi.com`. À vérifier en recette avec la vraie clé : le widget ne peut pas être exercé hors ligne.
 
 **S-2 — Second facteur.** Le niveau 2 attend une authentification multifacteur. Proposition : TOTP (application d'authentification) avec codes de secours, obligatoire pour les administrateurs, proposé aux formateurs et aux apprenants.
 
@@ -156,7 +156,7 @@ Source unique : `security/csp.json`. `{media}` y devient l'origine du stockage d
 | `style-src` | `'self' 'unsafe-inline'` | Styles en ligne de Radix et des graphiques ; risque faible sans script en ligne |
 | `img-src`, `media-src` | `'self' data: blob: {media}` | Images et médias signés, aperçus locaux avant envoi |
 | `connect-src` | `'self' {media}` | API même origine, envoi direct vers R2 |
-| `frame-src` | `https://www.youtube-nocookie.com` | Vidéos intégrées |
+| `frame-src` | `https://www.youtube-nocookie.com https://*.frcapi.com` | Vidéos intégrées, widget Friendly Captcha |
 | `object-src` | `'none'` | — |
 | `frame-ancestors` | `'none'` | Anti-clickjacking |
 
