@@ -11,7 +11,7 @@ from app.core.db import DbSession, get_sessionmaker
 from app.core.errors import ApiError
 from app.core.mail import Mail, Mailer, get_mailer
 from app.core.rate_limit import client_ip, limiter
-from app.core.security import verify_password
+from app.core.security import verify_password_async
 from app.core.storage import get_storage
 from app.core.tasks import TaskQueue, Tasks
 from app.modules.catalog.models import Course, Lesson
@@ -396,7 +396,7 @@ async def delete_me(
     # 403 et non 401 : la session reste valide, seul le mot de passe de confirmation est faux
     # (un 401 ferait croire au front que la session a expiré et déconnecterait l'utilisateur).
     await limiter.hit(f"confirm-password:{auth.user.id}", limit=5, window_s=900)
-    if not verify_password(auth.user.password_hash, body.password):
+    if not await verify_password_async(auth.user.password_hash, body.password):
         raise ApiError(
             "invalid_password",
             403,

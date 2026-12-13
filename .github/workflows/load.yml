@@ -1,0 +1,93 @@
+name: Charge
+
+# Test de charge k6 de l'API (docs/operations/LOAD_TEST.md) : un seul processus uvicorn, comme en
+# production, sur une base PostgreSQL jetable avec les données de démonstration. Objectifs : p95 sous
+# 300 ms en lecture et sous 500 ms en écriture, moins de 1 % d'erreurs ; un seuil dépassé fait
+# échouer le job. Lancé à la main, chaque semaine et quand le scénario change.
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: Durée de chaque scénario (format k6, ex. 3m)
+        default: 3m
+      read_rate:
+        description: Lectures par seconde
+        default: "40"
+      write_rate:
+        description: Écritures par seconde
+        default: "8"
+  schedule:
+    - cron: "43 3 * * 2"
+  pull_request:
+    paths:
+      - loadtest/**
+      - .github/workflows/load.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  k6:
+    name: Test de charge (k6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: learnhub
+          POSTGRES_PASSWORD: learnhub
+          POSTGRES_DB: learnhub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U learnhub" --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      LH_DATABASE_URL: postgresql+asyncpg://learnhub:learnhub@localhost:5432/learnhub
+      LH_COOKIE_SECURE: "false"
+      # Les comptes de test viennent tous de la même adresse : limitation de débit coupée.
+      LH_RATE_LIMIT_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Mots de passe des comptes de démonstration et de charge (aléatoires)
+        run: |
+          echo "LH_SEED_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "LH_LOADTEST_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - name: API (migrations, données de démonstration, démarrage comme en production)
+        working-directory: backend
+        run: |
+          uv sync --frozen --no-dev
+          uv run --no-dev alembic upgrade head
+          uv run --no-dev python -m app.scripts.seed
+          uv run --no-dev python -m app.scripts.loadtest_users 20
+          nohup uv run --no-dev uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers \
+            > ../api.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://localhost:8000/api/v1/health && break; sleep 1; done
+      - uses: grafana/setup-k6-action@v1
+      - name: Scénarios lecture, écriture et connexion
+        env:
+          BASE_URL: http://localhost:8000
+          LOADTEST_PASSWORD: ${{ env.LH_LOADTEST_PASSWORD }}
+          LEARNERS: "20"
+          DURATION: ${{ inputs.duration || '3m' }}
+          READ_RATE: ${{ inputs.read_rate || '40' }}
+          WRITE_RATE: ${{ inputs.write_rate || '8' }}
+        run: k6 run --summary-export summary.json loadtest/k6/learnhub.js
+      - name: Résumé
+        if: always()
+        run: node loadtest/k6/summary.mjs summary.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-report
+          path: |
+            summary.json
+            api.log
+          retention-days: 30

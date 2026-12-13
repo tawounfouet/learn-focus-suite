@@ -12,12 +12,12 @@ from app.core.errors import ApiError, validation_error
 from app.core.mail import Mail
 from app.core.security import (
     csrf_token_for,
-    hash_password,
+    hash_password_async,
     needs_rehash,
     new_token,
     password_problem,
     token_hash,
-    verify_password,
+    verify_password_async,
 )
 from app.core.storage import media_url
 from app.modules.identity.models import (
@@ -291,7 +291,7 @@ async def register(
         )
     user = User(
         email=email,
-        password_hash=hash_password(password),
+        password_hash=await hash_password_async(password),
         first_name=first_name,
         last_name=last_name,
         role=UserRole.LEARNER,
@@ -330,7 +330,7 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
             )
         )
 
-    if user is None or not verify_password(user.password_hash, password):
+    if user is None or not await verify_password_async(user.password_hash, password):
         if user is not None:
             user.failed_logins += 1
             if user.failed_logins >= settings.login_max_failures:
@@ -347,14 +347,14 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
     user.failed_logins = 0
     user.locked_until = None
     if user.password_hash is not None and needs_rehash(user.password_hash):
-        user.password_hash = hash_password(password)
+        user.password_hash = await hash_password_async(password)
     return user
 
 
 async def reset_password(db: AsyncSession, token: str, password: str) -> User:
     user = await consume_email_token(db, token, EmailTokenPurpose.RESET)
     _check_password(password, first_name=user.first_name, last_name=user.last_name, email=user.email)
-    user.password_hash = hash_password(password)
+    user.password_hash = await hash_password_async(password)
     user.failed_logins = 0
     user.locked_until = None
     if user.email_verified_at is None:
