@@ -398,3 +398,26 @@ async def anonymize(db: AsyncSession, user: User) -> None:
     # Historique d'activité quotidienne : donnée personnelle sans utilité une fois le compte supprimé.
     await db.execute(delete(ActivityDaily).where(ActivityDaily.user_id == user.id))
     await db.execute(delete(Notification).where(Notification.user_id == user.id))
+
+
+# Conservation des traces de connexion (docs/operations/GDPR_REGISTER.md) : une session expirée ou
+# révoquée (adresse IP, navigateur) reste 30 jours pour les enquêtes de sécurité ; un lien
+# d'e-mail utilisé ou expiré, 7 jours. Durées proposées, à valider avec le responsable de traitement.
+SESSION_RETENTION = timedelta(days=30)
+EMAIL_TOKEN_RETENTION = timedelta(days=7)
+
+
+async def purge_expired_credentials(db: AsyncSession, now: datetime | None = None) -> tuple[int, int]:
+    """Supprime les sessions et liens d'e-mail périmés (tâche nocturne). Renvoie (sessions, liens)."""
+    now = now or utcnow()
+    session_limit = now - SESSION_RETENTION
+    sessions = await db.execute(
+        delete(UserSession).where(
+            (UserSession.expires_at < session_limit) | (UserSession.revoked_at < session_limit)
+        )
+    )
+    token_limit = now - EMAIL_TOKEN_RETENTION
+    tokens = await db.execute(
+        delete(EmailToken).where((EmailToken.expires_at < token_limit) | (EmailToken.used_at < token_limit))
+    )
+    return int(getattr(sessions, "rowcount", 0) or 0), int(getattr(tokens, "rowcount", 0) or 0)

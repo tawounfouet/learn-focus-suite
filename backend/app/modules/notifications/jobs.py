@@ -10,6 +10,7 @@ from app.core.mail import get_mailer
 from app.core.rate_limit import cleanup_expired_buckets
 from app.core.storage import get_storage
 from app.core.tasks import TaskQueue
+from app.modules.identity.service import purge_expired_credentials
 from app.modules.media.garbage import collect_garbage
 from app.modules.media.service import purge_pending
 from app.modules.notifications.reminders import send_learning_reminders
@@ -64,13 +65,16 @@ async def publish_scheduled(timestamp: int) -> None:
 
 
 # Chaque nuit : notifications lues depuis plus de 6 mois, corbeille des cours (30 jours), dépôts de
-# fichiers abandonnés (plus de 24 h), compteurs de limite de débit expirés.
+# fichiers abandonnés (plus de 24 h), compteurs de limite de débit expirés, sessions et liens
+# d'e-mail périmés (30 et 7 jours).
 @jobs.periodic(cron="17 3 * * *")
 @jobs.task(name="nightly_cleanup", queue="periodic", queueing_lock="nightly_cleanup")
 async def nightly_cleanup(timestamp: int) -> None:
     now = datetime.fromtimestamp(timestamp, UTC)
     async with get_sessionmaker()() as db, db.begin():
         purged = await purge_old(db, now)
+    async with get_sessionmaker()() as db, db.begin():
+        old_sessions, old_tokens = await purge_expired_credentials(db, now)
     # Avant la collecte des fichiers : les fichiers des cours supprimés rejoignent la file.
     async with get_sessionmaker()() as db, db.begin():
         trash_deleted, trash_archived = await purge_trash(db, now)
@@ -86,11 +90,14 @@ async def nightly_cleanup(timestamp: int) -> None:
     await cleanup_expired_buckets()
     log.info(
         "Notifications purgées : %s ; dépôts abandonnés supprimés : %s ; fichiers retirés effacés : %s ; "
-        "paiements non aboutis : %s ; corbeille : %s supprimés, %s archivés",
+        "paiements non aboutis : %s ; corbeille : %s supprimés, %s archivés ; "
+        "sessions périmées : %s ; liens d'e-mail périmés : %s",
         purged,
         uploads,
         erased,
         sessions,
         trash_deleted,
         trash_archived,
+        old_sessions,
+        old_tokens,
     )
