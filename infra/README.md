@@ -178,6 +178,18 @@ cd ansible && ansible-playbook -i inventories/<env>/hosts.<fournisseur>.yml play
 
 Le proxy (Caddy ou Nginx) sert alors une page 503 pour tout le site, sauf `/api/v1/health`. Relancer avec `-e app_maintenance=false` pour revenir à la normale. Il sert pendant une bascule de fournisseur (`docs/INFRA.md`, section 8).
 
+## Back-office technique
+
+Le back-office en lecture seule (`docs/BACKOFFICE.md`) est désactivé par défaut. Pour l'ouvrir dans un environnement, dans ses `group_vars` :
+
+```yaml
+app_backoffice_enabled: true
+app_backoffice_allowed_cidrs:
+  - 203.0.113.7/32 # adresse fixe de l'administrateur
+```
+
+Le proxy (Caddy ou Nginx) répond 404 sur `/api/internal/*` à toute autre adresse, même avec une session admin ; liste vide : injoignable. L'API, elle, n'ouvre le back-office qu'aux comptes admin (session de l'application) et jamais dans les aperçus Vercel. Adresse : `https://<domaine>/api/internal/db/`.
+
 ## Variantes d'exécution (facultatives)
 
 Par défaut, l'API tourne dans Docker Compose derrière Caddy. Deux réglages, dans `group_vars/all/main.yml` de l'environnement, changent le moteur et le proxy ([ADR 0009](../docs/adr/0009-deploiement-systemd-sans-docker-en-option.md), [ADR 0010](../docs/adr/0010-nginx-en-option-traefik-ecarte.md)) :

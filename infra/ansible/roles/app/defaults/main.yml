@@ -46,6 +46,12 @@ app_maintenance: false
 
 # Recette : ne pas laisser les moteurs de recherche indexer le site.
 app_noindex: false
+
+# Back-office technique en lecture seule (docs/BACKOFFICE.md), sous /api/internal/db/.
+# Désactivé par défaut. Même activé, il n'est joignable que depuis les adresses ci-dessous :
+# le proxy répond 404 à toutes les autres, admin ou non. Liste vide : injoignable.
+app_backoffice_enabled: false
+app_backoffice_allowed_cidrs: []
 # Recette : données de démonstration (seed idempotent).
 app_seed_demo: false
 app_seed_password: ""

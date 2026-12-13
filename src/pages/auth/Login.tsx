@@ -41,7 +41,10 @@ export default function Login() {
     try {
       const me = await unwrap(client.POST("/api/v1/auth/login", { body: values }));
       signedIn(me);
-      navigate(safeNext(params.get("next")), { replace: true });
+      const next = safeNext(params.get("next"));
+      // Back-office technique (servi par l'API, hors application) : chargement complet de la page.
+      if (next.startsWith("/api/internal/")) window.location.assign(next);
+      else navigate(next, { replace: true });
     } catch (error) {
       setFormError(applyApiError(error, setError, ["email", "password"]));
     }

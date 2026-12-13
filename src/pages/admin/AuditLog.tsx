@@ -26,6 +26,24 @@ const ACTION_LABELS: Record<string, string> = {
   "review.show": "Avis réaffiché",
   "payment.refund": "Remboursement demandé",
   "payment.refunded": "Paiement remboursé",
+  "course.edit": "Cours modifié par un admin",
+  "course.archive": "Cours archivé",
+  "course.unarchive": "Cours désarchivé",
+  "course.schedule": "Publication replanifiée",
+  "course.unschedule": "Planification annulée",
+  "course.trash": "Cours mis à la corbeille",
+  "course.restore": "Cours restauré",
+  "course.delete": "Cours supprimé",
+  "backoffice.view": "Fiche consultée (back-office)",
+};
+
+/** Tables du back-office sans libellé dans l'admin du produit. */
+const BACKOFFICE_TARGETS: Record<string, string> = {
+  sessions: "Session",
+  enrollments: "Inscription",
+  certificates: "Certificat",
+  comments: "Commentaire",
+  notification_outbox: "E-mail en file",
 };
 
 const TYPES = [
@@ -129,7 +147,12 @@ export default function AuditLog() {
                   <td className="whitespace-nowrap px-4 py-3 font-medium text-foreground">
                     {ACTION_LABELS[e.action] ?? e.action}
                   </td>
-                  <td className="px-4 py-3 text-foreground">{e.targetLabel ?? "Élément supprimé"}</td>
+                  <td className="px-4 py-3 text-foreground">
+                    {e.targetLabel ??
+                      (BACKOFFICE_TARGETS[e.targetType]
+                        ? `${BACKOFFICE_TARGETS[e.targetType]} ${e.targetId.slice(0, 8)}`
+                        : "Élément supprimé")}
+                  </td>
                   <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                     {e.actor ? fullName(e.actor) : "Système"}
                   </td>

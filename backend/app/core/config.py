@@ -4,7 +4,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, PostgresDsn, SecretStr, model_validator
+from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -86,6 +86,25 @@ class Settings(BaseSettings):
     s3_access_key: str | None = None
     s3_secret_key: SecretStr | None = None
     s3_region: str = "auto"
+
+    # Back-office technique en lecture seule (docs/BACKOFFICE.md), sous /api/internal/db/.
+    # Vide : actif en développement et en test seulement. Activé par Ansible en recette et en
+    # production, derrière une liste d'adresses autorisées dans Caddy. Jamais dans les aperçus.
+    backoffice_enabled: bool | None = None
+
+    @field_validator("backoffice_enabled", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        # `LH_BACKOFFICE_ENABLED=` (vide, dans un .env) : valeur par défaut de l'environnement.
+        return None if value == "" else value
+
+    @property
+    def backoffice_active(self) -> bool:
+        if self.environment == "preview":
+            return False
+        if self.backoffice_enabled is not None:
+            return self.backoffice_enabled
+        return self.environment in ("development", "test")
 
     @property
     def storage_enabled(self) -> bool:

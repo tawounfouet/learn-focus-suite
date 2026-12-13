@@ -1,0 +1,45 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">200 dernières tâches</h3>
+    </div>
+    <div class="card-body border-bottom py-3">
+      <p class="mb-2">
+        {% for s in statuses %}
+        <a class="badge {% if status == s %}bg-primary text-white{% else %}bg-secondary-lt{% endif %} me-1"
+           href="{{ request.url.include_query_params(status=s) }}">{{ s }} : {{ counts.get(s, 0) }}</a>
+        {% endfor %}
+        <a class="ms-2" href="{{ request.url.remove_query_params(['status', 'task']) }}">Tout</a>
+      </p>
+      {% if tasks %}
+      <p class="mb-0">Tâche :
+        {% for t in tasks %}
+        <a class="me-2 {% if task == t %}fw-bold{% endif %}" href="{{ request.url.include_query_params(task=t) }}">{{ t }}</a>
+        {% endfor %}
+      </p>
+      {% endif %}
+    </div>
+    <div class="table-responsive">
+      <table class="table card-table table-vcenter text-nowrap">
+        <thead>
+          <tr><th>N°</th><th>File</th><th>Tâche</th><th>Statut</th><th>Tentatives</th><th>Planifiée</th><th>Dernier événement</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.id }}</td><td>{{ row.queue_name }}</td><td>{{ row.task_name }}</td><td>{{ row.status }}</td>
+            <td>{{ row.attempts }}</td>
+            <td>{{ row.scheduled_at.strftime('%d/%m/%Y %H:%M:%S') if row.scheduled_at else '' }}</td>
+            <td>{{ row.last_event or '' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7">Aucune tâche.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

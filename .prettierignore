@@ -13,3 +13,5 @@ backend/.pytest_cache
 backend/app/scripts/demo_catalog.json
 src/api/openapi.json
 dist-live
+# Gabarits Jinja du back-office : du HTML que Prettier ne sait pas formater sans le casser.
+backend/app/backoffice/templates

@@ -994,6 +994,10 @@ Paramètres : `action` (préfixe, par exemple `course.`), `targetType` (`course`
 
 ---
 
+## Back-office technique (hors contrat)
+
+`/api/internal/db/` sert le back-office SQLAdmin en lecture seule (`docs/BACKOFFICE.md`) : pages HTML, absentes du schéma OpenAPI, réservées aux comptes admin par la session de l'application, et, en recette et en production, aux adresses autorisées par le proxy. Toute méthode autre que `GET` ou `HEAD` sur `/api/internal/*` répond 405 ; désactivé, l'adresse répond 404. La consultation d'une fiche à données personnelles écrit `backoffice.view` au journal d'audit.
+
 ## Correspondance avec `src/data/api.ts`
 
 | Fonction de la maquette | Endpoint |

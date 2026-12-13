@@ -75,6 +75,10 @@ def create_app() -> FastAPI:
     app.include_router(media_router, prefix=API_PREFIX)
     app.include_router(payments_router, prefix=API_PREFIX)
     app.include_router(studio_router, prefix=API_PREFIX)
+    if settings.backoffice_active:
+        from app.backoffice import mount_backoffice
+
+        mount_backoffice(app)
     return app
 
 
