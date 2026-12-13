@@ -37,6 +37,8 @@ k6 run -e BASE_URL=http://localhost:8000 -e LOADTEST_PASSWORD=$LH_LOADTEST_PASSW
 
 **Argon2id bloquait la boucle d'événements (corrigé).** Une vérification de mot de passe prend environ 120 ms de calcul. Appelée directement dans une route asynchrone, elle immobilisait tout le processus : chaque connexion retardait d'autant toutes les requêtes en cours. Le hachage et la vérification passent désormais sur un fil du pool (argon2-cffi libère le GIL). Un test vérifie qu'ils ne tournent plus sur le fil principal.
 
+**Back-office : dépendance manquante en production (corrigé).** Le premier run, avec les seules dépendances de production comme dans l'image Docker, a révélé que SQLAdmin a besoin d'`itsdangerous`, jusque-là présent uniquement via les outils de développement. L'API aurait refusé de démarrer dès l'activation du back-office en recette. La dépendance est désormais déclarée.
+
 ## Résultats
 
 | Date | Contexte | Lecture p95 | Écriture p95 | Connexion p95 | Erreurs |
