@@ -11,6 +11,7 @@
 {{ indent }}add_header X-Frame-Options "DENY" always;
 {{ indent }}add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 {{ indent }}add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+{{ indent }}add_header Content-Security-Policy "{{ app_content_security_policy }}" always;
 {% if app_noindex %}
 {{ indent }}add_header X-Robots-Tag "noindex, nofollow" always;
 {% endif %}

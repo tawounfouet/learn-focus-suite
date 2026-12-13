@@ -12,6 +12,7 @@
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "{{ app_content_security_policy }}"
 {% if app_noindex %}
 		X-Robots-Tag "noindex, nofollow"
 {% endif %}

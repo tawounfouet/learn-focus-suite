@@ -24,6 +24,8 @@ export default defineConfig({
     // Build en mode API réelle, servi par `vite preview` qui relaie /api vers le backend.
     command: "npm run build:api -- --outDir dist-live && npx vite preview --outDir dist-live --port 4173",
     url: "http://localhost:4173",
+    // Même politique CSP qu'en production, avec le stockage local (s3rver) comme origine des médias.
+    env: { LH_PREVIEW_CSP: "1", LH_PREVIEW_MEDIA: process.env.LH_PREVIEW_MEDIA ?? "http://localhost:9100" },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

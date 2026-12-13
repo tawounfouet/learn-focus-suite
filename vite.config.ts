@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { componentTagger } from "lovable-tagger";
+import csp from "./security/csp.json" with { type: "json" };
 
 // https://vitejs.dev/config/
 // Mode « artifact » : build autonome servi depuis un sous-chemin (aperçu dans Claude, hébergement statique).
@@ -14,6 +15,21 @@ const artifactHead = `
 // (cookie de session SameSite=Lax, pas de CORS à configurer).
 const apiProxy = { "/api": { target: process.env.VITE_API_PROXY ?? "http://localhost:8000" } };
 
+// CSP de production (security/csp.json), appliquée par `vite preview` quand LH_PREVIEW_CSP=1 :
+// les tests de bout en bout tournent ainsi sous la même politique que la production.
+// LH_PREVIEW_MEDIA : origine du stockage des médias (s3rver en local).
+function contentSecurityPolicy(media: string): string {
+  return Object.entries(csp.directives)
+    .map(([name, sources]) =>
+      [name, ...sources.map((s) => s.replace("{media}", media)).filter(Boolean)].join(" "),
+    )
+    .join("; ");
+}
+const previewHeaders: Record<string, string> =
+  process.env.LH_PREVIEW_CSP === "1"
+    ? { "Content-Security-Policy": contentSecurityPolicy(process.env.LH_PREVIEW_MEDIA ?? "") }
+    : {};
+
 export default defineConfig(({ mode }) => ({
   base: mode === "artifact" ? "./" : "/",
   server: {
@@ -26,6 +42,7 @@ export default defineConfig(({ mode }) => ({
     host: process.env.VITE_HOST ?? "localhost",
     port: 4173,
     proxy: apiProxy,
+    headers: previewHeaders,
   },
   plugins: [
     react(),

@@ -23,14 +23,7 @@
     <meta name="twitter:image" content="/og-image.png" />
 
     <!-- Applique le thème avant le premier affichage (évite un flash clair en mode sombre). -->
-    <script>
-      try {
-        var t = localStorage.getItem("learnhub-demo:theme") || "system";
-        var dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.add(dark ? "dark" : "light");
-        document.documentElement.style.colorScheme = dark ? "dark" : "light";
-      } catch (e) {}
-    </script>
+    <script src="%BASE_URL%theme-init.js"></script>
     <!-- Écran de démarrage : affiché instantanément, remplacé par l'application dès qu'elle est prête. -->
     <style>
       .boot {

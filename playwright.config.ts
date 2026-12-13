@@ -30,6 +30,8 @@ export default defineConfig({
   webServer: {
     command: "npm run preview -- --port 4173 --strictPort",
     url: "http://localhost:4173",
+    // Même politique CSP qu'en production (security/csp.json).
+    env: { LH_PREVIEW_CSP: "1" },
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
