@@ -95,6 +95,8 @@ function toCourse(c: Schemas["CourseOut"], moduleIds: string[] = []): Course {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     publishedAt: c.publishedAt ?? undefined,
+    scheduledAt: c.scheduledAt ?? undefined,
+    trashedAt: c.trashedAt ?? undefined,
   };
 }
 
@@ -490,6 +492,8 @@ async function getCourseDraft(courseId: string, _instructorId: string) {
     // Comme la maquette : le statut réel (publié, archivé…) sert à l'affichage de l'éditeur.
     status: c.status as CourseDraft["status"],
     reviewNote: d.reviewNote ?? undefined,
+    scheduledAt: c.scheduledAt ?? null,
+    trashedAt: c.trashedAt ?? undefined,
     modules: d.modules.map((m) => ({
       id: m.id,
       title: m.title,
@@ -534,6 +538,8 @@ async function saveCourse(_instructorId: string, draft: CourseDraft): Promise<Co
     objectives: draft.objectives,
     priceCents: draft.priceEur ? Math.round(draft.priceEur * 100) : null,
     ...(coverUploadId !== undefined ? { coverUploadId } : {}),
+    // Absent : date inchangée ; null : publication dès la validation.
+    ...(draft.scheduledAt !== undefined ? { scheduledAt: draft.scheduledAt } : {}),
     modules: draft.modules.map((m) => ({
       id: m.id,
       title: m.title,
@@ -1300,6 +1306,11 @@ const AVAILABLE = {
   bulkStudioCourses,
   bulkStudioLessons,
   studioSearch,
+  publishCourseNow,
+  unscheduleCourse,
+  trashCourse,
+  restoreCourse,
+  deleteCourse,
 };
 
 // ---------- Studio : listes, actions groupées, recherche ----------
@@ -1400,6 +1411,42 @@ async function studioSearch(_userId: string, term: string): Promise<SearchHit[]>
   if (term.trim().length < 2) return [];
   const out = await unwrap(client.GET("/api/v1/studio/search", { params: { query: { q: term.trim() } } }));
   return out.hits;
+}
+
+// ---------- Studio : planification et corbeille ----------
+
+async function publishCourseNow(_userId: string, courseId: string): Promise<Course> {
+  const path = { course_id: courseId };
+  return toDraftCourse(
+    await unwrap(client.POST("/api/v1/studio/courses/{course_id}/publish-now", { params: { path } })),
+  );
+}
+
+async function unscheduleCourse(_userId: string, courseId: string): Promise<Course> {
+  const path = { course_id: courseId };
+  return toDraftCourse(
+    await unwrap(client.POST("/api/v1/studio/courses/{course_id}/unschedule", { params: { path } })),
+  );
+}
+
+async function trashCourse(_userId: string, courseId: string): Promise<Course> {
+  const path = { course_id: courseId };
+  return toDraftCourse(
+    await unwrap(client.POST("/api/v1/studio/courses/{course_id}/trash", { params: { path } })),
+  );
+}
+
+async function restoreCourse(_userId: string, courseId: string): Promise<Course> {
+  const path = { course_id: courseId };
+  return toDraftCourse(
+    await unwrap(client.POST("/api/v1/studio/courses/{course_id}/restore", { params: { path } })),
+  );
+}
+
+async function deleteCourse(_userId: string, courseId: string): Promise<void> {
+  await unwrap(
+    client.DELETE("/api/v1/studio/courses/{course_id}", { params: { path: { course_id: courseId } } }),
+  );
 }
 
 // ---------- Fonctions à venir ----------

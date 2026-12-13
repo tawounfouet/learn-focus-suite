@@ -40,7 +40,7 @@ class StudioLessonOut(CamelModel):
 
 # ---------- Listes (lot 2) ----------
 
-CourseTab = Literal["all", "published", "draft", "review", "archived"]
+CourseTab = Literal["all", "published", "scheduled", "draft", "review", "archived", "trash"]
 CourseSort = Literal["updated", "title", "learners", "created"]
 LessonTab = Literal["all", "video", "reading", "quiz", "exercise"]
 
@@ -86,7 +86,7 @@ class StudioLessonPage(CamelModel):
 
 class CourseBulkIn(CamelModel):
     ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
-    action: Literal["archive", "unarchive", "set_category"]
+    action: Literal["archive", "unarchive", "set_category", "trash", "restore", "delete"]
     category: str | None = None
 
 

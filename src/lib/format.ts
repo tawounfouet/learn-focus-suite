@@ -69,6 +69,33 @@ export function formatDate(iso: string): string {
   return dateFmt.format(new Date(iso));
 }
 
+const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** « 15 janvier 2027 à 09:30 », dans le fuseau du navigateur. */
+export function formatDateTime(iso: string): string {
+  return dateTimeFmt.format(new Date(iso));
+}
+
+/** Valeur d'un champ `datetime-local` (heure locale du navigateur) ↔ ISO 8601 UTC. */
+export function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 export function formatShortDate(iso: string): string {
   return shortDateFmt.format(new Date(iso));
 }

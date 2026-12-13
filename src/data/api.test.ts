@@ -272,6 +272,41 @@ describe("Studio : listes, actions groupées, recherche (maquette)", () => {
   });
 });
 
+describe("Studio : planification et corbeille (maquette)", () => {
+  it("date souhaitée, validation vers « planifié », publication à l'heure", async () => {
+    const draft = await api.getCourseDraft("deep-learning", "u-jean");
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    await expect(api.saveCourse("u-jean", { ...draft, scheduledAt: soon })).rejects.toThrow(/5 minutes/);
+    const later = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    await api.saveCourse("u-jean", { ...draft, scheduledAt: later, status: "review" });
+    const moderated = await api.moderateCourse("deep-learning", "publish");
+    expect(moderated.status).toBe("scheduled");
+    expect((await api.listStudioCourses("u-jean", { tab: "scheduled" })).total).toBe(1);
+    // Cours planifié : la date ne se retire pas, la planification s'annule.
+    const scheduled = await api.getCourseDraft("deep-learning", "u-jean");
+    await expect(api.saveCourse("u-jean", { ...scheduled, scheduledAt: null })).rejects.toThrow(/annulez/);
+    expect((await api.publishCourseNow("u-jean", "deep-learning")).status).toBe("published");
+  });
+
+  it("corbeille : brouillon seulement, restauration, suppression sans historique", async () => {
+    await expect(api.trashCourse("u-jean", "python-data-science")).rejects.toThrow(/archivez/);
+    await api.trashCourse("u-jean", "deep-learning");
+    const page = await api.listStudioCourses("u-jean");
+    expect(page.counts.trash).toBe(1);
+    expect(page.items.some((r) => r.course.id === "deep-learning")).toBe(false);
+    const draft = await api.getCourseDraft("deep-learning", "u-jean");
+    await expect(api.saveCourse("u-jean", draft)).rejects.toThrow(/corbeille/);
+    await api.restoreCourse("u-jean", "deep-learning");
+    await api.trashCourse("u-jean", "deep-learning");
+    await api.deleteCourse("u-jean", "deep-learning");
+    expect((await api.listStudioCourses("u-jean")).counts).toMatchObject({ all: 3, trash: 0 });
+    // Un cours avec des inscrits ne se supprime pas.
+    await api.setCourseArchived("u-jean", "python-data-science", true);
+    await api.trashCourse("u-jean", "python-data-science");
+    await expect(api.deleteCourse("u-jean", "python-data-science")).rejects.toThrow(/inscrits/);
+  });
+});
+
 describe("modération et administration", () => {
   it("publie un cours en révision et prévient le formateur", async () => {
     await api.moderateCourse("nlp-avance", "publish");

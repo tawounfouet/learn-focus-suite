@@ -18,6 +18,7 @@ export const LESSON_TYPE_LABELS: Record<LessonType, string> = {
 export const COURSE_STATUS_LABELS: Record<CourseStatus, string> = {
   draft: "Brouillon",
   review: "En révision",
+  scheduled: "Planifié",
   published: "Publié",
   archived: "Archivé",
 };

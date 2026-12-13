@@ -93,16 +93,38 @@ function shouldFail(): boolean {
   }
 }
 
+/**
+ * Équivalent de la tâche de fond de l'API : les cours planifiés arrivés à l'heure sont publiés,
+ * à la première lecture ou écriture qui suit.
+ */
+function loadCurrent(): Db {
+  const db = load();
+  const now = Date.now();
+  const due = db.courses.filter(
+    (c) => c.status === "scheduled" && c.scheduledAt && new Date(c.scheduledAt).getTime() <= now,
+  );
+  if (!due.length) return db;
+  const next = structuredClone(db);
+  for (const course of next.courses) {
+    if (!due.some((d) => d.id === course.id)) continue;
+    course.status = "published";
+    course.publishedAt = course.scheduledAt;
+    course.scheduledAt = undefined;
+  }
+  save(next);
+  return next;
+}
+
 export async function query<T>(read: (db: Db) => T): Promise<T> {
   await Promise.all([latency(), ensureLoaded()]);
   if (shouldFail()) throw new SimulatedNetworkError();
-  return structuredClone(read(load()));
+  return structuredClone(read(loadCurrent()));
 }
 
 export async function mutate<T>(write: (db: Db) => T): Promise<T> {
   await Promise.all([latency(), ensureLoaded()]);
   if (shouldFail()) throw new SimulatedNetworkError();
-  const db = structuredClone(load());
+  const db = structuredClone(loadCurrent());
   const result = write(db);
   save(db);
   return structuredClone(result);

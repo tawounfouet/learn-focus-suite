@@ -70,6 +70,8 @@ def course_out(course: Course) -> CourseOut:
         created_at=course.created_at,
         updated_at=course.updated_at,
         published_at=course.published_at,
+        scheduled_at=course.scheduled_at,
+        trashed_at=course.trashed_at,
     )
 
 

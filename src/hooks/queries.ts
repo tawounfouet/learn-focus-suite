@@ -364,6 +364,25 @@ export function useStudioSearch(term: string, enabled: boolean) {
   });
 }
 
+// ---------- Studio : planification et corbeille ----------
+
+export type CourseAction = "publishNow" | "unschedule" | "trash" | "restore" | "delete";
+
+const COURSE_ACTIONS = {
+  publishNow: api.publishCourseNow,
+  unschedule: api.unscheduleCourse,
+  trash: api.trashCourse,
+  restore: api.restoreCourse,
+  delete: api.deleteCourse,
+} satisfies Record<CourseAction, (userId: string, courseId: string) => Promise<unknown>>;
+
+export function useCourseAction() {
+  const { userId } = useDemoSession();
+  return useAppMutation(async (v: { courseId: string; action: CourseAction }): Promise<void> => {
+    await COURSE_ACTIONS[v.action](userId, v.courseId);
+  });
+}
+
 export function useDuplicateCourse() {
   const { userId } = useDemoSession();
   return useAppMutation((courseId: string) => api.duplicateCourse(userId, courseId));

@@ -153,7 +153,11 @@ async def test_nightly_cleanup_purges_old_read_notifications(db: AsyncSession, l
 
 async def test_worker_schedule_and_schema(db: AsyncSession) -> None:
     periodic = {task.task.name: task.cron for task in jobs.periodic_registry.periodic_tasks.values()}
-    assert periodic == {"learning_reminders": "2 * * * *", "nightly_cleanup": "17 3 * * *"}
+    assert periodic == {
+        "learning_reminders": "2 * * * *",
+        "publish_scheduled": "*/5 * * * *",
+        "nightly_cleanup": "17 3 * * *",
+    }
     # Le schéma de procrastinate est créé par la migration 0010.
     assert await db.scalar(text("SELECT to_regclass('procrastinate_jobs') IS NOT NULL"))
     assert await db.scalar(select(func.count()).select_from(text("procrastinate_jobs"))) == 0

@@ -15,6 +15,7 @@ from app.modules.catalog.service import course_out, learner_count_subquery, less
 from app.modules.identity.models import User
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import Notifier
+from app.modules.studio.lifecycle import local_time
 
 NOTE_MIN = 10
 
@@ -69,7 +70,7 @@ async def list_courses(db: AsyncSession) -> list[ModerationCourseOut]:
             .join(User, User.id == Course.instructor_id)
             .outerjoin(stats, stats.c.course_id == Course.id)
             .outerjoin(learners_sq, learners_sq.c.course_id == Course.id)
-            .where(Course.status != CourseStatus.ARCHIVED)
+            .where(Course.status != CourseStatus.ARCHIVED, Course.trashed_at.is_(None))
             .order_by(rank, Course.updated_at.desc(), Course.id)
         )
     ).all()
@@ -124,7 +125,8 @@ async def moderate(
     expected = {
         "publish": course.status is CourseStatus.REVIEW,
         "reject": course.status is CourseStatus.REVIEW,
-        "unpublish": course.status is CourseStatus.PUBLISHED,
+        # Un cours planifié a déjà été validé : il se retire comme un cours publié.
+        "unpublish": course.status in (CourseStatus.PUBLISHED, CourseStatus.SCHEDULED),
         "approve_revision": course.status is CourseStatus.PUBLISHED
         and course.revision_requested_at is not None,
     }[body.decision]
@@ -144,9 +146,22 @@ async def moderate(
         )
 
     now = utcnow()
-    if body.decision == "publish":
+    instructor = await db.get(User, course.instructor_id)
+    if body.decision == "publish" and course.scheduled_at is not None and course.scheduled_at > now:
+        # Date souhaitée par le formateur : la tâche `publish_scheduled` publiera à l'heure.
+        course.status = CourseStatus.SCHEDULED
+        course.review_note = None
+        course.revision_requested_at = None
+        when = local_time(instructor, course.scheduled_at)
+        title, message, kind = (
+            "Cours validé et planifié",
+            f"« {course.title} » est validé : il sera publié le {when}.",
+            NotificationKind.SUCCESS,
+        )
+    elif body.decision == "publish":
         course.status = CourseStatus.PUBLISHED
         course.published_at = now
+        course.scheduled_at = None
         course.review_note = None
         course.revision_requested_at = None
         title, message, kind = (
@@ -166,6 +181,7 @@ async def moderate(
         course.status = CourseStatus.DRAFT
         course.review_note = note
         course.revision_requested_at = None
+        course.scheduled_at = None
         title, message, kind = (
             "Cours retiré du catalogue",
             f"« {course.title} » a été dépublié : {note}",
@@ -189,8 +205,12 @@ async def moderate(
         after=course.status.value,
         note=note,
         youtube_videos=youtube or None,
+        scheduled_at=(
+            course.scheduled_at.isoformat()
+            if course.status is CourseStatus.SCHEDULED and course.scheduled_at
+            else None
+        ),
     )
-    instructor = await db.get(User, course.instructor_id)
     if instructor is not None:
         await notifier.send(
             instructor,

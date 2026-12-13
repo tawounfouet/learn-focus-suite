@@ -17,7 +17,7 @@ Le back-office technique (`docs/BACKOFFICE.md`, SQLAdmin en lecture seule) reste
 | Éditeur du contenu des leçons (blocs) | **Absent du front.** L'API accepte `content` (titre, paragraphe, liste, code, encadré) mais seul le contenu par défaut est créé. |
 | Constructeur de quiz | **Absent du front.** L'API accepte `quiz`. |
 | Programme du cours (modules, leçons) | Présent : ajout, ordre par boutons haut/bas, type, durée, vidéo, ressources. |
-| Panneau « Publier » (statut, aperçu, planification) | Partiel : brouillon, soumission à la modération, archivage. Ni aperçu, ni planification, ni corbeille. |
+| Panneau « Publier » (statut, aperçu, planification) | Fait au lot 3 : brouillon, soumission, date souhaitée, planification, aperçu, corbeille. Révisions à venir. |
 | Révisions et sauvegarde automatique | Absentes. |
 | Médiathèque | Absente : les fichiers sont déposés depuis chaque champ et ne se retrouvent pas. |
 | Taxonomies | Catégories figées dans le code (`CATEGORIES`) ; mots-clés libres, non gérés. |
@@ -79,8 +79,15 @@ Modèle commun à Cours, Leçons, Médiathèque, Apprenants, Commentaires, Codes
 - liste des leçons : onglets par type, filtres cours et accès, action groupée sur l'accès (aperçu gratuit ou inscrits) ;
 - options d'écran (colonnes, 10, 25, 50 ou 100 lignes) gardées dans le navigateur ; état des filtres dans l'adresse ;
 - pagination par numéro de page (l'API renvoie le total et les compteurs), et non par curseur : les volumes d'un catalogue de formation le permettent ;
-- pas encore de corbeille ni de planification (lot 3) ;
 - l'admin modifie le cours d'un formateur dans les mêmes écrans ; le cours reste au formateur, et chaque modification (cours, leçon, archivage, action groupée) est inscrite au journal d'audit (`course.edit`, `course.archive`, `course.unarchive`).
+
+**Livré au lot 3** (programme, planification, corbeille) :
+
+- programme en glisser-déposer (dnd-kit) : modules entre eux, leçons dans un module et d'un module à l'autre (avec leur vidéo, leurs ressources et leur contenu) ; au clavier, Espace sur la poignée puis les flèches, avec des annonces en français ; boutons « Monter » et « Descendre » gardés, et « Déplacer vers… » pour changer une leçon de module. L'ordre est enregistré avec le cours ;
+- planification : le formateur indique une date de publication souhaitée (5 minutes à un an à l'avance, heure du navigateur). La modération reste obligatoire : à la validation, un cours dont la date est future passe au statut **Planifié** (hors catalogue) et la tâche `publish_scheduled` (toutes les 5 minutes) le publie à l'heure et prévient le formateur. Un cours planifié se modifie comme un cours publié, sa date peut changer ; « Publier maintenant » ou « Annuler la planification » (retour en brouillon, à resoumettre). L'admin peut aussi le dépublier ;
+- corbeille : un brouillon ou un cours archivé (un cours publié s'archive d'abord). Lecture seule tant qu'il n'est pas restauré ; onglet Corbeille de la liste, actions de ligne et groupées (mettre à la corbeille, restaurer, supprimer définitivement). Après 30 jours, la tâche de nuit supprime un cours qui n'a jamais eu d'inscrit, de paiement ni de certificat (fichiers confiés à la collecte), et archive les autres. Suppression définitive immédiate possible aux mêmes conditions ;
+- aperçu : le bouton « Aperçu » de l'éditeur ouvre la fiche du cours dans un nouvel onglet (visible par le formateur et les admins, bandeau « non publié »). Le lien d'aperçu signé à partager reste à faire ;
+- journal d'audit : `course.schedule`, `course.unschedule`, `course.publish` (acteur vide pour la tâche de fond), `course.trash`, `course.restore`, `course.delete`.
 
 ### 4.3 Écran d'édition d'un cours
 
@@ -213,7 +220,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 | --- | --- | --- | --- |
 | 1. Éditeur de leçon | Essai TipTap, écran de leçon, éditeur de blocs (blocs existants et nouveaux), constructeur de quiz, aperçu, API leçon seule, sauvegarde automatique | 6 jours | **livré** |
 | 2. Coquille du Studio et listes | Barre latérale, recherche globale, listes à onglets et actions groupées (cours, leçons), options de l'écran, redirections depuis `/instructor` et `/admin`, édition d'un cours par un admin | 4 jours | **livré** |
-| 3. Programme et panneau Publier | Glisser-déposer des modules et leçons, planification, corbeille, aperçu du cours | 3 jours | v1 |
+| 3. Programme et panneau Publier | Glisser-déposer des modules et leçons, planification, corbeille, aperçu du cours | 3 jours | **livré** |
 | — | **Recette du J4** (comptes à fournir), avec le socle du back-office SQLAdmin (`docs/BACKOFFICE.md`) | — | après le lot 3 |
 | 4. Médiathèque | Liste, fiche, « Utilisé dans », fenêtre de sélection depuis l'éditeur, suppression contrôlée | 3 jours | v1 |
 | 5. Révisions et verrou | Révisions des cours, comparaison, restauration, verrou souple, conflits de version | 3 jours | v1 |

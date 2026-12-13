@@ -13,6 +13,8 @@ import {
   useAdminUsers,
   useArchiveCourse,
   useBulkStudioCourses,
+  useCourseAction,
+  type CourseAction,
   useDuplicateCourse,
   useRequestCourseReview,
   useStudioCourses,
@@ -27,7 +29,9 @@ import type {
 import { CATEGORIES, type Category } from "@/domain/types";
 import { errorMessage } from "@/lib/errors";
 import { fullName } from "@/domain/selectors";
-import { formatMoney, formatRelative, plural } from "@/lib/format";
+import { formatDateTime, formatMoney, formatRelative, plural } from "@/lib/format";
+import { COURSE_STATUS_LABELS } from "@/domain/labels";
+import { cn } from "@/lib/utils";
 import { useDemoSession } from "@/session/DemoSession";
 import {
   NATIVE_SELECT,
@@ -46,14 +50,33 @@ import { pageParam, useScreenOptions } from "./list/screen-options";
 const TABS: TabDef<StudioCourseTab>[] = [
   { value: "all", label: "Tous" },
   { value: "published", label: "Publiés" },
+  { value: "scheduled", label: "Planifiés" },
   { value: "draft", label: "Brouillons" },
   { value: "review", label: "En révision" },
   { value: "archived", label: "Archivés" },
+  { value: "trash", label: "Corbeille" },
 ];
 const TAB_VALUES = TABS.map((t) => t.value);
 const SORTS: StudioCourseSort[] = ["updated", "title", "learners", "created"];
 
-type BulkChoice = "" | "archive" | "unarchive" | "set_category";
+type BulkChoice = "" | "archive" | "unarchive" | "set_category" | "trash" | "restore" | "delete";
+
+const BULK_DONE: Record<CourseBulkAction["action"], string> = {
+  archive: "archivé(s)",
+  unarchive: "restauré(s) en brouillon",
+  set_category: "déplacé(s)",
+  trash: "mis à la corbeille",
+  restore: "restauré(s)",
+  delete: "supprimé(s) définitivement",
+};
+
+/** Action d'une ligne : lien ou bouton, sous le titre (à la manière de WordPress). */
+interface RowAction {
+  label: string;
+  to?: string;
+  onClick?: () => void;
+  danger?: boolean;
+}
 
 export default function StudioCourses() {
   const { role, userId } = useDemoSession();
@@ -120,8 +143,10 @@ export default function StudioCourses() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkChoice, setBulkChoice] = useState<BulkChoice>("");
   const [bulkCategory, setBulkCategory] = useState<Category | "">("");
-  const [confirmBulkArchive, setConfirmBulkArchive] = useState(false);
+  const [confirmBulk, setConfirmBulk] = useState<"archive" | "delete" | null>(null);
   const [toArchive, setToArchive] = useState<StudioCourseRow | null>(null);
+  const [toDelete, setToDelete] = useState<StudioCourseRow | null>(null);
+  const courseAction = useCourseAction();
 
   /** Change des paramètres d'URL ; tout changement de filtre revient à la page 1. */
   const setQuery = (changes: Record<string, string | undefined>, keepPage = false) => {
@@ -150,13 +175,7 @@ export default function StudioCourses() {
       { ids: selected, action },
       {
         onSuccess: (out) => {
-          const verb =
-            action.action === "archive"
-              ? "archivé(s)"
-              : action.action === "unarchive"
-                ? "restauré(s) en brouillon"
-                : "déplacé(s)";
-          bulkToast(out, ["cours", "cours"], verb);
+          bulkToast(out, ["cours", "cours"], BULK_DONE[action.action]);
           setSelected(out.results.filter((r) => !r.ok).map((r) => r.id));
           setBulkChoice("");
         },
@@ -167,8 +186,9 @@ export default function StudioCourses() {
   const applyBulk = (e: FormEvent) => {
     e.preventDefault();
     if (!selected.length) return toast.info("Cochez au moins un cours.");
-    if (bulkChoice === "archive") return setConfirmBulkArchive(true);
-    if (bulkChoice === "unarchive") return runBulk({ action: "unarchive" });
+    if (bulkChoice === "archive" || bulkChoice === "delete") return setConfirmBulk(bulkChoice);
+    if (bulkChoice === "unarchive" || bulkChoice === "trash" || bulkChoice === "restore")
+      return runBulk({ action: bulkChoice });
     if (bulkChoice === "set_category") {
       if (!bulkCategory) return toast.info("Choisissez la nouvelle catégorie.");
       return runBulk({ action: "set_category", category: bulkCategory });
@@ -193,6 +213,49 @@ export default function StudioCourses() {
         onError: (e) => toast.error("Action impossible", { description: errorMessage(e) }),
       },
     );
+
+  const ACTION_DONE: Record<CourseAction, string> = {
+    publishNow: "Cours publié",
+    unschedule: "Planification annulée : le cours est en brouillon",
+    trash: "Cours mis à la corbeille",
+    restore: "Cours restauré",
+    delete: "Cours supprimé définitivement",
+  };
+  const runAction = (row: StudioCourseRow, action: CourseAction) =>
+    courseAction.mutate(
+      { courseId: row.course.id, action },
+      {
+        onSuccess: () => toast.success(ACTION_DONE[action], { description: row.course.title }),
+        onError: (e) => toast.error("Action impossible", { description: errorMessage(e) }),
+      },
+    );
+
+  const rowActions = (row: StudioCourseRow): RowAction[] => {
+    const { course } = row;
+    const edit = `/studio/courses/${course.id}/edit`;
+    if (course.trashedAt)
+      return [
+        { label: "Restaurer", onClick: () => runAction(row, "restore") },
+        { label: "Supprimer définitivement", onClick: () => setToDelete(row), danger: true },
+      ];
+    const own = course.instructorId === userId;
+    const list: RowAction[] = [
+      { label: "Modifier", to: edit },
+      { label: course.status === "published" ? "Voir" : "Aperçu", to: `/courses/${course.id}` },
+      { label: "Dupliquer", onClick: () => onDuplicate(row) },
+    ];
+    if (own && course.status === "published" && !course.revisionRequestedAt)
+      list.push({ label: "Demander une revue", onClick: () => onRequestReview(row) });
+    if (course.status === "scheduled")
+      list.push({ label: "Publier maintenant", onClick: () => runAction(row, "publishNow") });
+    if (course.status === "published" || course.status === "scheduled")
+      list.push({ label: "Archiver", onClick: () => setToArchive(row), danger: true });
+    if (course.status === "archived")
+      list.push({ label: "Restaurer en brouillon", onClick: () => onArchive(row, false) });
+    if (course.status === "draft" || course.status === "archived")
+      list.push({ label: "Mettre à la corbeille", onClick: () => runAction(row, "trash"), danger: true });
+    return list;
+  };
 
   const onRequestReview = (row: StudioCourseRow) =>
     requestReview.mutate(row.course.id, {
@@ -269,9 +332,19 @@ export default function StudioCourses() {
             onChange={(e) => setBulkChoice(e.target.value as BulkChoice)}
           >
             <option value="">Actions groupées</option>
-            <option value="archive">Archiver</option>
-            <option value="unarchive">Restaurer en brouillon</option>
-            <option value="set_category">Changer de catégorie</option>
+            {tab === "trash" ? (
+              <>
+                <option value="restore">Restaurer</option>
+                <option value="delete">Supprimer définitivement</option>
+              </>
+            ) : (
+              <>
+                <option value="archive">Archiver</option>
+                <option value="unarchive">Restaurer en brouillon</option>
+                <option value="set_category">Changer de catégorie</option>
+                <option value="trash">Mettre à la corbeille</option>
+              </>
+            )}
           </select>
           {bulkChoice === "set_category" && (
             <>
@@ -403,11 +476,19 @@ export default function StudioCourses() {
                     <td colSpan={colCount}>
                       <EmptyState
                         icon={BookOpen}
-                        title={filtered ? "Aucun cours ne correspond" : "Aucun cours pour l'instant"}
+                        title={
+                          tab === "trash" && !q
+                            ? "La corbeille est vide"
+                            : filtered
+                              ? "Aucun cours ne correspond"
+                              : "Aucun cours pour l'instant"
+                        }
                         description={
-                          filtered
-                            ? "Modifiez la recherche ou les filtres."
-                            : "Créez votre premier cours : il restera en brouillon tant que vous ne le soumettez pas."
+                          tab === "trash" && !q
+                            ? "Les cours mis à la corbeille y restent 30 jours, puis sont supprimés s'ils n'ont jamais eu d'inscrit (sinon archivés)."
+                            : filtered
+                              ? "Modifiez la recherche ou les filtres."
+                              : "Créez votre premier cours : il restera en brouillon tant que vous ne le soumettez pas."
                         }
                       />
                     </td>
@@ -450,68 +531,46 @@ export default function StudioCourses() {
                               ligne.
                             </p>
                           )}
+                          {course.scheduledAt && course.status === "scheduled" && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              Publication le {formatDateTime(course.scheduledAt)}
+                            </p>
+                          )}
+                          {course.trashedAt && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              À la corbeille {formatRelative(course.trashedAt)} (
+                              {COURSE_STATUS_LABELS[course.status].toLowerCase()})
+                            </p>
+                          )}
                           <ul
                             aria-label={`Actions pour ${course.title}`}
                             className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground"
                           >
-                            <li>
-                              <Link
-                                to={`/studio/courses/${course.id}/edit`}
-                                className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
-                              >
-                                Modifier<span className="sr-only"> {course.title}</span>
-                              </Link>
-                            </li>
-                            <li>
-                              <Link
-                                to={`/courses/${course.id}`}
-                                className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
-                              >
-                                {course.status === "published" ? "Voir" : "Aperçu"}
-                                <span className="sr-only"> {course.title}</span>
-                              </Link>
-                            </li>
-                            <li>
-                              <button
-                                type="button"
-                                onClick={() => onDuplicate(row)}
-                                className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
-                              >
-                                Dupliquer<span className="sr-only"> {course.title}</span>
-                              </button>
-                            </li>
-                            {own && course.status === "published" && !course.revisionRequestedAt && (
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => onRequestReview(row)}
-                                  className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
-                                >
-                                  Demander une revue<span className="sr-only"> pour {course.title}</span>
-                                </button>
-                              </li>
-                            )}
-                            {course.status === "archived" ? (
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => onArchive(row, false)}
-                                  className="inline-flex min-h-6 items-center text-primary hover:underline focus-ring"
-                                >
-                                  Restaurer<span className="sr-only"> {course.title}</span>
-                                </button>
-                              </li>
-                            ) : course.status !== "review" ? (
-                              <li>
-                                <button
-                                  type="button"
-                                  onClick={() => setToArchive(row)}
-                                  className="inline-flex min-h-6 items-center text-destructive-strong hover:underline focus-ring"
-                                >
-                                  Archiver<span className="sr-only"> {course.title}</span>
-                                </button>
-                              </li>
-                            ) : null}
+                            {rowActions(row).map((a) => {
+                              const cls = cn(
+                                "inline-flex min-h-6 items-center hover:underline focus-ring",
+                                a.danger ? "text-destructive-strong" : "text-primary",
+                              );
+                              const label = (
+                                <>
+                                  {a.label}
+                                  <span className="sr-only"> {course.title}</span>
+                                </>
+                              );
+                              return (
+                                <li key={a.label}>
+                                  {a.to ? (
+                                    <Link to={a.to} className={cls}>
+                                      {label}
+                                    </Link>
+                                  ) : (
+                                    <button type="button" onClick={a.onClick} className={cls}>
+                                      {label}
+                                    </button>
+                                  )}
+                                </li>
+                              );
+                            })}
                           </ul>
                         </td>
                         {shown("instructor") && (
@@ -570,22 +629,40 @@ export default function StudioCourses() {
         onOpenChange={(o) => !o && setToArchive(null)}
         title="Archiver ce cours ?"
         description={
-          toArchive?.course.status === "published"
-            ? "Le cours sera retiré du catalogue. Les apprenants déjà inscrits ne pourront plus le suivre depuis le catalogue. Vous pourrez le restaurer en brouillon."
-            : "Le cours sera rangé dans les archives. Vous pourrez le restaurer en brouillon."
+          toArchive?.course.status === "scheduled"
+            ? "La publication planifiée est annulée et le cours rangé dans les archives. Vous pourrez le restaurer en brouillon."
+            : "Le cours sera retiré du catalogue ; les apprenants inscrits gardent leur accès. Vous pourrez le restaurer en brouillon."
         }
         confirmLabel="Archiver"
         destructive
         onConfirm={() => toArchive && onArchive(toArchive, true)}
       />
       <ConfirmDialog
-        open={confirmBulkArchive}
-        onOpenChange={setConfirmBulkArchive}
+        open={confirmBulk === "archive"}
+        onOpenChange={(o) => !o && setConfirmBulk(null)}
         title={`Archiver ${plural(selected.length, "cours", "cours")} ?`}
-        description="Les cours publiés seront retirés du catalogue. Les cours en révision sont ignorés. Vous pourrez les restaurer en brouillon."
+        description="Les cours publiés seront retirés du catalogue (les inscrits gardent leur accès). Les cours en révision sont ignorés. Vous pourrez les restaurer en brouillon."
         confirmLabel="Archiver"
         destructive
         onConfirm={() => runBulk({ action: "archive" })}
+      />
+      <ConfirmDialog
+        open={confirmBulk === "delete"}
+        onOpenChange={(o) => !o && setConfirmBulk(null)}
+        title={`Supprimer définitivement ${plural(selected.length, "cours", "cours")} ?`}
+        description="Le programme, les leçons et les fichiers seront effacés, sans retour possible. Un cours qui a eu des inscrits ou des paiements ne peut pas être supprimé."
+        confirmLabel="Supprimer définitivement"
+        destructive
+        onConfirm={() => runBulk({ action: "delete" })}
+      />
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(o) => !o && setToDelete(null)}
+        title="Supprimer définitivement ce cours ?"
+        description={`« ${toDelete?.course.title ?? ""} » : programme, leçons et fichiers seront effacés, sans retour possible.`}
+        confirmLabel="Supprimer définitivement"
+        destructive
+        onConfirm={() => toDelete && runAction(toDelete, "delete")}
       />
     </>
   );

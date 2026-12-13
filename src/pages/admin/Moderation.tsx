@@ -25,7 +25,7 @@ import { useModerateCourse, useModerationCourses } from "@/hooks/queries";
 import type { ModerationDecision, ModerationItem } from "@/data/api";
 import { fullName } from "@/domain/selectors";
 import { errorMessage } from "@/lib/errors";
-import { formatDuration, formatPrice, formatRelative, plural } from "@/lib/format";
+import { formatDateTime, formatDuration, formatPrice, formatRelative, plural } from "@/lib/format";
 
 export default function Moderation() {
   const query = useModerationCourses();
@@ -60,10 +60,10 @@ export default function Moderation() {
     moderate.mutate(
       { courseId: item.course.id, decision, ...extra },
       {
-        onSuccess: () => {
+        onSuccess: (out) => {
           toast.success(
             {
-              publish: "Cours publié",
+              publish: out.status === "scheduled" ? "Cours validé et planifié" : "Cours publié",
               reject: "Cours refusé",
               unpublish: "Cours retiré du catalogue",
               approve_revision: "Revue validée",
@@ -87,7 +87,10 @@ export default function Moderation() {
     c.course.status === "review" ||
     (c.course.status === "published" && Boolean(c.course.revisionRequestedAt));
   const pending = items.filter(toReview);
-  const published = items.filter((c) => c.course.status === "published" && !toReview(c));
+  // Les cours planifiés sont déjà validés : rangés avec les cours publiés.
+  const published = items.filter(
+    (c) => (c.course.status === "published" || c.course.status === "scheduled") && !toReview(c),
+  );
   const drafts = items.filter((c) => c.course.status === "draft");
 
   const list = (rows: ModerationItem[], empty: string) =>
@@ -125,6 +128,19 @@ export default function Moderation() {
                 {course.reviewNote && (
                   <p className="mt-1 text-xs text-destructive-strong">Dernier motif : {course.reviewNote}</p>
                 )}
+                {course.scheduledAt && course.status === "review" && (
+                  <p className="mt-1 text-xs text-foreground">
+                    Publication souhaitée le {formatDateTime(course.scheduledAt)}
+                    {new Date(course.scheduledAt) > new Date()
+                      ? ", planifiée dès la validation."
+                      : " (date passée : publié dès la validation)."}
+                  </p>
+                )}
+                {course.scheduledAt && course.status === "scheduled" && (
+                  <p className="mt-1 text-xs text-foreground">
+                    Publication planifiée le {formatDateTime(course.scheduledAt)}.
+                  </p>
+                )}
                 {item.pendingYoutube.length > 0 && (
                   <p className="mt-1 text-xs text-foreground">
                     {plural(item.pendingYoutube.length, "vidéo")} à publier sur la chaîne YouTube avant la
@@ -153,7 +169,9 @@ export default function Moderation() {
                     </Button>
                     <Button size="sm" onClick={() => publish(item, "publish")} disabled={moderate.isPending}>
                       <CheckCircle2 aria-hidden="true" />
-                      Publier
+                      {course.scheduledAt && new Date(course.scheduledAt) > new Date()
+                        ? "Valider et planifier"
+                        : "Publier"}
                     </Button>
                   </>
                 )}
@@ -167,7 +185,7 @@ export default function Moderation() {
                     Valider la revue
                   </Button>
                 )}
-                {course.status === "published" && (
+                {(course.status === "published" || course.status === "scheduled") && (
                   <Button
                     size="sm"
                     variant="outline"

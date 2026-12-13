@@ -3162,9 +3162,11 @@
               "enum": [
                 "all",
                 "published",
+                "scheduled",
                 "draft",
                 "review",
-                "archived"
+                "archived",
+                "trash"
               ],
               "type": "string",
               "default": "all",
@@ -3536,6 +3538,218 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/courses/{course_id}/publish-now": {
+      "post": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Publish Now",
+        "description": "Publie tout de suite un cours planifié (déjà validé par la modération).",
+        "operationId": "publish_now_api_v1_studio_courses__course_id__publish_now_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/courses/{course_id}/unschedule": {
+      "post": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Unschedule",
+        "description": "Annule la planification : le cours repasse en brouillon, à resoumettre.",
+        "operationId": "unschedule_api_v1_studio_courses__course_id__unschedule_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/courses/{course_id}/trash": {
+      "post": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Trash",
+        "description": "Brouillon ou cours archivé à la corbeille, restaurable 30 jours.",
+        "operationId": "trash_api_v1_studio_courses__course_id__trash_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/courses/{course_id}/restore": {
+      "post": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Restore",
+        "operationId": "restore_api_v1_studio_courses__course_id__restore_post",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/studio/courses/{course_id}": {
+      "delete": {
+        "tags": [
+          "Studio"
+        ],
+        "summary": "Delete Course",
+        "description": "Suppression définitive d'un cours de la corbeille qui n'a jamais eu d'inscrit ni de paiement.",
+        "operationId": "delete_course_api_v1_studio_courses__course_id__delete",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -4615,7 +4829,10 @@
             "enum": [
               "archive",
               "unarchive",
-              "set_category"
+              "set_category",
+              "trash",
+              "restore",
+              "delete"
             ],
             "title": "Action"
           },
@@ -4856,6 +5073,18 @@
             ],
             "title": "Coveruploadid"
           },
+          "scheduledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduledat"
+          },
           "modules": {
             "items": {
               "$ref": "#/components/schemas/ModuleIn"
@@ -5037,6 +5266,30 @@
               }
             ],
             "title": "Publishedat"
+          },
+          "scheduledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduledat"
+          },
+          "trashedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trashedat"
           }
         },
         "additionalProperties": false,
@@ -5145,6 +5398,7 @@
         "enum": [
           "draft",
           "review",
+          "scheduled",
           "published",
           "archived"
         ],

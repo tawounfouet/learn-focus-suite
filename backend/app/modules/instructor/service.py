@@ -4,7 +4,7 @@ archivage, soumission à la modération (R9, R10, R11)."""
 import re
 import unicodedata
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -91,6 +91,49 @@ def ensure_editor(course: Course, user: User) -> None:
     """Formateur du cours, ou admin (Studio : un admin modifie le cours de n'importe quel formateur)."""
     if user.role is not UserRole.ADMIN:
         ensure_owner(course, user)
+
+
+def ensure_not_trashed(course: Course) -> None:
+    """Un cours dans la corbeille se lit, mais ne se modifie qu'après restauration."""
+    if course.trashed_at is not None:
+        raise ApiError(
+            "course_trashed", 409, "Ce cours est dans la corbeille : restaurez-le pour le modifier."
+        )
+
+
+SCHEDULE_MIN = timedelta(minutes=5)
+SCHEDULE_MAX = timedelta(days=366)
+
+
+def apply_schedule(db: AsyncSession, user: User, course: Course, body: CourseDraftIn) -> None:
+    """Date de publication souhaitée (brouillon) ou planifiée (cours validé, statut `scheduled`)."""
+    if "scheduled_at" not in body.model_fields_set or body.scheduled_at == course.scheduled_at:
+        return
+    value = body.scheduled_at
+    if course.status in (CourseStatus.PUBLISHED, CourseStatus.ARCHIVED):
+        if value is not None:
+            raise validation_error("Un cours publié ou archivé ne se planifie pas.", "scheduledAt")
+        return
+    if course.status is CourseStatus.SCHEDULED and value is None:
+        raise validation_error(
+            "Pour retirer la date, annulez la planification (le cours repasse en brouillon).", "scheduledAt"
+        )
+    if value is not None:
+        now = utcnow()
+        if value < now + SCHEDULE_MIN:
+            raise validation_error("Choisissez une date dans au moins 5 minutes.", "scheduledAt")
+        if value > now + SCHEDULE_MAX:
+            raise validation_error("La publication se planifie au plus un an à l'avance.", "scheduledAt")
+    course.scheduled_at = value
+    if course.status is CourseStatus.SCHEDULED:
+        audit(
+            db,
+            user.id,
+            "course.schedule",
+            "course",
+            course.id,
+            scheduled_at=value.isoformat() if value else None,
+        )
 
 
 def audit_admin_edit(db: AsyncSession, user: User, course: Course, action: str, **details: Any) -> None:
@@ -286,6 +329,7 @@ async def create_course(db: AsyncSession, user: User, body: CourseDraftIn) -> Co
         level=body.level,
     )
     _apply_fields(course, body)
+    apply_schedule(db, user, course, body)
     await _apply_cover(db, user, course, body)
     db.add(course)
     await db.flush()
@@ -299,6 +343,7 @@ async def update_course(
 ) -> CourseDraftOut:
     """Un cours publié reste publié (R10). Un cours en modération ne se modifie pas."""
     course = await _owned(db, user, course_id)
+    ensure_not_trashed(course)
     if course.status is CourseStatus.REVIEW:
         raise ApiError(
             "course_in_review",
@@ -306,6 +351,7 @@ async def update_course(
             "Ce cours est en cours de modération : attendez la décision pour le modifier.",
         )
     _apply_fields(course, body)
+    apply_schedule(db, user, course, body)
     await _apply_cover(db, user, course, body)
     course.updated_at = utcnow()
     await _sync_structure(db, user, course, body.modules)
@@ -516,6 +562,7 @@ async def _notify_admins(db: AsyncSession, notifier: Notifier, title: str, messa
 async def submit(db: AsyncSession, user: User, course_id: uuid.UUID, notifier: Notifier) -> CourseDraftOut:
     """Brouillon → modération (R9). Les admins sont prévenus."""
     course = await _owned(db, user, course_id)
+    ensure_not_trashed(course)
     if course.status is not CourseStatus.DRAFT:
         raise ApiError("conflict", 409, "Seul un brouillon peut être soumis à la modération.")
     lessons = await db.scalar(select(func.count()).where(LessonModel.course_id == course.id))
@@ -550,8 +597,10 @@ async def request_review(
 
 
 async def set_archived(db: AsyncSession, user: User, course_id: uuid.UUID, archived: bool) -> CourseDraftOut:
-    """Archivé : hors catalogue, les inscrits gardent l'accès. Désarchivé : retour en brouillon."""
+    """Archivé : hors catalogue, les inscrits gardent l'accès. Désarchivé : retour en brouillon.
+    Archiver un cours planifié annule sa planification."""
     course = await _owned(db, user, course_id)
+    ensure_not_trashed(course)
     if course.status is CourseStatus.REVIEW:
         raise ApiError("course_in_review", 409, "Ce cours est en cours de modération.")
     if archived == (course.status is CourseStatus.ARCHIVED):
@@ -559,6 +608,7 @@ async def set_archived(db: AsyncSession, user: User, course_id: uuid.UUID, archi
             "conflict", 409, "Ce cours est déjà archivé." if archived else "Ce cours n'est pas archivé."
         )
     course.status = CourseStatus.ARCHIVED if archived else CourseStatus.DRAFT
+    course.scheduled_at = None
     course.updated_at = utcnow()
     audit_admin_edit(db, user, course, "course.archive" if archived else "course.unarchive")
     return await draft_out(db, course)
@@ -570,6 +620,7 @@ async def duplicate(db: AsyncSession, user: User, course_id: uuid.UUID) -> Cours
     if source is None:
         raise not_found("Cours")
     ensure_editor(source, user)
+    ensure_not_trashed(source)
     title = f"{source.title} (copie)"[:100]
     copy = Course(
         id=new_id(),

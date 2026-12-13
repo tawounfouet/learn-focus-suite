@@ -43,7 +43,7 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 export type CourseLevel = "beginner" | "intermediate" | "advanced";
-export type CourseStatus = "draft" | "review" | "published" | "archived";
+export type CourseStatus = "draft" | "review" | "scheduled" | "published" | "archived";
 export type LessonType = "video" | "reading" | "quiz" | "exercise";
 /** Leçon consultable sans inscription (aperçu gratuit) ou réservée aux inscrits. */
 export type LessonAccess = "public" | "enrolled";
@@ -160,6 +160,10 @@ export interface Course {
   reviewNote?: string;
   /** Revue facultative demandée par le formateur sur un cours publié (R11). */
   revisionRequestedAt?: string;
+  /** Publication souhaitée (brouillon, modération) ou planifiée (statut `scheduled`). */
+  scheduledAt?: string;
+  /** Dans la corbeille depuis cette date (restaurable 30 jours). */
+  trashedAt?: string;
 }
 
 export interface Enrollment {

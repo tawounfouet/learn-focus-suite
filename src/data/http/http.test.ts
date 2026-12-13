@@ -545,6 +545,11 @@ describe("erreurs et session", () => {
       "bulkStudioCourses",
       "bulkStudioLessons",
       "studioSearch",
+      "publishCourseNow",
+      "unscheduleCourse",
+      "trashCourse",
+      "restoreCourse",
+      "deleteCourse",
     ]);
     // Plus aucune fonction en attente : le mode réel couvre tous les écrans (J3).
     expect(Object.keys(httpApi).filter((name) => !LIVE_FUNCTIONS.includes(name))).toEqual([]);

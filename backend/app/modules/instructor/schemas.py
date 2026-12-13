@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import AwareDatetime, Field, StringConstraints, field_validator, model_validator
 
 from app.modules.catalog.content import validate_blocks
 from app.modules.catalog.models import CATEGORIES, CourseLevel, LessonAccess, LessonType, ResourceKind
@@ -94,6 +94,8 @@ class CourseDraftIn(CamelModel):
     price_cents: int | None = Field(default=None, ge=0, le=99_900)
     # Image déposée (POST /uploads, usage « cover ») ; null : couverture par défaut ; absent : inchangée.
     cover_upload_id: uuid.UUID | None = None
+    # Publication souhaitée (avec fuseau) ; null : dès la validation ; absent : inchangée.
+    scheduled_at: AwareDatetime | None = None
     modules: list[ModuleIn] = Field(min_length=1, max_length=30)
 
     @field_validator("category")
