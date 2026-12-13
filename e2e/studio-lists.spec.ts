@@ -75,7 +75,7 @@ test("Studio admin : tous les cours, édition d'un cours de formateur journalis�
   await expect(page.getByText(/Cours (enregistré|mis à jour)/)).toBeVisible();
 
   await page.goto("/studio/audit");
-  await expect(page.getByText("course.edit").first()).toBeVisible();
+  await expect(page.getByText("Cours modifié par un admin").first()).toBeVisible();
 });
 
 test("Studio : recherche globale et bouton Nouveau", async ({ page }) => {
