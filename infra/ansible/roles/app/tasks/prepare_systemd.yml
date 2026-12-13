@@ -17,6 +17,14 @@
     owner: "{{ app_user }}"
     group: "{{ app_user }}"
 
+- name: Inscrire la version (journaux, Sentry, traces)
+  ansible.builtin.copy:
+    content: "{{ app_version }}\n"
+    dest: "{{ app_root }}/releases/{{ app_version }}/RELEASE"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: "0644"
+
 - name: Installer les dépendances de l'API
   ansible.builtin.command:
     cmd: /opt/uv/bin/uv sync --frozen --no-dev --python python3

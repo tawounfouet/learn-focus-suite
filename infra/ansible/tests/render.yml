@@ -28,6 +28,7 @@
         lh_environment: staging
         app_csp_file: "{{ playbook_dir }}/../../../security/csp.json"
         app_s3_endpoint: https://compte.r2.cloudflarestorage.com/
+        app_sentry_frontend_dsn: https://cle-publique@o1.ingest.de.sentry.io/2
 
     - name: Créer le dossier de rendu
       ansible.builtin.file:
@@ -60,12 +61,15 @@
         csp_start: 'Content-Security-Policy "default-src ''self''; script-src ''self'';'
         csp_media: "img-src 'self' data: blob: https://compte.r2.cloudflarestorage.com;"
         csp_end: 'frame-ancestors ''none''"'
+        csp_connect: "connect-src 'self' https://compte.r2.cloudflarestorage.com https://o1.ingest.de.sentry.io;"
       ansible.builtin.assert:
         that:
           - csp_start in render_caddy and ('add_header ' ~ csp_start) in render_nginx
           - csp_media in render_caddy and csp_media in render_nginx
           - csp_end in render_caddy and csp_end in render_nginx
           - "'{media}' not in render_caddy and '{media}' not in render_nginx"
+          - "'{sentry}' not in render_caddy and 'cle-publique' not in render_caddy"
+          - csp_connect in render_caddy and csp_connect in render_nginx
           - "'Strict-Transport-Security' in render_caddy and 'Strict-Transport-Security' in render_nginx"
 
     - name: Contrôler l'adresse de l'API et les dossiers du front

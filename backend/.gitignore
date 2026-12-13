@@ -5,3 +5,5 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 openapi.json
+# Version déployée, écrite à la construction de l'image ou par Ansible.
+RELEASE

@@ -1,0 +1,12 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Signal de vie envoyé seulement si le disque des données PostgreSQL est rempli à moins de
+# {{ postgres_disk_alert_percent }} pour cent : son absence déclenche l'alerte (docs/operations/MONITORING.md).
+set -eu
+used=$(df --output=pcent {{ postgres_mount_point }} | tail -n 1 | tr -dc 0-9)
+echo "Disque des données : ${used} %"
+if [ "$used" -lt {{ postgres_disk_alert_percent }} ]; then
+  exec /usr/bin/curl -fsS -m 10 --retry 3 -o /dev/null {{ postgres_disk_checkin_url }}
+fi
+echo "Seuil de {{ postgres_disk_alert_percent }} % dépassé : pas de signal de vie." >&2
+exit 1

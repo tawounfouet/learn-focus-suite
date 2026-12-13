@@ -1,15 +1,21 @@
 """Point d'entrée de l'API LearnHub : `uvicorn app.main:app`."""
 
-import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
-from sqlalchemy import text
 
 from app.core.config import get_settings
-from app.core.db import DbSession, dispose_engine, get_engine
+from app.core.db import dispose_engine, get_engine
 from app.core.errors import install_error_handlers, problem
+from app.core.health import router as health_router
+from app.core.observability import (
+    RequestContextMiddleware,
+    configure_logging,
+    init_sentry,
+    init_tracing,
+    trace_engine,
+)
 from app.modules.admin.router import router as admin_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.community.router import router as community_router
@@ -27,14 +33,15 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    get_engine()
+    trace_engine(get_engine())
     yield
     await dispose_engine()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    logging.basicConfig(level=logging.INFO)
+    configure_logging(settings, "api")
+    init_sentry(settings, "api")
     app = FastAPI(
         title="LearnHub API",
         version="1.0.0",
@@ -46,6 +53,7 @@ def create_app() -> FastAPI:
         redoc_url=None,
     )
     install_error_handlers(app)
+    init_tracing(settings, "api", app)
 
     allowed_origins = set(settings.allowed_origins)
 
@@ -62,11 +70,7 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    @app.get(f"{API_PREFIX}/health", tags=["Supervision"])
-    async def health(db: DbSession) -> dict[str, str]:
-        await db.execute(text("SELECT 1"))
-        return {"status": "ok"}
-
+    app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(identity_router, prefix=API_PREFIX)
     app.include_router(catalog_router, prefix=API_PREFIX)
     app.include_router(learning_router, prefix=API_PREFIX)
@@ -81,6 +85,8 @@ def create_app() -> FastAPI:
         from app.backoffice import mount_backoffice
 
         mount_backoffice(app)
+    # Ajouté en dernier : enveloppe toute l'application (identifiant de requête, journal d'accès).
+    app.add_middleware(RequestContextMiddleware)
     return app
 
 

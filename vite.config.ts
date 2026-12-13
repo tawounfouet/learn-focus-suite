@@ -17,11 +17,13 @@ const apiProxy = { "/api": { target: process.env.VITE_API_PROXY ?? "http://local
 
 // CSP de production (security/csp.json), appliquée par `vite preview` quand LH_PREVIEW_CSP=1 :
 // les tests de bout en bout tournent ainsi sous la même politique que la production.
-// LH_PREVIEW_MEDIA : origine du stockage des médias (s3rver en local).
+// LH_PREVIEW_MEDIA : origine du stockage des médias (s3rver en local) ; pas de Sentry en test.
 function contentSecurityPolicy(media: string): string {
   return Object.entries(csp.directives)
     .map(([name, sources]) =>
-      [name, ...sources.map((s) => s.replace("{media}", media)).filter(Boolean)].join(" "),
+      [name, ...sources.map((s) => s.replace("{media}", media).replace("{sentry}", "")).filter(Boolean)].join(
+        " ",
+      ),
     )
     .join("; ");
 }

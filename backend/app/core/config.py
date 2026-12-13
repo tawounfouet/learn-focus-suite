@@ -2,10 +2,21 @@
 
 import os
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/RELEASE : version déployée, écrite par la construction de l'image ou par Ansible.
+RELEASE_FILE = Path(__file__).resolve().parents[2] / "RELEASE"
+
+
+def _release_from_file() -> str | None:
+    try:
+        return RELEASE_FILE.read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
 
 
 class Settings(BaseSettings):
@@ -23,6 +34,17 @@ class Settings(BaseSettings):
     # de requêtes préparées, pour les fonctions sans état derrière le pooler de Neon (aperçus).
     database_pool: Literal["queue", "null"] = "queue"
     database_pool_size: int = 10
+
+    # Supervision (docs/operations/MONITORING.md). log_format vide : JSON dans les environnements
+    # exposés, texte en développement. release : version déployée (SHA), pour Sentry et les traces.
+    log_format: Literal["json", "text"] | None = None
+    log_level: str = "INFO"
+    # Fichier RELEASE écrit à la construction de l'image ou au déploiement systemd, sinon.
+    release: str | None = Field(default_factory=_release_from_file)
+    # Erreurs : Sentry, désactivé sans DSN. Le DSN du front est public par nature (navigateur).
+    sentry_dsn: SecretStr | None = None
+    sentry_frontend_dsn: str | None = None
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0, le=1)
 
     # Secret utilisé pour dériver les jetons CSRF. Obligatoire hors développement.
     secret_key: SecretStr = SecretStr("dev-secret-change-me-dev-secret-change-me")
@@ -143,6 +165,10 @@ class Settings(BaseSettings):
     def captcha_endpoint(self) -> Literal["eu", "global"]:
         """Point d'accès du widget, assorti à l'URL de vérification (hébergement UE ou mondial)."""
         return "eu" if "://eu." in self.captcha_verify_url else "global"
+
+    @property
+    def log_json(self) -> bool:
+        return self.log_format == "json" if self.log_format else self.is_production_like
 
     @property
     def is_production_like(self) -> bool:

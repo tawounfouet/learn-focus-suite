@@ -95,10 +95,10 @@ Même version majeure (16) dans tous les environnements.
 
 | Composant | Choix | Statut |
 | --- | --- | --- |
-| Erreurs | Sentry | Proposé |
-| Traces | OpenTelemetry | Proposé |
-| Journaux | JSON structuré, un `request_id` par requête, rétention 90 jours | Proposé |
-| Alertes | Erreurs 5xx, file de tâches, disque de la base, échec de sauvegarde | Proposé |
+| Erreurs | Sentry (API, worker, front), sans données personnelles | En place, activé par DSN |
+| Traces | OpenTelemetry (OTLP HTTP) : requêtes, appels sortants, SQL | En place, activé par point de collecte |
+| Journaux | JSON structuré, un `request_id` par requête, rétention 90 jours | En place |
+| Alertes | Erreurs 5xx, file de tâches, disque de la base, échec de sauvegarde (`docs/operations/MONITORING.md`) | Mécanismes en place ; règles à créer dans Sentry |
 
 ## Qualité et tests
 

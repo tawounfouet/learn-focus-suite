@@ -8,6 +8,9 @@
 - name: Configurer PostgreSQL
   ansible.builtin.import_tasks: configure.yml
 
+- name: Installer les signaux de vie (supervision)
+  ansible.builtin.import_tasks: monitoring.yml
+
 - name: Configurer les sauvegardes pgBackRest
   ansible.builtin.import_tasks: pgbackrest.yml
   when: postgres_backup_enabled
