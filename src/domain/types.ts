@@ -172,6 +172,8 @@ export interface Enrollment {
   courseId: string;
   enrolledAt: string;
   completedLessonIds: string[];
+  /** Démo : leçons dont les minutes ont déjà été comptées (R5) ; absent des anciennes données. */
+  creditedLessonIds?: string[];
   lastLessonId?: string;
   lastActivityAt: string;
   completedAt?: string;

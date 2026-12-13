@@ -1,3 +1,4 @@
+import { certificateCode } from "@/domain/certificateCode";
 import type {
   AuditEntry,
   Category,
@@ -332,12 +333,18 @@ export function setLessonCompleted(
     if (!lesson) throw new NotFoundError("Leçon");
     const now = new Date();
     const already = enrollment.completedLessonIds.includes(lessonId);
+    // Minutes comptées une seule fois par leçon (R5), même après un décochage. Données de démo
+    // antérieures au champ : les leçons terminées à ce moment sont réputées comptées.
+    const credited = (enrollment.creditedLessonIds ??= [...enrollment.completedLessonIds]);
     if (completed && !already) {
       enrollment.completedLessonIds.push(lessonId);
-      const key = dayKey(now);
-      const entry = db.activity.find((a) => a.userId === userId && a.date === key);
-      if (entry) entry.minutes += lesson.durationMin;
-      else db.activity.push({ userId, date: key, minutes: lesson.durationMin });
+      if (!credited.includes(lessonId)) {
+        credited.push(lessonId);
+        const key = dayKey(now);
+        const entry = db.activity.find((a) => a.userId === userId && a.date === key);
+        if (entry) entry.minutes += lesson.durationMin;
+        else db.activity.push({ userId, date: key, minutes: lesson.durationMin });
+      }
     }
     if (!completed && already) {
       enrollment.completedLessonIds = enrollment.completedLessonIds.filter((id) => id !== lessonId);
@@ -361,7 +368,7 @@ export function setLessonCompleted(
           userId,
           courseId,
           issuedAt: now.toISOString(),
-          code: `LH-${now.getFullYear()}-${String(db.certificates.length + 1).padStart(4, "0")}`,
+          code: certificateCode(now.getFullYear(), db.certificates.length + 1),
         };
         db.certificates.push(cert);
         certificateId = cert.id;

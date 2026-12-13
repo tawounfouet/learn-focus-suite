@@ -2,6 +2,7 @@
 publique et PDF (docs/API.md, section 3)."""
 
 import io
+import secrets
 import uuid
 from datetime import datetime
 
@@ -23,10 +24,18 @@ from app.modules.learning.schemas import (
     CertificateVerificationOut,
 )
 
+# Suffixe aléatoire sans caractères ambigus (ni 0/O, ni 1/I/L) : 31⁶, près de 900 millions de
+# possibilités par numéro, donc un code ne se devine pas à partir de la séquence (page publique
+# de vérification). Les codes émis avant l'ajout du suffixe restent valables tels quels.
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+CODE_SUFFIX_LENGTH = 6
 
-def certificate_code(number: int, issued: datetime) -> str:
-    """LH-AAAA-NNNNN : année d'émission et numéro de séquence."""
-    return f"LH-{issued.year}-{number:05d}"
+
+def certificate_code(number: int, issued: datetime, suffix: str | None = None) -> str:
+    """LH-AAAA-NNNNN-XXXXXX : année d'émission, numéro de séquence, suffixe aléatoire."""
+    if suffix is None:
+        suffix = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_SUFFIX_LENGTH))
+    return f"LH-{issued.year}-{number:05d}-{suffix}"
 
 
 async def issue_certificate(db: AsyncSession, user: User, course: Course, now: datetime) -> Certificate:

@@ -1,3 +1,4 @@
+import { certificateCode } from "@/domain/certificateCode";
 import type {
   ActivityEntry,
   Certificate,
@@ -468,7 +469,7 @@ export function buildSeed(now: Date = new Date()): Db {
         userId,
         courseId,
         issuedAt: completedAt as string,
-        code: `LH-${new Date(completedAt as string).getFullYear()}-${String(certSeq++).padStart(4, "0")}`,
+        code: certificateCode(new Date(completedAt as string).getFullYear(), certSeq++),
       });
     }
   };

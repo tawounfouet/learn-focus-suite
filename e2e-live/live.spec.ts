@@ -270,7 +270,8 @@ test("certificat : émis à la fin du cours, PDF téléchargeable, vérifiable s
     .first()
     .click();
   await expect(page.getByRole("article", { name: "Certificat de réussite" })).toContainText("Marie Dupont");
-  const code = (await page.getByText(/^LH-\d{4}-\d{5,}$/).textContent()) ?? "";
+  // Suffixe aléatoire ; une base locale réutilisée peut garder un certificat émis avant lui.
+  const code = (await page.getByText(/^LH-\d{4}-\d{5,}(-[2-9A-HJKMNP-Z]{6})?$/).textContent()) ?? "";
   expect(code).toMatch(/^LH-/);
 
   const download = page.waitForEvent("download");
