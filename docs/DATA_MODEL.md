@@ -104,7 +104,7 @@ Le schéma ne montre que les colonnes structurantes. Le détail de chaque table 
 | `user_status` | `active`, `suspended` |
 | `email_token_purpose` | `verify`, `reset` |
 | `course_level` | `beginner`, `intermediate`, `advanced` |
-| `course_status` | `draft`, `review`, `published`, `archived` |
+| `course_status` | `draft`, `review`, `scheduled` (validé, publié à `scheduled_at`), `published`, `archived` |
 | `lesson_type` | `video`, `reading`, `quiz`, `exercise` |
 | `lesson_access` | `public`, `enrolled` |
 | `video_tier` | `public`, `enrolled`, `protected` |
@@ -205,6 +205,8 @@ Les 8 catégories de cours de la maquette (`Data Science`, `Développement web`,
 | `search` | `tsvector` | non | | Mis à jour par trigger (configuration `french` et `unaccent`) sur titre, sous-titre, tags |
 | `created_at`, `updated_at` | `timestamptz` | non | `now()` | |
 | `published_at` | `timestamptz` | oui | | |
+| `scheduled_at` | `timestamptz` | oui | | Publication souhaitée (brouillon, modération) ou planifiée (`scheduled`) ; index partiel `ix_courses_scheduled` |
+| `trashed_at` | `timestamptz` | oui | | Dans la corbeille depuis ; restaurable 30 jours ; index partiel `ix_courses_trashed` |
 
 **Index** : unique `slug` ; `(status, category)` ; `instructor_id` ; GIN sur `search` ; `(status, rating_avg desc)` pour le tri par note.
 

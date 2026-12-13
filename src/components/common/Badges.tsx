@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, FileEdit, Archive } from "lucide-react";
+import { CalendarClock, CheckCircle2, Clock, FileEdit, Archive } from "lucide-react";
 import type { CourseLevel, CourseStatus, UserStatus } from "@/domain/types";
 import { COURSE_STATUS_LABELS, LEVEL_LABELS, USER_STATUS_LABELS } from "@/domain/labels";
 import { cn } from "@/lib/utils";
@@ -48,6 +48,7 @@ export function LevelBadge({ level }: { level: CourseLevel }) {
 const STATUS_META: Record<CourseStatus, { tone: Tone; icon: typeof Clock }> = {
   published: { tone: "success", icon: CheckCircle2 },
   review: { tone: "warning", icon: Clock },
+  scheduled: { tone: "primary", icon: CalendarClock },
   draft: { tone: "neutral", icon: FileEdit },
   archived: { tone: "neutral", icon: Archive },
 };

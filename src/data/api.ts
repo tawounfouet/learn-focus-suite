@@ -105,6 +105,11 @@ function requireCourse(db: Db, id: string): Course {
   return c;
 }
 
+function ensureNotTrashed(course: Course) {
+  if (course.trashedAt)
+    throw new ValidationError("Ce cours est dans la corbeille : restaurez-le pour le modifier.");
+}
+
 /** Le formateur du cours, ou un administrateur (Studio). */
 function canEdit(db: Db, course: Course, userId: string): boolean {
   return course.instructorId === userId || db.users.find((u) => u.id === userId)?.role === "admin";
@@ -869,13 +874,15 @@ export interface CourseDraft {
   coverUrl: string;
   objectives: string[];
   status: Extract<CourseStatus, "draft" | "review">;
+  /** Publication souhaitée (ISO 8601) ; null : dès la validation ; absent : inchangée. */
+  scheduledAt?: string | null;
   modules: ModuleDraft[];
 }
 
 export function getCourseDraft(
   courseId: string,
   instructorId: string,
-): Promise<CourseDraft & { status: CourseStatus; reviewNote?: string }> {
+): Promise<CourseDraft & { status: CourseStatus; reviewNote?: string; trashedAt?: string }> {
   return query((db) => {
     const course = requireCourse(db, courseId);
     if (!canEdit(db, course, instructorId)) throw new NotFoundError("Cours");
@@ -892,6 +899,8 @@ export function getCourseDraft(
       objectives: course.objectives,
       status: course.status as CourseDraft["status"],
       reviewNote: course.reviewNote,
+      scheduledAt: course.scheduledAt ?? null,
+      trashedAt: course.trashedAt,
       modules: courseModules(db, course).map((m) => ({
         id: m.id,
         title: m.title,
@@ -1015,6 +1024,7 @@ export function saveStudioLesson(
       throw new ValidationError(
         "Ce cours est en cours de modération : attendez la décision pour le modifier.",
       );
+    ensureNotTrashed(course);
     auditAdminEdit(db, course, instructorId, "course.edit", { lessonId });
     if (data.title.trim().length < 3) throw new ValidationError("Titre trop court (3 caractères minimum).");
     for (const block of data.content) {
@@ -1075,12 +1085,39 @@ function slugId(title: string, db: Db): string {
   return id;
 }
 
+const SCHEDULE_MIN_MS = 5 * 60_000;
+const SCHEDULE_MAX_MS = 366 * 24 * 3600_000;
+
+/** Mêmes règles que l'API (`apply_schedule`). */
+function applySchedule(db: Db, c: Course, value: string | null | undefined, userId: string) {
+  if (value === undefined || value === (c.scheduledAt ?? null)) return;
+  if (c.status === "published" || c.status === "archived") {
+    if (value) throw new ValidationError("Un cours publié ou archivé ne se planifie pas.");
+    return;
+  }
+  if (c.status === "scheduled" && !value)
+    throw new ValidationError(
+      "Pour retirer la date, annulez la planification (le cours repasse en brouillon).",
+    );
+  if (value) {
+    const delta = new Date(value).getTime() - Date.now();
+    if (Number.isNaN(delta) || delta < SCHEDULE_MIN_MS)
+      throw new ValidationError("Choisissez une date dans au moins 5 minutes.");
+    if (delta > SCHEDULE_MAX_MS)
+      throw new ValidationError("La publication se planifie au plus un an à l'avance.");
+  }
+  c.scheduledAt = value ?? undefined;
+  if (c.status === "scheduled") logAuditAs(db, userId, "course.schedule", c.id, { scheduledAt: value });
+}
+
 export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Course> {
   return mutate((db) => {
     const now = new Date().toISOString();
     let course = draft.id ? db.courses.find((c) => c.id === draft.id) : undefined;
     if (draft.id && !course) throw new NotFoundError("Cours");
     if (course && !canEdit(db, course, instructorId)) throw new NotFoundError("Cours");
+    if (course?.trashedAt)
+      throw new ValidationError("Ce cours est dans la corbeille : restaurez-le pour le modifier.");
     if (course) auditAdminEdit(db, course, instructorId, "course.edit");
     if (draft.status === "review" && !draft.modules.some((m) => m.lessons.length > 0)) {
       throw new ValidationError("Ajoutez au moins une leçon avant de soumettre le cours.");
@@ -1109,7 +1146,8 @@ export function saveCourse(instructorId: string, draft: CourseDraft): Promise<Co
       db.courses.push(course);
     }
     const c = course;
-    const wasPublished = c.status === "published";
+    const wasPublished = c.status === "published" || c.status === "scheduled";
+    applySchedule(db, c, draft.scheduledAt, instructorId);
     Object.assign(c, {
       title: draft.title.trim(),
       subtitle: draft.subtitle.trim(),
@@ -1210,6 +1248,7 @@ export function duplicateCourse(instructorId: string, courseId: string): Promise
   return mutate((db) => {
     const source = requireCourse(db, courseId);
     if (!canEdit(db, source, instructorId)) throw new NotFoundError("Cours");
+    ensureNotTrashed(source);
     const now = new Date().toISOString();
     const id = slugId(`${source.title} copie`, db);
     const moduleIds: string[] = [];
@@ -1276,12 +1315,14 @@ export function setCourseArchived(instructorId: string, courseId: string, archiv
   return mutate((db) => {
     const course = requireCourse(db, courseId);
     if (!canEdit(db, course, instructorId)) throw new NotFoundError("Cours");
+    ensureNotTrashed(course);
     if (course.status === "review")
       throw new ValidationError("Un cours en cours de modération ne peut pas être archivé.");
     if (archived === (course.status === "archived"))
       throw new ValidationError(archived ? "Ce cours est déjà archivé." : "Ce cours n'est pas archivé.");
     auditAdminEdit(db, course, instructorId, archived ? "course.archive" : "course.unarchive");
     course.status = archived ? "archived" : "draft";
+    course.scheduledAt = undefined;
     course.updatedAt = new Date().toISOString();
     return course;
   });
@@ -1303,6 +1344,25 @@ function logAudit(
     action,
     targetType,
     targetId,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+/** Action d'une personne précise (formateur ou admin) ; `null` : la tâche de fond. */
+function logAuditAs(
+  db: Db,
+  actorId: string | null,
+  action: string,
+  courseId: string,
+  details: Record<string, unknown> = {},
+) {
+  db.audit.unshift({
+    id: newId("a"),
+    actorId: actorId ?? undefined,
+    action,
+    targetType: "course",
+    targetId: courseId,
     details,
     createdAt: new Date().toISOString(),
   });
@@ -1636,15 +1696,23 @@ export function moderateCourse(
       throw new ValidationError("Indiquez le motif (10 caractères au moins).");
     const allowed =
       decision === "unpublish"
-        ? course.status === "published"
+        ? course.status === "published" || course.status === "scheduled"
         : decision === "approve_revision"
           ? course.status === "published" && Boolean(course.revisionRequestedAt)
           : course.status === "review";
     if (!allowed) throw new ValidationError("Cette décision ne s'applique pas au statut actuel du cours.");
     const before = course.status;
-    if (decision === "publish") {
+    const scheduled =
+      decision === "publish" && Boolean(course.scheduledAt) && new Date(course.scheduledAt ?? 0) > new Date();
+    if (scheduled) {
+      // Date souhaitée par le formateur : publié à l'heure (tâche de fond de l'API ; ici, à la lecture).
+      course.status = "scheduled";
+      course.reviewNote = undefined;
+      course.revisionRequestedAt = undefined;
+    } else if (decision === "publish") {
       course.status = "published";
       course.publishedAt = now;
+      course.scheduledAt = undefined;
       course.reviewNote = undefined;
       course.revisionRequestedAt = undefined;
     } else if (decision === "approve_revision") {
@@ -1653,6 +1721,7 @@ export function moderateCourse(
       course.status = "draft";
       course.reviewNote = note?.trim();
       course.revisionRequestedAt = undefined;
+      if (decision === "unpublish") course.scheduledAt = undefined;
     }
     course.updatedAt = now;
     logAudit(db, `course.${decision}`, "course", course.id, {
@@ -1664,13 +1733,15 @@ export function moderateCourse(
       id: newId("n"),
       userId: course.instructorId,
       title: {
-        publish: "Cours publié",
+        publish: scheduled ? "Cours validé et planifié" : "Cours publié",
         reject: "Cours refusé",
         unpublish: "Cours retiré du catalogue",
         approve_revision: "Revue validée",
       }[decision],
       message: {
-        publish: `« ${course.title} » est maintenant visible dans le catalogue.`,
+        publish: scheduled
+          ? `« ${course.title} » est validé : il sera publié à la date prévue.`
+          : `« ${course.title} » est maintenant visible dans le catalogue.`,
         reject: `« ${course.title} » a été refusé : ${course.reviewNote}`,
         unpublish: `« ${course.title} » a été dépublié : ${course.reviewNote}`,
         approve_revision: `La revue de « ${course.title} » est validée : le cours reste en ligne.`,
@@ -1763,7 +1834,7 @@ export function getAdminReports(months: number) {
 
 // ---------- Studio : listes, actions groupées, recherche ----------
 
-export type StudioCourseTab = "all" | "published" | "draft" | "review" | "archived";
+export type StudioCourseTab = "all" | "published" | "scheduled" | "draft" | "review" | "archived" | "trash";
 export type StudioCourseSort = "updated" | "title" | "learners" | "created";
 export type SortOrder = "asc" | "desc";
 export type StudioPageSize = 10 | 25 | 50 | 100;
@@ -1823,7 +1894,12 @@ export interface StudioLessonRow {
 }
 
 export type CourseBulkAction =
-  { action: "archive" } | { action: "unarchive" } | { action: "set_category"; category: Category };
+  | { action: "archive" }
+  | { action: "unarchive" }
+  | { action: "trash" }
+  | { action: "restore" }
+  | { action: "delete" }
+  | { action: "set_category"; category: Category };
 export type LessonBulkAction = { action: "set_access"; access: LessonAccess };
 
 export interface BulkResult {
@@ -1850,7 +1926,7 @@ export interface SearchHit {
   href: string;
 }
 
-const COURSE_TABS: StudioCourseTab[] = ["all", "published", "draft", "review", "archived"];
+const STATUS_TABS: CourseStatus[] = ["published", "scheduled", "draft", "review", "archived"];
 const LESSON_TYPES: LessonType[] = ["video", "reading", "quiz", "exercise"];
 
 function inScope(db: Db, userId: string): Course[] {
@@ -1875,16 +1951,21 @@ export function listStudioCourses(
   q: StudioCourseQuery = {},
 ): Promise<StudioPage<StudioCourseRow>> {
   return query((db) => {
-    let base = inScope(db, userId);
-    if (q.category) base = base.filter((c) => c.category === q.category);
-    if (q.instructorId) base = base.filter((c) => c.instructorId === q.instructorId);
-    const counts = Object.fromEntries(
-      COURSE_TABS.map((t) => [t, t === "all" ? base.length : base.filter((c) => c.status === t).length]),
-    );
+    let scope = inScope(db, userId);
+    if (q.category) scope = scope.filter((c) => c.category === q.category);
+    if (q.instructorId) scope = scope.filter((c) => c.instructorId === q.instructorId);
+    // La corbeille n'apparaît que dans son onglet.
+    const base = scope.filter((c) => !c.trashedAt);
+    const trashed = scope.filter((c) => c.trashedAt);
+    const counts: Record<string, number> = {
+      all: base.length,
+      ...Object.fromEntries(STATUS_TABS.map((t) => [t, base.filter((c) => c.status === t).length])),
+      trash: trashed.length,
+    };
     const tab = q.tab ?? "all";
     const term = q.q?.trim();
-    const rows = base
-      .filter((c) => tab === "all" || c.status === tab)
+    const rows = (tab === "trash" ? trashed : base)
+      .filter((c) => tab === "all" || tab === "trash" || c.status === tab)
       .filter((c) => !term || matches(term, c.title, c.id))
       .map((c) => ({
         course: c,
@@ -1913,7 +1994,7 @@ export function listStudioLessons(
   q: StudioLessonQuery = {},
 ): Promise<StudioPage<StudioLessonRow>> {
   return query((db) => {
-    let courses = inScope(db, userId);
+    let courses = inScope(db, userId).filter((c) => !c.trashedAt);
     if (q.courseId) courses = courses.filter((c) => c.id === q.courseId);
     const term = q.q?.trim();
     const all: StudioLessonRow[] = [...courses]
@@ -1968,11 +2049,18 @@ export async function bulkStudioCourses(
         await mutate((db) => {
           const course = requireCourse(db, id);
           if (!canEdit(db, course, userId)) throw new NotFoundError("Cours");
+          ensureNotTrashed(course);
           if (course.status === "review") throw new ValidationError("Ce cours est en cours de modération.");
           auditAdminEdit(db, course, userId, "course.edit", { category: action.category });
           course.category = action.category;
           course.updatedAt = new Date().toISOString();
         });
+      } else if (action.action === "trash") {
+        await trashCourse(userId, id);
+      } else if (action.action === "restore") {
+        await restoreCourse(userId, id);
+      } else if (action.action === "delete") {
+        await deleteCourse(userId, id);
       } else {
         await setCourseArchived(userId, id, action.action === "archive");
       }
@@ -1994,6 +2082,7 @@ export async function bulkStudioLessons(
     try {
       await mutate((db) => {
         const { lesson, course } = lessonOfInstructor(db, id, userId);
+        ensureNotTrashed(course);
         if (course.status === "review") throw new ValidationError("Ce cours est en cours de modération.");
         auditAdminEdit(db, course, userId, "course.edit", { lessonId: id, access: action.access });
         lesson.access = action.access;
@@ -2011,6 +2100,7 @@ const SEARCH_LIMIT = 5;
 const STATUS_WORDS: Record<CourseStatus, string> = {
   draft: "Brouillon",
   review: "En modération",
+  scheduled: "Planifié",
   published: "Publié",
   archived: "Archivé",
 };
@@ -2021,7 +2111,7 @@ export function studioSearch(userId: string, term: string): Promise<SearchHit[]>
     const t = term.trim();
     if (t.length < 2) return [];
     const user = requireUser(db, userId);
-    const courses = inScope(db, userId);
+    const courses = inScope(db, userId).filter((c) => !c.trashedAt);
     const hits: SearchHit[] = [];
     for (const c of courses.filter((c) => matches(t, c.title, c.id)).slice(0, SEARCH_LIMIT))
       hits.push({
@@ -2073,5 +2163,95 @@ export function studioSearch(userId: string, term: string): Promise<SearchHit[]>
         });
     }
     return hits;
+  });
+}
+
+// ---------- Studio : planification et corbeille (lot 3) ----------
+
+function editableCourse(db: Db, userId: string, courseId: string): Course {
+  const course = requireCourse(db, courseId);
+  if (!canEdit(db, course, userId)) throw new NotFoundError("Cours");
+  return course;
+}
+
+/** Cours planifié (déjà validé) publié tout de suite. */
+export function publishCourseNow(userId: string, courseId: string): Promise<Course> {
+  return mutate((db) => {
+    const course = editableCourse(db, userId, courseId);
+    if (course.status !== "scheduled")
+      throw new ValidationError("Seul un cours planifié peut être publié tout de suite.");
+    const now = new Date().toISOString();
+    logAuditAs(db, userId, "course.publish", course.id, {
+      before: "scheduled",
+      after: "published",
+      scheduledAt: course.scheduledAt,
+    });
+    course.status = "published";
+    course.publishedAt = now;
+    course.scheduledAt = undefined;
+    course.updatedAt = now;
+    return course;
+  });
+}
+
+/** Annule la planification : le cours repasse en brouillon, à resoumettre. */
+export function unscheduleCourse(userId: string, courseId: string): Promise<Course> {
+  return mutate((db) => {
+    const course = editableCourse(db, userId, courseId);
+    if (course.status !== "scheduled") throw new ValidationError("Ce cours n'est pas planifié.");
+    logAuditAs(db, userId, "course.unschedule", course.id, { scheduledAt: course.scheduledAt });
+    course.status = "draft";
+    course.scheduledAt = undefined;
+    course.updatedAt = new Date().toISOString();
+    return course;
+  });
+}
+
+export function trashCourse(userId: string, courseId: string): Promise<Course> {
+  return mutate((db) => {
+    const course = editableCourse(db, userId, courseId);
+    ensureNotTrashed(course);
+    if (course.status !== "draft" && course.status !== "archived")
+      throw new ValidationError(
+        "Seuls un brouillon ou un cours archivé vont à la corbeille : archivez d'abord le cours.",
+      );
+    const now = new Date().toISOString();
+    course.trashedAt = now;
+    course.updatedAt = now;
+    logAuditAs(db, userId, "course.trash", course.id, { title: course.title });
+    return course;
+  });
+}
+
+export function restoreCourse(userId: string, courseId: string): Promise<Course> {
+  return mutate((db) => {
+    const course = editableCourse(db, userId, courseId);
+    if (!course.trashedAt) throw new ValidationError("Ce cours n'est pas dans la corbeille.");
+    course.trashedAt = undefined;
+    course.updatedAt = new Date().toISOString();
+    logAuditAs(db, userId, "course.restore", course.id, { title: course.title });
+    return course;
+  });
+}
+
+/** Suppression définitive : seulement depuis la corbeille, et jamais d'inscrit ni de paiement. */
+export function deleteCourse(userId: string, courseId: string): Promise<void> {
+  return mutate((db) => {
+    const course = editableCourse(db, userId, courseId);
+    if (!course.trashedAt) throw new ValidationError("Mettez d'abord le cours à la corbeille.");
+    const history =
+      db.enrollments.some((e) => e.courseId === course.id) ||
+      db.payments.some((p) => p.courseId === course.id) ||
+      db.certificates.some((c) => c.courseId === course.id);
+    if (history)
+      throw new ValidationError(
+        "Ce cours a eu des inscrits ou des paiements : il ne peut pas être supprimé, seulement archivé.",
+      );
+    logAuditAs(db, userId, "course.delete", course.id, { title: course.title });
+    const lessonIds = new Set(db.modules.filter((m) => m.courseId === course.id).flatMap((m) => m.lessonIds));
+    db.lessons = db.lessons.filter((l) => !lessonIds.has(l.id));
+    db.modules = db.modules.filter((m) => m.courseId !== course.id);
+    db.reviews = db.reviews.filter((r) => r.courseId !== course.id);
+    db.courses = db.courses.filter((c) => c.id !== course.id);
   });
 }

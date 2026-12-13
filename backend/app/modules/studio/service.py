@@ -26,12 +26,14 @@ from app.modules.instructor.service import (
     audit_admin_edit,
     draft_out,
     ensure_editor,
+    ensure_not_trashed,
     set_archived,
     utcnow,
 )
 from app.modules.learning.models import Certificate, Enrollment
 from app.modules.payments.models import Payment
 from app.modules.payments.stats import revenue_by_course
+from app.modules.studio import lifecycle
 from app.modules.studio.schemas import (
     BulkOut,
     BulkResult,
@@ -54,6 +56,7 @@ from app.modules.studio.schemas import (
 STATUS_LABELS = {
     CourseStatus.DRAFT: "brouillon",
     CourseStatus.REVIEW: "en révision",
+    CourseStatus.SCHEDULED: "planifié",
     CourseStatus.PUBLISHED: "publié",
     CourseStatus.ARCHIVED: "archivé",
 }
@@ -104,6 +107,7 @@ async def update_lesson(
     """Mêmes règles que l'enregistrement du cours : un cours en modération ne se modifie pas ; un
     cours publié reste publié (R10)."""
     lesson, course = await _lesson_and_course(db, user, lesson_id, lock=True)
+    ensure_not_trashed(course)
     if course.status is CourseStatus.REVIEW:
         raise ApiError(
             "course_in_review",
@@ -149,16 +153,27 @@ async def list_courses(
         base.append(Course.category == category)
     if instructor_id and user.role is UserRole.ADMIN:
         base.append(Course.instructor_id == instructor_id)
-    counts = {
+    by_status = {
         str(status): int(n)
         for status, n in await db.execute(
-            select(Course.status, func.count()).where(*base).group_by(Course.status)
+            select(Course.status, func.count())
+            .where(*base, Course.trashed_at.is_(None))
+            .group_by(Course.status)
         )
     }
-    counts = {"all": sum(counts.values()), **{s.value: counts.get(s.value, 0) for s in CourseStatus}}
+    trashed = int(
+        await db.scalar(select(func.count()).select_from(Course).where(*base, Course.trashed_at.is_not(None)))
+        or 0
+    )
+    counts = {
+        "all": sum(by_status.values()),
+        **{s.value: by_status.get(s.value, 0) for s in CourseStatus},
+        "trash": trashed,
+    }
 
-    where = list(base)
-    if tab != "all":
+    # La corbeille n'apparaît que dans son onglet.
+    where = [*base, Course.trashed_at.is_not(None) if tab == "trash" else Course.trashed_at.is_(None)]
+    if tab not in ("all", "trash"):
         where.append(Course.status == CourseStatus(tab))
     if pattern := _like(q):
         where.append(or_(Course.title.ilike(pattern), Course.slug.ilike(pattern)))
@@ -217,7 +232,7 @@ async def list_lessons(
     page: int,
     page_size: int,
 ) -> StudioLessonPage:
-    base: list[ColumnElement[bool]] = [*_course_scope(user)]
+    base: list[ColumnElement[bool]] = [*_course_scope(user), Course.trashed_at.is_(None)]
     if course_id:
         base.append(Lesson.course_id == course_id)
     if access:
@@ -296,11 +311,18 @@ async def bulk_courses(db: AsyncSession, user: User, body: CourseBulkIn) -> Bulk
             async with db.begin_nested():
                 if body.action in ("archive", "unarchive"):
                     await set_archived(db, user, course_id, body.action == "archive")
+                elif body.action == "trash":
+                    await lifecycle.trash(db, user, course_id)
+                elif body.action == "restore":
+                    await lifecycle.restore(db, user, course_id)
+                elif body.action == "delete":
+                    await lifecycle.delete_course(db, user, course_id)
                 else:
                     course = await db.get(Course, course_id, with_for_update=True)
                     if course is None:
                         raise not_found("Cours")
                     ensure_editor(course, user)
+                    ensure_not_trashed(course)
                     if course.status is CourseStatus.REVIEW:
                         raise ApiError("course_in_review", 409, "Ce cours est en cours de modération.")
                     course.category = body.category or course.category
@@ -319,6 +341,7 @@ async def bulk_lessons(db: AsyncSession, user: User, body: LessonBulkIn) -> Bulk
         try:
             async with db.begin_nested():
                 lesson, course = await _lesson_and_course(db, user, lesson_id, lock=True)
+                ensure_not_trashed(course)
                 if course.status is CourseStatus.REVIEW:
                     raise ApiError("course_in_review", 409, "Ce cours est en cours de modération.")
                 lesson.access = body.access
@@ -345,9 +368,10 @@ async def search(db: AsyncSession, user: User, q: str) -> SearchOut:
     if not pattern or len(term) < 2:
         return SearchOut(hits=hits)
     scope = _course_scope(user)
+    visible = [*scope, Course.trashed_at.is_(None)]
     for course in await db.scalars(
         select(Course)
-        .where(*scope, or_(Course.title.ilike(pattern), Course.slug.ilike(pattern)))
+        .where(*visible, or_(Course.title.ilike(pattern), Course.slug.ilike(pattern)))
         .order_by(Course.updated_at.desc())
         .limit(LIMIT)
     ):
@@ -363,7 +387,7 @@ async def search(db: AsyncSession, user: User, q: str) -> SearchOut:
     for lesson, course in await db.execute(
         select(Lesson, Course)
         .join(Course, Course.id == Lesson.course_id)
-        .where(*scope, Lesson.title.ilike(pattern))
+        .where(*visible, Lesson.title.ilike(pattern))
         .order_by(func.lower(Lesson.title))
         .limit(LIMIT)
     ):

@@ -238,7 +238,15 @@ async def test_course_list_tabs_filters_and_bulk(client: httpx.AsyncClient, db: 
     headers = await _as(client, INSTRUCTOR)
     page = (await client.get("/api/v1/studio/courses")).json()
     # Jean : 4 cours (2 publiés, 1 brouillon, 1 en révision) ; les autres formateurs ne sont pas visibles.
-    assert page["counts"] == {"all": 4, "draft": 1, "review": 1, "published": 2, "archived": 0}
+    assert page["counts"] == {
+        "all": 4,
+        "draft": 1,
+        "review": 1,
+        "scheduled": 0,
+        "published": 2,
+        "archived": 0,
+        "trash": 0,
+    }
     assert page["total"] == 4
     assert {row["instructor"]["firstName"] for row in page["items"]} == {"Jean"}
     published = (await client.get("/api/v1/studio/courses", params={"tab": "published"})).json()

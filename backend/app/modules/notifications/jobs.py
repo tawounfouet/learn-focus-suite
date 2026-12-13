@@ -15,6 +15,7 @@ from app.modules.media.service import purge_pending
 from app.modules.notifications.reminders import send_learning_reminders
 from app.modules.notifications.service import Notifier, purge_old
 from app.modules.payments.service import purge_pending as purge_pending_payments
+from app.modules.studio.lifecycle import publish_due, purge_trash
 
 log = logging.getLogger(__name__)
 
@@ -40,14 +41,39 @@ async def learning_reminders(timestamp: int) -> None:
     log.info("Rappels d'apprentissage envoyés : %s", sent)
 
 
-# Chaque nuit : notifications lues depuis plus de 6 mois, dépôts de fichiers abandonnés (plus de
-# 24 h), compteurs de limite de débit expirés.
+async def run_publish_scheduled(now: datetime) -> int:
+    """Publie les cours planifiés arrivés à l'heure ; les e-mails partent après la validation."""
+    queue = TaskQueue()
+    async with get_sessionmaker()() as db, db.begin():
+        published = await publish_due(db, Notifier(db, queue, get_mailer()), now)
+    for func, args, kwargs in queue.take():
+        try:
+            await func(*args, **kwargs)
+        except Exception:
+            log.error("Envoi immédiat d'une notification de publication en échec : l'outbox la reprendra.")
+    return published
+
+
+# Toutes les 5 minutes : cours planifiés (Studio, lot 3).
+@jobs.periodic(cron="*/5 * * * *")
+@jobs.task(name="publish_scheduled", queue="periodic", queueing_lock="publish_scheduled")
+async def publish_scheduled(timestamp: int) -> None:
+    published = await run_publish_scheduled(datetime.fromtimestamp(timestamp, UTC))
+    if published:
+        log.info("Cours planifiés publiés : %s", published)
+
+
+# Chaque nuit : notifications lues depuis plus de 6 mois, corbeille des cours (30 jours), dépôts de
+# fichiers abandonnés (plus de 24 h), compteurs de limite de débit expirés.
 @jobs.periodic(cron="17 3 * * *")
 @jobs.task(name="nightly_cleanup", queue="periodic", queueing_lock="nightly_cleanup")
 async def nightly_cleanup(timestamp: int) -> None:
     now = datetime.fromtimestamp(timestamp, UTC)
     async with get_sessionmaker()() as db, db.begin():
         purged = await purge_old(db, now)
+    # Avant la collecte des fichiers : les fichiers des cours supprimés rejoignent la file.
+    async with get_sessionmaker()() as db, db.begin():
+        trash_deleted, trash_archived = await purge_trash(db, now)
     uploads = 0
     erased = 0
     if get_settings().storage_enabled:
@@ -60,9 +86,11 @@ async def nightly_cleanup(timestamp: int) -> None:
     await cleanup_expired_buckets()
     log.info(
         "Notifications purgées : %s ; dépôts abandonnés supprimés : %s ; fichiers retirés effacés : %s ; "
-        "paiements non aboutis : %s",
+        "paiements non aboutis : %s ; corbeille : %s supprimés, %s archivés",
         purged,
         uploads,
         erased,
         sessions,
+        trash_deleted,
+        trash_archived,
     )

@@ -1139,6 +1139,103 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/studio/courses/{course_id}/publish-now": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publish Now
+     * @description Publie tout de suite un cours planifié (déjà validé par la modération).
+     */
+    post: operations["publish_now_api_v1_studio_courses__course_id__publish_now_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/courses/{course_id}/unschedule": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Unschedule
+     * @description Annule la planification : le cours repasse en brouillon, à resoumettre.
+     */
+    post: operations["unschedule_api_v1_studio_courses__course_id__unschedule_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/courses/{course_id}/trash": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Trash
+     * @description Brouillon ou cours archivé à la corbeille, restaurable 30 jours.
+     */
+    post: operations["trash_api_v1_studio_courses__course_id__trash_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/courses/{course_id}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore */
+    post: operations["restore_api_v1_studio_courses__course_id__restore_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/studio/courses/{course_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Delete Course
+     * @description Suppression définitive d'un cours de la corbeille qui n'a jamais eu d'inscrit ni de paiement.
+     */
+    delete: operations["delete_course_api_v1_studio_courses__course_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1545,7 +1642,7 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: "archive" | "unarchive" | "set_category";
+      action: "archive" | "unarchive" | "set_category" | "trash" | "restore" | "delete";
       /** Category */
       category?: string | null;
     };
@@ -1626,6 +1723,8 @@ export interface components {
       priceCents?: number | null;
       /** Coveruploadid */
       coverUploadId?: string | null;
+      /** Scheduledat */
+      scheduledAt?: string | null;
       /** Modules */
       modules: components["schemas"]["ModuleIn"][];
     };
@@ -1694,6 +1793,10 @@ export interface components {
       updatedAt: string;
       /** Publishedat */
       publishedAt: string | null;
+      /** Scheduledat */
+      scheduledAt?: string | null;
+      /** Trashedat */
+      trashedAt?: string | null;
     };
     /** CoursePage */
     CoursePage: {
@@ -1724,7 +1827,7 @@ export interface components {
      * CourseStatus
      * @enum {string}
      */
-    CourseStatus: "draft" | "review" | "published" | "archived";
+    CourseStatus: "draft" | "review" | "scheduled" | "published" | "archived";
     /** DashboardOut */
     DashboardOut: {
       overview: components["schemas"]["DashboardOverviewOut"];
@@ -5392,7 +5495,7 @@ export interface operations {
   list_courses_api_v1_studio_courses_get: {
     parameters: {
       query?: {
-        tab?: "all" | "published" | "draft" | "review" | "archived";
+        tab?: "all" | "published" | "scheduled" | "draft" | "review" | "archived" | "trash";
         q?: string | null;
         category?: string | null;
         instructorId?: string | null;
@@ -5548,6 +5651,159 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["SearchOut"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  publish_now_api_v1_studio_courses__course_id__publish_now_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourseDraftOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  unschedule_api_v1_studio_courses__course_id__unschedule_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourseDraftOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  trash_api_v1_studio_courses__course_id__trash_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourseDraftOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  restore_api_v1_studio_courses__course_id__restore_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CourseDraftOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_course_api_v1_studio_courses__course_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        course_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

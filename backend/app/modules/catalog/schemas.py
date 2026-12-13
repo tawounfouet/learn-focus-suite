@@ -40,6 +40,8 @@ class CourseOut(CamelModel):
     created_at: datetime
     updated_at: datetime
     published_at: datetime | None
+    scheduled_at: datetime | None = None  # publication souhaitée ou planifiée
+    trashed_at: datetime | None = None  # dans la corbeille depuis
 
 
 class EnrollmentOut(CamelModel):

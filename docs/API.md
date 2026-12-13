@@ -601,6 +601,11 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
 | `GET /studio/lessons` | formateur (ses leçons) ou admin (toutes) | `listStudioLessons` | 200 |
 | `POST /studio/lessons/bulk` | formateur du cours ou admin | `bulkStudioLessons` | 200 |
 | `GET /studio/search?q=` | formateur ou admin | `studioSearch` | 200 |
+| `POST /studio/courses/{id}/publish-now` | formateur du cours ou admin | `publishCourseNow` | 200 |
+| `POST /studio/courses/{id}/unschedule` | formateur du cours ou admin | `unscheduleCourse` | 200 |
+| `POST /studio/courses/{id}/trash` | formateur du cours ou admin | `trashCourse` | 200 |
+| `POST /studio/courses/{id}/restore` | formateur du cours ou admin | `restoreCourse` | 200 |
+| `DELETE /studio/courses/{id}` | formateur du cours ou admin | `deleteCourse` | 204 |
 | `POST /webhooks/bunny` | Bunny (signature) | — | 200 (v1.1) |
 
 ### `GET /instructor/dashboard`
@@ -829,6 +834,16 @@ Codes d'échec par élément : `not_found` (cours d'un autre formateur), `course
 ```
 
 Deux caractères au moins ; cinq résultats au plus par sorte ; 120 requêtes par minute. Cours et leçons du périmètre ; apprenants du formateur (`href` vers `/studio/students?q=`) ou tous les comptes pour l'admin (`/studio/users?q=`) ; pour l'admin, certificats par début de code (`/verify/{code}`) et paiements par identifiant Stripe commençant par `cs_` ou `pi_` (`/studio/payments?q=`).
+
+### Planification et corbeille (Studio, lot 3)
+
+- `scheduledAt` (avec fuseau, ISO 8601) dans `PUT /instructor/courses/{id}` et à la création : date de publication souhaitée. Absent : inchangée ; `null` : dès la validation. Entre 5 minutes et un an à l'avance (`validation_error`). Refusée sur un cours publié ou archivé ; sur un cours `scheduled`, elle se change mais ne se retire pas (annuler la planification).
+- Modération `publish` : si `scheduledAt` est futur, le cours passe à `scheduled` (« Cours validé et planifié ») ; sinon il est publié. `unpublish` s'applique aussi à un cours planifié.
+- `publish-now` (cours `scheduled` seulement) et `unschedule` (retour en `draft`, `scheduledAt` effacé) ; sinon `conflict` (409).
+- `trash` : brouillon ou archivé seulement (`course_not_trashable`, 409). Un cours à la corbeille se lit mais ne se modifie pas (`course_trashed`, 409, sur le cours, ses leçons, l'archivage, la duplication et les actions groupées). `restore` : `conflict` s'il n'y est pas. `DELETE` : depuis la corbeille seulement (`conflict`), jamais pour un cours qui a eu une inscription, un paiement ou un certificat (`course_has_learners`, 409).
+- Listes : onglets `scheduled` et `trash` ; `counts.trash` ; les autres onglets, la liste des leçons et la recherche ignorent la corbeille. Actions groupées des cours : `trash`, `restore`, `delete`.
+- `CourseOut` porte `scheduledAt` et `trashedAt`.
+- Tâches : `publish_scheduled` toutes les 5 minutes ; la purge de la corbeille (30 jours) dans la tâche de nuit, avant la collecte des fichiers.
 
 ### Admin et cours d'un formateur
 

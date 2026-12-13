@@ -52,6 +52,7 @@ class CourseLevel(StrEnum):
 class CourseStatus(StrEnum):
     DRAFT = "draft"
     REVIEW = "review"
+    SCHEDULED = "scheduled"  # validé par la modération, publié à `scheduled_at` par la tâche de fond
     PUBLISHED = "published"
     ARCHIVED = "archived"
 
@@ -122,12 +123,18 @@ class Course(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     published_at: Mapped[datetime | None]
+    # Publication souhaitée (brouillon, modération) ou planifiée (statut `scheduled`).
+    scheduled_at: Mapped[datetime | None]
+    # Corbeille : restaurable 30 jours, puis supprimé (jamais d'inscrit) ou archivé.
+    trashed_at: Mapped[datetime | None]
 
     __table_args__ = (
         CheckConstraint(f"category IN ({_CATEGORY_SQL})", name="category_known"),
         CheckConstraint("price_cents >= 0", name="price_positive"),
         Index(None, "status", "category"),
         Index("ix_courses_status_rating", "status", text("rating_avg DESC")),
+        Index("ix_courses_scheduled", "scheduled_at", postgresql_where=text("status = 'scheduled'")),
+        Index("ix_courses_trashed", "trashed_at", postgresql_where=text("trashed_at IS NOT NULL")),
         Index("ix_courses_search", "search", postgresql_using="gin"),
     )
 

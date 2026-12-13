@@ -417,17 +417,19 @@ test("formateur : création, édition, soumission, duplication et archivage d'un
   await expect(page.getByLabel("Titre du cours")).toHaveValue(`${title} (copie)`);
   await expect(page.getByLabel("Titre de la leçon 2 du module 1")).toHaveValue("Moyenne, médiane et mode");
 
-  // Archivage de la copie (liste du Studio), puis restauration en brouillon.
+  // Archivage de la copie (action groupée du Studio), puis restauration en brouillon.
   await page.goto("/studio/courses");
   await searchCourses(page, `${title} (copie)`);
-  await page.getByRole("button", { name: `Archiver ${title} (copie)`, exact: true }).click();
+  await page.getByRole("checkbox", { name: `Sélectionner ${title} (copie)`, exact: true }).check();
+  await page.getByLabel("Action groupée").selectOption("archive");
+  await page.getByRole("button", { name: "Appliquer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Archiver", exact: true }).click();
-  await expect(page.getByText("Cours archivé")).toBeVisible();
+  await expect(page.getByText(/1\scours archivé\(s\)/)).toBeVisible();
   await page
     .getByRole("group", { name: "Filtrer par statut" })
     .getByRole("button", { name: /^Archivés/ })
     .click();
-  await page.getByRole("button", { name: `Restaurer ${title} (copie)`, exact: true }).click();
+  await page.getByRole("button", { name: `Restaurer en brouillon ${title} (copie)`, exact: true }).click();
   await expect(page.getByText("Cours restauré en brouillon")).toBeVisible();
 
   // Action groupée : la copie, redevenue brouillon, change de catégorie.
@@ -442,6 +444,101 @@ test("formateur : création, édition, soumission, duplication et archivage d'un
   await page.getByRole("button", { name: "Appliquer" }).click();
   await bulk;
   await expect(page.getByText(/1\scours déplacé\(s\)/)).toBeVisible();
+
+  // Corbeille puis suppression définitive de la copie (jamais d'inscrit).
+  await page.getByRole("button", { name: `Mettre à la corbeille ${title} (copie)`, exact: true }).click();
+  await expect(page.getByText("Cours mis à la corbeille")).toBeVisible();
+  await page
+    .getByRole("group", { name: "Filtrer par statut" })
+    .getByRole("button", { name: /^Corbeille/ })
+    .click();
+  // La recherche est gardée d'un onglet à l'autre.
+  await page.getByRole("button", { name: `Supprimer définitivement ${title} (copie)`, exact: true }).click();
+  const erased = page.waitForResponse((r) => r.request().method() === "DELETE" && r.status() === 204);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer définitivement" }).click();
+  await erased;
+  await expect(page.getByText("Cours supprimé définitivement")).toBeVisible();
+});
+
+test("Studio : programme réorganisé entre modules, publication planifiée puis immédiate", async ({
+  page,
+}) => {
+  test.skip(!SEED_PASSWORD, "LH_SEED_PASSWORD est requis");
+  const title = `Planification ${Date.now()}`;
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  await page.goto("/studio/courses/new");
+  await page.getByLabel("Titre du cours").fill(title);
+  await page
+    .getByLabel("Description")
+    .fill(
+      "Un cours pour vérifier la réorganisation du programme et la publication planifiée de bout en bout.",
+    );
+  await page.getByRole("button", { name: "Ajouter une leçon au module 1" }).click();
+  await page.getByLabel("Titre de la leçon 2 du module 1", { exact: true }).fill("Leçon à déplacer");
+  await page.getByRole("button", { name: "Ajouter un module" }).click();
+  await page.getByRole("button", { name: "Ajouter une leçon au module 2" }).click();
+  await page.getByLabel("Titre de la leçon 1 du module 2", { exact: true }).fill("Première du module 2");
+  const created = page.waitForResponse((r) => r.url().endsWith("/instructor/courses") && r.status() === 201);
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  await created;
+
+  // Déplacement vers le module 2, puis réordonné au clavier.
+  await searchCourses(page, title);
+  await page.getByRole("link", { name: `Modifier ${title}`, exact: true }).click();
+  await page.getByRole("button", { name: "Déplacer la leçon 2 du module 1 vers un autre module" }).click();
+  await page.getByRole("menuitem", { name: /^Module 2 :/ }).click();
+  await expect(page.getByLabel("Titre de la leçon 2 du module 2", { exact: true })).toHaveValue(
+    "Leçon à déplacer",
+  );
+  const live = page.locator("[id^=DndLiveRegion]");
+  await page.getByRole("button", { name: "Déplacer la leçon 2 du module 2", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(live).toContainText("la leçon « Leçon à déplacer »");
+  await page.keyboard.press("ArrowUp");
+  await expect(live).toContainText("sur la leçon « Première du module 2 »");
+  await page.keyboard.press("Space");
+  await expect(page.getByLabel("Titre de la leçon 1 du module 2", { exact: true })).toHaveValue(
+    "Leçon à déplacer",
+  );
+
+  // Date souhaitée et soumission, dans le même enregistrement.
+  const when = new Date(Date.now() + 3 * 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  await page
+    .getByLabel("Publication souhaitée (facultatif)")
+    .fill(`${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}T09:15`);
+  await page.getByText("Soumettre pour révision").click();
+  const submitted = page.waitForResponse((r) => r.url().endsWith("/submit") && r.ok());
+  await page.getByRole("button", { name: "Enregistrer le cours" }).click();
+  await submitted;
+
+  // Relu depuis l'API : l'ordre est gardé.
+  await searchCourses(page, title);
+  await page.getByRole("link", { name: `Modifier ${title}`, exact: true }).click();
+  await expect(page.getByLabel("Titre de la leçon 1 du module 2", { exact: true })).toHaveValue(
+    "Leçon à déplacer",
+  );
+  await expect(page.getByLabel("Titre de la leçon 2 du module 2", { exact: true })).toHaveValue(
+    "Première du module 2",
+  );
+
+  // L'admin valide : le cours est planifié, hors catalogue.
+  await page.context().clearCookies();
+  await login(page, "camille.laurent@example.com", SEED_PASSWORD);
+  await page.goto("/studio/moderation");
+  const item = page.getByRole("listitem").filter({ hasText: title });
+  await expect(item.getByText(/Publication souhaitée le/)).toBeVisible();
+  await item.getByRole("button", { name: "Valider et planifier" }).click();
+  await expect(page.getByText("Cours validé et planifié")).toBeVisible();
+
+  // Le formateur le publie tout de suite depuis la liste.
+  await page.context().clearCookies();
+  await login(page, "jean.martin@example.com", SEED_PASSWORD);
+  await page.goto("/studio/courses?tab=scheduled");
+  await searchCourses(page, title);
+  await expect(page.getByText(/Publication le/)).toBeVisible();
+  await page.getByRole("button", { name: `Publier maintenant ${title}`, exact: true }).click();
+  await expect(page.getByText("Cours publié", { exact: true })).toBeVisible();
 });
 
 test("modération : l'admin refuse puis publie un cours soumis, le formateur est prévenu", async ({
