@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.jobs import jobs, psycopg_conninfo
 from app.core.mail import MemoryMailer
 from app.modules.catalog.models import Course
-from app.modules.identity.models import User
+from app.modules.identity.models import EmailToken, EmailTokenPurpose, User, UserSession
 from app.modules.learning.models import ActivityDaily, Enrollment
 from app.modules.notifications import jobs as notification_jobs
 from app.modules.notifications.models import LearningReminder, Notification
@@ -149,6 +149,53 @@ async def test_nightly_cleanup_purges_old_read_notifications(db: AsyncSession, l
     await db.commit()
     await notification_jobs.nightly_cleanup.func(timestamp=int(now.timestamp()))
     assert sorted(await _titles(db, learner)) == ["Bienvenue sur LearnHub", "Récente"]
+
+
+async def test_nightly_cleanup_purges_expired_sessions_and_email_links(
+    db: AsyncSession, learner: User
+) -> None:
+    now = datetime.now(UTC)
+    old, recent = now - timedelta(days=40), now - timedelta(days=10)
+    user_id = learner.id
+
+    def session(label: str, **times: datetime) -> UserSession:
+        return UserSession(
+            user_id=user_id,
+            token_hash=label.encode(),
+            expires_at=times.get("expires_at", now + timedelta(days=1)),
+            revoked_at=times.get("revoked_at"),
+            ip="192.0.2.1",
+            user_agent=label,
+        )
+
+    def token(label: str, **times: datetime) -> EmailToken:
+        return EmailToken(
+            user_id=user_id,
+            purpose=EmailTokenPurpose.VERIFY,
+            token_hash=label.encode(),
+            expires_at=times.get("expires_at", now + timedelta(days=1)),
+            used_at=times.get("used_at"),
+        )
+
+    db.add_all(
+        [
+            session("active"),
+            session("expirée il y a 10 jours", expires_at=recent),
+            session("expirée il y a 40 jours", expires_at=old),
+            session("révoquée il y a 40 jours", revoked_at=old),
+            token("valide"),
+            token("utilisé il y a 3 jours", used_at=now - timedelta(days=3)),
+            token("utilisé il y a 10 jours", used_at=recent),
+            token("expiré il y a 10 jours", expires_at=recent),
+        ]
+    )
+    await db.commit()
+    await notification_jobs.nightly_cleanup.func(timestamp=int(now.timestamp()))
+    db.expire_all()
+    sessions = await db.scalars(select(UserSession.user_agent).where(UserSession.user_id == user_id))
+    assert sorted(str(agent) for agent in sessions) == ["active", "expirée il y a 10 jours"]
+    tokens = await db.scalars(select(EmailToken.token_hash).where(EmailToken.user_id == user_id))
+    assert sorted(t.decode() for t in tokens) == ["utilisé il y a 3 jours", "valide"]
 
 
 async def test_worker_schedule_and_schema(db: AsyncSession) -> None:
