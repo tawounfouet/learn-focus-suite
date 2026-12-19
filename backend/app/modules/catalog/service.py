@@ -283,17 +283,13 @@ def lesson_stats() -> Select[uuid.UUID, int, int]:
 
 
 async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User | None = None) -> CoursePage:
-    stats = lesson_stats().subquery()
-    lesson_count = func.coalesce(stats.c.lesson_count, 0)
-    duration = func.coalesce(stats.c.duration_min, 0)
-    learners_sq = learner_count_subquery().subquery()
-    learners = func.coalesce(learners_sq.c.learner_count, 0)
-
+    # Les tris ne dépendent pas des compteurs : on choisit d'abord la page, puis on compte leçons et
+    # apprenants pour ses seuls cours (index lessons.course_id et enrollments(course_id, status)).
+    # Agréger les tables entières à chaque page croissait avec le nombre d'inscriptions
+    # (docs/operations/CATALOG_KEYSET_PAGINATION.md, CAT-05).
     stmt = (
-        select(Course, User, lesson_count, duration, learners)
+        select(Course, User)
         .join(User, User.id == Course.instructor_id)
-        .outerjoin(stats, stats.c.course_id == Course.id)
-        .outerjoin(learners_sq, learners_sq.c.course_id == Course.id)
         .where(Course.status == CourseStatus.PUBLISHED)
     )
     if filters.q and filters.q.strip():
@@ -358,6 +354,22 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User |
     rows = (await db.execute(stmt)).all()
     has_more = len(rows) > filters.limit
     page = rows[: filters.limit]
+    page_ids = [row[0].id for row in page]
+    lesson_totals: dict[uuid.UUID, tuple[int, int]] = {}
+    learner_totals: dict[uuid.UUID, int] = {}
+    if page_ids:
+        lesson_totals = {
+            course_id: (count, minutes)
+            for course_id, count, minutes in (
+                await db.execute(lesson_stats().where(Lesson.course_id.in_(page_ids)))
+            ).all()
+        }
+        learner_totals = {
+            course_id: count
+            for course_id, count in (
+                await db.execute(learner_count_subquery().where(Enrollment.course_id.in_(page_ids)))
+            ).all()
+        }
     enrollments: dict[uuid.UUID, Enrollment] = {}
     progress: dict[uuid.UUID, dict[str, object]] = {}
     if viewer is not None and page:
@@ -375,12 +387,12 @@ async def list_catalog(db: AsyncSession, filters: CatalogFilters, viewer: User |
         CourseCardOut(
             course=course_out(course),
             instructor=public_user_out(instructor),
-            lesson_count=count,
-            duration_min=minutes,
-            learner_count=learner_count,
+            lesson_count=lesson_totals.get(course.id, (0, 0))[0],
+            duration_min=lesson_totals.get(course.id, (0, 0))[1],
+            learner_count=learner_totals.get(course.id, 0),
             **progress.get(course.id, progress_fields(None, [])),
         )
-        for course, instructor, count, minutes, learner_count in page
+        for course, instructor in page
     ]
     return CoursePage(
         items=items,
