@@ -1,4 +1,4 @@
-# Back-office technique — spécification
+# Back-office technique - spécification
 
 Statut : validé le 12 décembre 2026, décisions en section 13. Lots 1 et 2 livrés le 13 décembre 2026, ainsi que les gabarits du lot 3 (variables Ansible, règle du proxy) ; reste la vérification en recette (critère 9). Écarts et précisions en section 14.
 
@@ -135,9 +135,9 @@ Fiche utilisateur : en plus des colonnes, compteurs (inscriptions, paiements, se
 | Vue | Colonnes de liste | Recherche | Filtres |
 | --- | --- | --- | --- |
 | Cours (`courses`) | titre, slug, formateur, statut, prix, note, avis, publié le, modifié le | titre, slug | statut, catégorie, niveau, payant ou gratuit |
-| Modules (`modules`) | cours, position, titre | titre | — |
+| Modules (`modules`) | cours, position, titre | titre | - |
 | Leçons (`lessons`) | cours, module, position, titre, type, accès, durée, vidéo | titre | type, accès, avec ou sans vidéo |
-| Questions (`quiz_questions`) | leçon, position, énoncé (tronqué) | énoncé | — |
+| Questions (`quiz_questions`) | leçon, position, énoncé (tronqué) | énoncé | - |
 | Ressources (`resources`) | leçon, nom, type, fichier ou lien, taille | nom | type |
 | Vidéos (`videos`) | propriétaire, niveau, statut, YouTube, durée, créée | identifiant YouTube | niveau, statut, à publier sur YouTube |
 | Dépôts (`media_uploads`) | propriétaire, usage, type, taille, statut, nom d'origine, créé | nom d'origine | usage, statut, en plusieurs parties |
@@ -147,7 +147,7 @@ Fiche utilisateur : en plus des colonnes, compteurs (inscriptions, paiements, se
 | Vue | Colonnes de liste | Recherche | Filtres |
 | --- | --- | --- | --- |
 | Inscriptions (`enrollments`) | apprenant, cours, statut, inscrit le, dernière activité, terminé le, révoqué le | e-mail, titre du cours | statut, terminé |
-| Progression (`lesson_progress`) | inscription, leçon, terminée le | — | — |
+| Progression (`lesson_progress`) | inscription, leçon, terminée le | - | - |
 | Activité (`activity_daily`) | utilisateur, jour, minutes | e-mail | période |
 | Certificats (`certificates`) | numéro, code, apprenant, cours, délivré, révoqué | code, numéro | révoqué |
 
@@ -173,7 +173,7 @@ La fiche affiche un lien vers le tableau de bord Stripe (session, payment intent
 | Vue | Colonnes de liste | Recherche | Filtres |
 | --- | --- | --- | --- |
 | Notifications (`notifications`) | destinataire, type, titre, créée, lue | titre | type, lue |
-| Rappels (`learning_reminders`) | utilisateur, jour local, type, envoyé | — | type |
+| Rappels (`learning_reminders`) | utilisateur, jour local, type, envoyé | - | type |
 | File d'e-mails (`notification_outbox`) | type d'événement, statut, tentatives, prochain essai, bail, expire, dernière erreur, envoyé | type d'événement, clé d'idempotence | statut, type d'événement, en erreur |
 
 Le destinataire et le contenu d'un e-mail ne sont pas lisibles (chiffrés) : la vue sert à voir l'état de la file, pas à lire les messages.

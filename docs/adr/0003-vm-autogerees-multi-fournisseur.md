@@ -12,7 +12,7 @@ Une infrastructure tout Azure (Container Apps, base managée, Key Vault, Blob St
 
 - L'application (Caddy, API, worker, PostgreSQL) tourne sur **des VM Ubuntu 24.04 que nous gérons**, installées par Ansible.
 - Un fournisseur ne doit fournir que le **plus petit dénominateur commun** : VM, IP publique, réseau privé, pare-feu, disque, clé SSH.
-- Un module Terraform par fournisseur — **Hetzner, Azure, AWS, GCP, DigitalOcean** — respecte un **contrat commun** (mêmes entrées, même inventaire Ansible). Les tailles sont abstraites (`small`, `medium`). Les rôles Ansible ne mentionnent aucun fournisseur.
+- Un module Terraform par fournisseur - **Hetzner, Azure, AWS, GCP, DigitalOcean** - respecte un **contrat commun** (mêmes entrées, même inventaire Ansible). Les tailles sont abstraites (`small`, `medium`). Les rôles Ansible ne mentionnent aucun fournisseur.
 - **Cloudflare est la couche commune**, hors fournisseur de VM : DNS et stockage R2 (API S3). Avec GHCR (images), Resend, Stripe et le coffre Ansible, ce sont les « ancres » qui ne bougent pas lors d'une bascule.
 - Le DNS désigne le fournisseur actif (`active_provider`). Changer de fournisseur = restaurer la dernière sauvegarde (ADR 0005) chez le nouveau, puis basculer le DNS (procédure de `INFRA.md`, section 8).
 - Mode v1 : **secours froid** (seul le fournisseur actif a des VM).

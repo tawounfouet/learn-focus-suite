@@ -59,7 +59,7 @@ export function RoleSwitcher({
             <span className="text-muted-foreground">Vue : </span>
             <span className="font-medium text-foreground">{SHORT[role]}</span>
           </span>
-          <span className="sr-only"> — {ROLE_LABELS[role].toLowerCase()}, changer de vue (démo)</span>
+          <span className="sr-only"> - {ROLE_LABELS[role].toLowerCase()}, changer de vue (démo)</span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </>
       )}

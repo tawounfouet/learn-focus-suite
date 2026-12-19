@@ -64,7 +64,7 @@ export default function InstructorDashboard() {
                   value={
                     overview.averageRating !== null
                       ? `${overview.averageRating.toLocaleString("fr-FR")}${NBSP}/${NBSP}5`
-                      : "—"
+                      : "-"
                   }
                   subtitle={`Taux de complétion : ${overview.completionRate}${NBSP}%`}
                   icon={Star}

@@ -288,7 +288,7 @@ export default function StudioLessons() {
                             {row.title}
                           </Link>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            Module {row.module.position} · leçon {row.position} — {row.module.title}
+                            Module {row.module.position} · leçon {row.position} - {row.module.title}
                           </p>
                         </td>
                         {shown("course") && (
@@ -321,7 +321,7 @@ export default function StudioLessons() {
                         )}
                         {shown("quiz") && (
                           <td className="px-3 py-3 text-right align-top tabular-nums">
-                            {row.quizCount || "—"}
+                            {row.quizCount || "-"}
                           </td>
                         )}
                       </tr>

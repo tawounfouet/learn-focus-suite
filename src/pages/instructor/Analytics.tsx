@@ -287,7 +287,7 @@ export default function Analytics() {
                                 </div>
                               </td>
                               <td className="py-3 text-right tabular-nums">
-                                {c.rating !== null ? c.rating.toLocaleString("fr-FR") : "—"}
+                                {c.rating !== null ? c.rating.toLocaleString("fr-FR") : "-"}
                               </td>
                             </tr>
                           ))}

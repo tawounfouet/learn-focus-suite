@@ -1,4 +1,4 @@
-# LearnHub — API REST v1
+# LearnHub - API REST v1
 
 > Version du 8 décembre 2026. Le contrat qui fait foi est le fichier `openapi.json` généré par FastAPI ; ce document en donne la conception. Voir aussi [`DATA_MODEL.md`](./DATA_MODEL.md), [`STACK.md`](./STACK.md) et [`ROADMAP.md`](./ROADMAP.md).
 
@@ -214,19 +214,19 @@ interface Page<T> { items: T[]; nextCursor: string | null }
 
 | Méthode et chemin | Accès | Remplace | Succès |
 | --- | --- | --- | --- |
-| `GET /auth/captcha` | public | — | 200 |
-| `POST /auth/register` | public | — | 201 |
+| `GET /auth/captcha` | public | - | 200 |
+| `POST /auth/register` | public | - | 201 |
 | `POST /auth/login` | public | `DemoSession` | 200 |
 | `POST /auth/logout` | connecté | `clearDemoRole` | 204 |
-| `POST /auth/verify-email` | public | — | 204 |
-| `POST /auth/verify-email/resend` | connecté | — | 202 |
-| `POST /auth/password/forgot` | public | — | 202 |
-| `POST /auth/password/reset` | public | — | 204 |
+| `POST /auth/verify-email` | public | - | 204 |
+| `POST /auth/verify-email/resend` | connecté | - | 202 |
+| `POST /auth/password/forgot` | public | - | 202 |
+| `POST /auth/password/reset` | public | - | 204 |
 | `GET /me` | connecté | `getUser` | 200 |
 | `PATCH /me` | connecté | `updateProfile` | 200 |
 | `PUT /me/preferences` | connecté | `updatePreferences` | 200 |
-| `GET /me/export` | connecté | — | 200 |
-| `DELETE /me` | connecté | — | 204 |
+| `GET /me/export` | connecté | - | 200 |
+| `DELETE /me` | connecté | - | 204 |
 
 ### `GET /auth/captcha`
 
@@ -335,7 +335,7 @@ Anonymise le compte (voir `DATA_MODEL.md`) et révoque toutes les sessions. Erre
 | `GET /courses` | public | `listCatalog` | 200 |
 | `GET /courses/{idOrSlug}` | public | `getCourseDetail` | 200 |
 | `GET /courses/{id}/lessons/{lessonId}` | public si la leçon est publique ; sinon inscrit actif, formateur du cours, admin | `LessonPlayer` | 200 |
-| `POST /lessons/{id}/playback` | mêmes règles que la leçon | — | 200 |
+| `POST /lessons/{id}/playback` | mêmes règles que la leçon | - | 200 |
 | `POST /lessons/{id}/quiz-attempts` | inscrit actif | correction côté client | 200 |
 | `GET /lessons/{id}/comments` | inscrit actif, formateur du cours, admin | `listComments` | 200 |
 | `POST /lessons/{id}/comments` | vérifié, inscrit actif ou formateur du cours | `addComment` | 201 |
@@ -448,15 +448,15 @@ Réponse 204.
 | --- | --- | --- | --- |
 | `POST /courses/{id}/enrollments` | vérifié | `enroll` (gratuit) | 201 ou 200 |
 | `POST /courses/{id}/checkout` | vérifié | `enroll` (payant) | 201 |
-| `POST /webhooks/stripe` | Stripe (signature) | — | 200 |
+| `POST /webhooks/stripe` | Stripe (signature) | - | 200 |
 | `GET /me/courses` | connecté | `listMyCourses` | 200 |
 | `PUT /me/courses/{id}/lessons/{lessonId}/completion` | inscrit actif | `setLessonCompleted` | 200 |
 | `PUT /me/courses/{id}/last-lesson` | inscrit actif | `setLastLesson` | 204 |
 | `GET /me/dashboard` | connecté | `getLearnerDashboard` | 200 |
 | `GET /me/certificates` | connecté | `listCertificates` | 200 |
 | `GET /certificates/{id}` | propriétaire, admin | `getCertificate` | 200 |
-| `GET /certificates/{id}/pdf` | propriétaire, admin | — | 302 |
-| `GET /certificates/verify/{code}` | public | — | 200 |
+| `GET /certificates/{id}/pdf` | propriétaire, admin | - | 302 |
+| `GET /certificates/verify/{code}` | public | - | 200 |
 | `GET /me/notifications` | connecté | `listNotifications` | 200 |
 | `POST /notifications/{id}/read` | propriétaire | `markNotificationRead` | 204 |
 | `POST /me/notifications/read-all` | connecté | `markAllNotificationsRead` | 204 |
@@ -563,7 +563,7 @@ Aucune autre donnée personnelle. `not_found` si le code n'existe pas. Le code e
 
 Réponse 200 : `Page<{ id: string; kind: "info" | "success" | "warning"; title: string; message: string; link?: string; createdAt: string; read: boolean }>`, plus `unreadCount: number` (toutes les non lues). Les plus récentes d'abord, 50 par page ; `link` est un chemin interne du front.
 
-Événements notifiés (R14) — toujours in-app, par e-mail seulement si la préférence indiquée est active, l'adresse vérifiée et le compte actif :
+Événements notifiés (R14) - toujours in-app, par e-mail seulement si la préférence indiquée est active, l'adresse vérifiée et le compte actif :
 
 | Événement | Destinataire | E-mail |
 | --- | --- | --- |
@@ -595,15 +595,15 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
 | `GET /instructor/courses/{id}` | formateur du cours | `getCourseDraft` | 200 |
 | `PUT /instructor/courses/{id}` | formateur du cours | `saveCourse` (mise à jour) | 200 |
 | `POST /instructor/courses/{id}/submit` | formateur du cours | `saveCourse` (statut `review`) | 200 |
-| `POST /instructor/courses/{id}/request-review` | formateur du cours | — | 200 |
+| `POST /instructor/courses/{id}/request-review` | formateur du cours | - | 200 |
 | `POST /instructor/courses/{id}/duplicate` | formateur du cours | `duplicateCourse` | 201 |
 | `POST /instructor/courses/{id}/archive` | formateur du cours | `setCourseArchived(true)` | 200 |
 | `POST /instructor/courses/{id}/unarchive` | formateur du cours | `setCourseArchived(false)` | 200 |
 | `GET /instructor/students` | formateur | `listInstructorStudents` | 200 |
 | `POST /instructor/students/{userId}/messages` | formateur | `sendMessageToLearner` | 202 |
-| `POST /uploads` | formateur ; connecté pour l'avatar | — | 201 |
-| `POST /uploads/{id}/complete` | auteur du dépôt | — | 200 |
-| `POST /instructor/videos` | formateur | — | 201 |
+| `POST /uploads` | formateur ; connecté pour l'avatar | - | 201 |
+| `POST /uploads/{id}/complete` | auteur du dépôt | - | 200 |
+| `POST /instructor/videos` | formateur | - | 201 |
 | `GET /studio/lessons/{id}` | formateur du cours ou admin | `getStudioLesson` | 200 |
 | `PUT /studio/lessons/{id}` | formateur du cours ou admin | `saveStudioLesson` | 200 |
 | `GET /studio/courses` | formateur (ses cours) ou admin (tous) | `listStudioCourses` | 200 |
@@ -616,7 +616,7 @@ Toutes ces routes exigent le rôle `instructor` (ou `admin` pour la lecture).
 | `POST /studio/courses/{id}/trash` | formateur du cours ou admin | `trashCourse` | 200 |
 | `POST /studio/courses/{id}/restore` | formateur du cours ou admin | `restoreCourse` | 200 |
 | `DELETE /studio/courses/{id}` | formateur du cours ou admin | `deleteCourse` | 204 |
-| `POST /webhooks/bunny` | Bunny (signature) | — | 200 (v1.1) |
+| `POST /webhooks/bunny` | Bunny (signature) | - | 200 (v1.1) |
 
 ### `GET /instructor/dashboard`
 
@@ -798,7 +798,7 @@ Mêmes règles que l'enregistrement du cours : un cours en modération ne se mod
 | `code` | `language` (`[a-z0-9+#.-]`, 30 au plus), `code` (20 000 au plus) | Texte brut, sans balisage |
 | `callout` | `text` (1 à 2 000), `variant` : `info`, `tip` ou `warning` | |
 | `quote` | `text` (1 à 2 000) | |
-| `divider` | — | |
+| `divider` | - | |
 | `table` | `header` (vrai par défaut), `rows` : 1 à 30 lignes de 1 à 8 cellules (500 caractères), même largeur partout | |
 | `image` | `alt` (1 à 300, obligatoire), `caption` (300 au plus) ; à l'écriture `uploadId` (dépôt d'usage `image`) ou `key` (image déjà dans la leçon) | À la lecture : `url` signée (24 h) ; `key` seulement pour l'éditeur |
 | `embed` | `provider` : `youtube`, `videoId` (11 caractères) | Le front ne charge YouTube qu'au clic |

@@ -10,7 +10,7 @@ try {
   process.exit(0);
 }
 const metrics = data.metrics ?? {};
-const ms = (value) => (typeof value === "number" ? `${value.toFixed(0)} ms` : "—");
+const ms = (value) => (typeof value === "number" ? `${value.toFixed(0)} ms` : "-");
 
 const rows = [
   ["Lecture", "http_req_duration{kind:read}", 300],
@@ -24,7 +24,7 @@ for (const [label, key, target] of rows) {
   const m = metrics[key];
   if (!m) continue;
   const ok = m["p(95)"] < target ? "✅" : "❌";
-  const count = metrics[key.replace("http_req_duration", "http_reqs")]?.count ?? "—";
+  const count = metrics[key.replace("http_req_duration", "http_reqs")]?.count ?? "-";
   console.log(
     `| ${label} | ${count} | ${ms(m.med)} | ${ms(m["p(95)"])} | ${ms(m["p(99)"])} | ${ms(m.max)} | ${ok} < ${target} ms |`,
   );

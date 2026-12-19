@@ -103,7 +103,7 @@
 | Friendly Captcha GmbH | Anti-robot à l'inscription | Signaux techniques du navigateur, sans cookie | Allemagne (UE) | À accepter | Non avec le point d'accès UE (`app_captcha_endpoint: eu`) |
 | Sentry (facultatif) | Erreurs | Événements d'erreur expurgés | Région UE à choisir | À accepter | Société américaine : à vérifier |
 | Collecteur de traces (facultatif) | Traces | Traces techniques | À choisir dans l'UE | À accepter | Selon le choix |
-| Vercel | Front des aperçus de pull request | Aucune donnée réelle (données de démonstration) | Fonctions à Francfort | — | — |
+| Vercel | Front des aperçus de pull request | Aucune donnée réelle (données de démonstration) | Fonctions à Francfort | - | - |
 
 ## Droits des personnes
 

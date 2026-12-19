@@ -1,4 +1,4 @@
-# LearnHub — Modèle de données v1
+# LearnHub - Modèle de données v1
 
 > Version du 8 décembre 2026. Base : PostgreSQL 16 dans les trois environnements (Docker en développement, Neon en recette, VPS Hetzner en production). Voir aussi [`STACK.md`](./STACK.md), [`ROADMAP.md`](./ROADMAP.md) et [`API.md`](./API.md).
 

@@ -20,7 +20,7 @@ export default function LessonPreview() {
         className="sticky top-0 z-10 flex items-center justify-center gap-2 bg-warning px-4 py-2 text-sm font-medium text-warning-foreground"
       >
         <Eye className="h-4 w-4" aria-hidden="true" />
-        Aperçu — version enregistrée, non publiée
+        Aperçu - version enregistrée, non publiée
       </p>
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <QueryState query={query}>

@@ -1,4 +1,4 @@
-# Studio — administration des contenus d'apprentissage
+# Studio - administration des contenus d'apprentissage
 
 Statut : validé le 12 décembre 2026, décisions en section 11. Lot 1 livré le 12 décembre 2026. Inspiration : l'administration de WordPress et de ses extensions LMS (LearnDash, Tutor LMS), adaptée à LearnHub.
 
@@ -110,7 +110,7 @@ Une leçon s'ouvre dans son propre écran (`/studio/lessons/:lessonId`), avec le
   - Mise en forme dans le texte : gras, italique, code, lien. Le texte est stocké en balisage restreint (`**gras**`, `*italique*`, `` `code` ``, `[lien](https://…)`), validé côté API (liens https et mailto seulement) et affiché en éléments React ; jamais de HTML stocké.
 - **Panneau latéral** : type, durée, accès (aperçu gratuit ou inscrits), vidéo, ressources, résumé.
 - **Quiz** (leçons de type quiz) : questions à choix unique, 2 à 6 réponses, bonne réponse, explication, ordre par boutons « Monter » et « Descendre » ; seuil de réussite fixe (70 %) ; introduction facultative au-dessus des questions ; aperçu tel que l'apprenant le verra.
-- **Aperçu** : la leçon rendue par le lecteur réel (`LessonPlayer`), dans un nouvel onglet, avec le bandeau « Aperçu — non publié ».
+- **Aperçu** : la leçon rendue par le lecteur réel (`LessonPlayer`), dans un nouvel onglet, avec le bandeau « Aperçu - non publié ».
 
 ### 4.5 Médiathèque
 
@@ -221,7 +221,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 | 1. Éditeur de leçon | Essai TipTap, écran de leçon, éditeur de blocs (blocs existants et nouveaux), constructeur de quiz, aperçu, API leçon seule, sauvegarde automatique | 6 jours | **livré** |
 | 2. Coquille du Studio et listes | Barre latérale, recherche globale, listes à onglets et actions groupées (cours, leçons), options de l'écran, redirections depuis `/instructor` et `/admin`, édition d'un cours par un admin | 4 jours | **livré** |
 | 3. Programme et panneau Publier | Glisser-déposer des modules et leçons, planification, corbeille, aperçu du cours | 3 jours | **livré** |
-| — | **Recette du J4** (comptes à fournir), avec le socle du back-office SQLAdmin (`docs/BACKOFFICE.md`) | — | après le lot 3 |
+| - | **Recette du J4** (comptes à fournir), avec le socle du back-office SQLAdmin (`docs/BACKOFFICE.md`) | - | après le lot 3 |
 | 4. Médiathèque | Liste, fiche, « Utilisé dans », fenêtre de sélection depuis l'éditeur, suppression contrôlée | 3 jours | v1 |
 | 5. Révisions et verrou | Révisions des cours, comparaison, restauration, verrou souple, conflits de version | 3 jours | v1 |
 | 6. Apprenants et fiche utilisateur | Liste et fiche de progression, inscription manuelle, accès offert, retrait, remise à zéro, export ; fiche utilisateur complète | 4 jours | v1 |
@@ -230,7 +230,7 @@ L'actuel `PUT /instructor/courses/{id}` reste disponible pendant la transition, 
 | 9. Taxonomies | Catégories en table (migration), mots-clés gérés, fusion | 2 jours | selon les besoins |
 | 10. Codes promo | Modèle, Stripe, application au paiement, rapports (admin seulement) | 3 jours | selon les besoins |
 | 11. Réglages et certificat | Réglages du site, modèle de certificat | 2 jours | selon les besoins |
-| Plus tard | Pages du site, version de travail des cours publiés, formateurs de confiance, rôle « éditeur » | — | après la v1 |
+| Plus tard | Pages du site, version de travail des cours publiés, formateurs de confiance, rôle « éditeur » | - | après la v1 |
 
 Total des lots 1 à 11 : environ **36 jours** de développement, tests compris (unitaires, API, e2e démo et réel, accessibilité). Chaque lot est livrable seul ; les lots 1 à 3 donnent déjà un Studio utilisable pour produire de vrais cours. Après la recette, l'ordre des lots 4 à 11 suit les besoins constatés sur les premiers cours.
 
