@@ -20,7 +20,7 @@ import { ProgressBar } from "@/components/common/ProgressBar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useInstructorAnalytics } from "@/hooks/queries";
-import { chartTheme } from "@/lib/chart-theme";
+import { chartTheme, tooltipFormatter } from "@/lib/chart-theme";
 import { downloadCsv } from "@/lib/csv";
 import { formatMoney, formatMonthShort, formatNumber, NBSP } from "@/lib/format";
 
@@ -114,7 +114,11 @@ export default function Analytics() {
                   }}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <LineChart data={series} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <LineChart
+                      accessibilityLayer={false}
+                      data={series}
+                      margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                    >
                       <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
                       <XAxis
                         dataKey="month"
@@ -161,7 +165,11 @@ export default function Analytics() {
                   }}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={series} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                    <BarChart
+                      accessibilityLayer={false}
+                      data={series}
+                      margin={{ top: 5, right: 10, left: 0, bottom: 0 }}
+                    >
                       <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
                       <XAxis
                         dataKey="month"
@@ -176,10 +184,7 @@ export default function Analytics() {
                         tickFormatter={(v: number) => `${formatNumber(v)}${NBSP}€`}
                         width={70}
                       />
-                      <Tooltip
-                        {...chartTheme.tooltip}
-                        formatter={(v: number) => [formatMoney(v), "Revenus"]}
-                      />
+                      <Tooltip {...chartTheme.tooltip} formatter={tooltipFormatter(formatMoney, "Revenus")} />
                       <Bar
                         dataKey="revenus"
                         name="Revenus"
@@ -201,6 +206,7 @@ export default function Analytics() {
                 >
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart
+                      accessibilityLayer={false}
                       data={distribution}
                       layout="vertical"
                       margin={{ top: 0, right: 20, left: 10, bottom: 0 }}
@@ -221,7 +227,7 @@ export default function Analytics() {
                         tickLine={false}
                         width={80}
                       />
-                      <Tooltip {...chartTheme.tooltip} formatter={(v: number) => [v, "Apprenants"]} />
+                      <Tooltip {...chartTheme.tooltip} formatter={tooltipFormatter((v) => v, "Apprenants")} />
                       <Bar
                         dataKey="count"
                         name="Apprenants"

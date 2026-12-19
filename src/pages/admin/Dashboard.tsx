@@ -21,7 +21,7 @@ import { CourseStatusBadge, Pill } from "@/components/common/Badges";
 import { Button } from "@/components/ui/button";
 import { useAdminDashboard } from "@/hooks/queries";
 import { getAdminReports } from "@/data/api";
-import { chartTheme } from "@/lib/chart-theme";
+import { chartTheme, tooltipFormatter } from "@/lib/chart-theme";
 import { downloadCsv } from "@/lib/csv";
 import { ROLE_LABELS } from "@/domain/labels";
 import { fullName } from "@/domain/selectors";
@@ -141,7 +141,11 @@ export default function AdminDashboard() {
                   }}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <AreaChart data={series} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                    <AreaChart
+                      accessibilityLayer={false}
+                      data={series}
+                      margin={{ top: 5, right: 10, left: 0, bottom: 0 }}
+                    >
                       <defs>
                         <linearGradient id="admin-revenue" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor={chartTheme.series[1]} stopOpacity={0.3} />
@@ -162,10 +166,7 @@ export default function AdminDashboard() {
                         tickFormatter={(v: number) => formatMoneyCompact(v)}
                         width={70}
                       />
-                      <Tooltip
-                        {...chartTheme.tooltip}
-                        formatter={(v: number) => [formatMoney(v), "Revenus"]}
-                      />
+                      <Tooltip {...chartTheme.tooltip} formatter={tooltipFormatter(formatMoney, "Revenus")} />
                       <Area
                         type="monotone"
                         dataKey="revenus"
@@ -186,7 +187,11 @@ export default function AdminDashboard() {
                   }}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={series} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <BarChart
+                      accessibilityLayer={false}
+                      data={series}
+                      margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                    >
                       <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
                       <XAxis
                         dataKey="month"
@@ -202,7 +207,7 @@ export default function AdminDashboard() {
                       />
                       <Tooltip
                         {...chartTheme.tooltip}
-                        formatter={(v: number) => [v, "Nouveaux utilisateurs"]}
+                        formatter={tooltipFormatter((v) => v, "Nouveaux utilisateurs")}
                       />
                       <Bar dataKey="utilisateurs" fill={chartTheme.series[0]} radius={[4, 4, 0, 0]} />
                     </BarChart>
