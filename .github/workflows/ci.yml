@@ -92,7 +92,7 @@ jobs:
       LH_TEST_DATABASE_URL: postgresql+asyncpg://learnhub:learnhub@localhost:5432/learnhub_test
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - run: uv sync --frozen
@@ -157,7 +157,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: Mot de passe des comptes de démonstration (aléatoire)
