@@ -247,3 +247,15 @@ async def test_insert_before_first_page_does_not_duplicate_following_pages(
         cursor = response.json()["nextCursor"]
     assert sorted(slugs) == sorted(original)
     assert "new-high-popularity" not in slugs
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_catalog_counts_match_course_detail(client: httpx.AsyncClient) -> None:
+    # Les compteurs sont calculés pour la seule page (CAT-05) : ils doivent rester ceux de la fiche.
+    items = await _all(client)
+    assert any(item["learnerCount"] > 0 for item in items)  # apprenants de démonstration
+    for item in items:
+        detail = (await client.get(f"/api/v1/courses/{item['course']['slug']}")).json()
+        assert item["learnerCount"] == detail["learnerCount"], item["course"]["slug"]
+        assert item["lessonCount"] == detail["lessonCount"]
+        assert item["durationMin"] == detail["durationMin"]
