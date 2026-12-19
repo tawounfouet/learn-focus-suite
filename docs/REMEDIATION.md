@@ -1,7 +1,7 @@
-# Remédiation de la maquette - learn-focus-suite
+# Remédiation de la maquette - LearnHub (dépôt anciennement `learn-focus-suite`)
 
 > **Version** : 1.0 - 8 décembre 2026
-> **Base** : commit `205c65b` (3 février 2026) de [tawounfouet/learn-focus-suite](https://github.com/tawounfouet/learn-focus-suite)
+> **Base** : commit `205c65b` (3 février 2026) de [tawounfouet/learnhub](https://github.com/tawounfouet/learnhub) (alors nommé `learn-focus-suite`)
 > **Source** : audit du 8 décembre 2026 (constats H1–H5, M1–M7, F1–F8)
 
 ---
