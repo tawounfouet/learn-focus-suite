@@ -9,6 +9,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint ne prend pas encore en charge TypeScript 7 (voir #72) : à retirer dès qu'il
+      # l'annonce.
+      - dependency-name: typescript
+        versions: [">=7"]
+      # tailwind-merge 3 ne prend en charge que Tailwind CSS 4 (voir #73) : à retirer avec la
+      # migration vers Tailwind 4.
+      - dependency-name: tailwind-merge
+        versions: [">=3"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
