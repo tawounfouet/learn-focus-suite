@@ -18,6 +18,10 @@ updates:
       # migration vers Tailwind 4.
       - dependency-name: tailwind-merge
         versions: [">=3"]
+      # Types de Node alignés sur le Node d'exécution (22, voir #87) : à relever avec la CI et la
+      # production.
+      - dependency-name: "@types/node"
+        versions: [">=23"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
