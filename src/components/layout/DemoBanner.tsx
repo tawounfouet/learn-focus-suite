@@ -8,7 +8,7 @@ export function DemoBanner() {
     <div className="flex items-start gap-3 border-b border-border bg-accent/60 px-4 py-2 text-sm text-accent-foreground sm:items-center print:hidden">
       <Info className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" aria-hidden="true" />
       <p className="flex-1">
-        <strong className="font-semibold">Mode démonstration</strong> — les données sont fictives et
+        <strong className="font-semibold">Mode démonstration</strong> - les données sont fictives et
         enregistrées uniquement dans ce navigateur.
       </p>
       <button

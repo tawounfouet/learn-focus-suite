@@ -1,4 +1,4 @@
-# LearnHub — Plan de mise en œuvre de l'infrastructure
+# LearnHub - Plan de mise en œuvre de l'infrastructure
 
 > Version du 8 décembre 2026. Met en œuvre [`INFRA.md`](./INFRA.md) (spécifications) et les [ADR 0002 à 0010](./adr/README.md). Les décisions D1 à D7 sont validées. Chaque étape est cochée ici quand elle est terminée.
 
@@ -6,9 +6,9 @@
 
 | Phase | Étapes | But | Dépend de |
 | --- | --- | --- | --- |
-| 0. Préalables | — | Comptes, jetons, domaine | — |
-| A. Développement local | 1 | Lancer toute l'application sans Docker | — |
-| B. Socle portable | 2, 6 | Code Terraform par fournisseur, Ansible indépendant du fournisseur | — |
+| 0. Préalables | - | Comptes, jetons, domaine | - |
+| A. Développement local | 1 | Lancer toute l'application sans Docker | - |
+| B. Socle portable | 2, 6 | Code Terraform par fournisseur, Ansible indépendant du fournisseur | - |
 | C. Deux fournisseurs | 3, 5, 7, 8 | Azure, couche edge, bascule, CI ; **première bascule répétée** | B |
 | D. Trois fournisseurs de plus | 4 | AWS, GCP, DigitalOcean (test de fumée) | B, C |
 | E. Aperçus de PR | 9 | Environnement `preview` sur Vercel et Neon | A |
@@ -21,7 +21,7 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 
 **Découpage en pull requests.** Une PR par phase (deux pour la phase C), pour garder des revues lisibles. La PR #2 (socle backend, première version de l'infrastructure, spécifications) est fusionnée avant la phase B.
 
-## Phase 0 — Préalables (actions du porteur du projet)
+## Phase 0 - Préalables (actions du porteur du projet)
 
 | # | Action | Nécessaire pour |
 | --- | --- | --- |
@@ -37,9 +37,9 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 | 0.10 | AWS, GCP, DigitalOcean : comptes, OIDC (AWS, GCP) ou jeton (DigitalOcean) | D |
 | 0.11 | GitGuardian : marquer comme faux positifs les alertes de l'ancien commit `d43ba7d` (PR #2) | Fusion de la PR #2 |
 
-## Phase A — Développement local
+## Phase A - Développement local
 
-### Étape 1 — Mode local natif
+### Étape 1 - Mode local natif
 
 - **Objectif** : lancer l'API, le front et Mailpit sans Docker, avec PostgreSQL 16 installé sur le poste ([INFRA.md, 3.1](./INFRA.md), ADR 0007).
 - **Livrables**
@@ -52,9 +52,9 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 - **Fini quand** : sur un poste neuf, `make db-native && make dev` donne une application fonctionnelle (inscription, e-mail dans Mailpit, connexion) ; le workflow passe sur Ubuntu et macOS.
 - **Taille** : S.
 
-## Phase B — Socle portable
+## Phase B - Socle portable
 
-### Étape 2 — Réorganiser Terraform par fournisseur
+### Étape 2 - Réorganiser Terraform par fournisseur
 
 - **Objectif** : passer de `modules/hetzner` + `envs/<env>` à `modules/compute-<fournisseur>` + `stacks/<env>/<racine>` ([INFRA.md, 5 et 6](./INFRA.md)).
 - **Tâches**
@@ -66,7 +66,7 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 - **Fini quand** : `tofu validate` passe sur toutes les racines ; le contrat est vérifié par la CI.
 - **Taille** : M.
 
-### Étape 6 — Ansible indépendant du fournisseur
+### Étape 6 - Ansible indépendant du fournisseur
 
 - **Objectif** : aucune mention d'un fournisseur dans `infra/ansible/roles` ([INFRA.md, 7](./INFRA.md)).
 - **Tâches**
@@ -78,37 +78,37 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 - **Fini quand** : `ansible-lint` (profil *production*) passe ; une recherche de « hetzner », « azure », etc. dans `roles/` ne trouve rien.
 - **Taille** : S.
 
-## Phase C — Deux fournisseurs et première bascule
+## Phase C - Deux fournisseurs et première bascule
 
-### Étape 3 — Module Azure
+### Étape 3 - Module Azure
 
 - **Livrables** : `modules/compute-azure` (groupe de ressources, VNet et sous-réseau, groupe de sécurité réseau, IP publiques statiques, VM `Standard_B2als_v2` / `Standard_B4als_v2`, disque de données au LUN 0, utilisateur `lhadmin`), racines `stacks/<env>/azure`, authentification OIDC en CI.
 - **Point à confirmer au premier `apply`** : le chemin du disque par LUN sur l'image Ubuntu 24.04.
 - **Fini quand** : une recette temporaire est créée chez Azure, `site.yml` passe, l'application répond.
 - **Taille** : M.
 
-### Étape 5 — Racines `edge`
+### Étape 5 - Racines `edge`
 
 - **Livrables** : `stacks/<env>/edge` (DNS, R2, projet Neon de recette) ; variable `active_provider` ; adresses lues dans l'état des racines fournisseurs (`terraform_remote_state`).
 - **Fini quand** : changer `active_provider` puis `apply` fait pointer le domaine vers l'autre fournisseur.
 - **Taille** : S.
 
-### Étape 7 — Playbook `migrate.yml`
+### Étape 7 - Playbook `migrate.yml`
 
 - **Objectif** : automatiser les étapes 3 à 6 de la procédure de bascule ([INFRA.md, 8](./INFRA.md)).
 - **Tâches** : racines `stacks/rehearsal/<fournisseur>` (topologie de production, données de démonstration) ; restauration de répétition et contrôles (santé, compte de test, comptage des lignes) ; maintenance sur la source, `pg_switch_wal()` et vérification de l'archivage ; restauration finale, promotion, strophe pgBackRest de la cible ; déploiement de la même version ; procédure pas à pas dans `infra/README.md`.
 - **Fini quand** : l'environnement temporaire `rehearsal` (topologie de production, [INFRA.md, 8](./INFRA.md)) est migré de Hetzner vers Azure puis ramené chez Hetzner, sans perte de données, en moins de 30 minutes d'interruption chacune (critère 3 de `INFRA.md`). **C'est aussi le premier test de restauration** exigé par la feuille de route.
 - **Taille** : L.
 
-### Étape 8 — Workflows *Infra* et *Déploiement*
+### Étape 8 - Workflows *Infra* et *Déploiement*
 
 - **Tâches** : *Infra* avec trois choix (environnement, racine, action) et `validate` de toutes les racines ; *Déploiement* sur le fournisseur désigné par la variable `ACTIVE_PROVIDER` de l'environnement GitHub.
 - **Fini quand** : une fusion sur `main` déploie la recette chez le fournisseur actif ; une étiquette `v*` déploie la production après approbation.
 - **Taille** : S.
 
-## Phase E — Aperçus de pull request
+## Phase E - Aperçus de pull request
 
-### Étape 9 — Environnement `preview`
+### Étape 9 - Environnement `preview`
 
 - **Objectif** : un aperçu Vercel par PR, avec sa branche Neon ([INFRA.md, 3.2](./INFRA.md), ADR 0006).
 - **Tâches**
@@ -119,17 +119,17 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 - **Fini quand** : une PR de test a son aperçu en moins de 10 minutes (inscription, e-mail redirigé, connexion, catalogue) et sa fermeture supprime la branche Neon.
 - **Taille** : M.
 
-## Phase D — Trois fournisseurs de plus
+## Phase D - Trois fournisseurs de plus
 
-### Étape 4 — AWS, GCP, DigitalOcean
+### Étape 4 - AWS, GCP, DigitalOcean
 
 - **Livrables** : `modules/compute-aws`, `compute-gcp`, `compute-digitalocean` et leurs racines, selon le tableau de correspondance de `INFRA.md` (section 6) ; OIDC pour AWS et GCP.
 - **Fini quand** : pour chacun, un environnement temporaire est créé, `site.yml` passe, une sauvegarde de `rehearsal` y est restaurée, les contrôles de santé passent, puis tout est détruit (critère 4 de `INFRA.md`).
 - **Taille** : L (trois modules).
 
-## Phase F — Variantes d'exécution
+## Phase F - Variantes d'exécution
 
-### Étape 10 — Mode `systemd`, proxy Nginx, test hebdomadaire
+### Étape 10 - Mode `systemd`, proxy Nginx, test hebdomadaire
 
 - **Tâches**
   - rôle `app` : `tasks/docker.yml` et `tasks/systemd.yml` (variable `app_runtime`) ; unités `learnhub-api` et `learnhub-worker` durcies ; dossiers de version et lien `current` ([ADR 0009](./adr/0009-deploiement-systemd-sans-docker-en-option.md)) ;
@@ -138,9 +138,9 @@ Ordre de réalisation : A → B → C → E → D → F → G. Les phases A et E
 - **Fini quand** : les quatre combinaisons passent le test de fumée.
 - **Taille** : M.
 
-## Phase G — Documentation
+## Phase G - Documentation
 
-### Étape 11 — Mise à jour des documents
+### Étape 11 - Mise à jour des documents
 
 - `STACK.md` : section Hébergement (multi-fournisseur, variantes), environnements.
 - `ROADMAP.md` : cases du jalon J1 cochées au fur et à mesure.

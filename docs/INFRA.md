@@ -1,4 +1,4 @@
-# LearnHub — Infrastructure multi-fournisseur : spécifications v1
+# LearnHub - Infrastructure multi-fournisseur : spécifications v1
 
 > Version du 8 décembre 2026 (environnements `development` natif et `preview` ajoutés). Décisions D1 à D7 validées. Plan détaillé : [`INFRA_PLAN.md`](./INFRA_PLAN.md). Complète [`STACK.md`](./STACK.md) (choix techniques) et [`infra/README.md`](../infra/README.md) (mode d'emploi). Les raisons des choix sont consignées dans les [ADR](./adr/README.md) 0002 à 0010. Remplace l'hypothèse « Hetzner uniquement » du commit `bde4013`.
 
@@ -27,11 +27,11 @@ Fournisseurs de calcul couverts : **Hetzner Cloud**, **Microsoft Azure**, **Amaz
 | --- | --- | --- | --- | --- | --- |
 | `development` | **local natif** | Poste : `uv run`, `npm run` | PostgreSQL 16 installé sur le poste | Mailpit (binaire) | Locale |
 | `development` | **local Docker** | Poste : `docker compose up` | PostgreSQL 16 en conteneur | Mailpit (conteneur) | Locale |
-| `test` | — | Poste et CI (`pytest`) | Base `learnhub_test` | En mémoire | Le temps des tests |
-| `preview` | — | Vercel, un déploiement par pull request | Une branche Neon par pull request | Redirigés vers une boîte de test | Supprimé à la fermeture de la PR |
-| `staging` (recette) | — | VM, identique à la production | Neon | Resend | Permanent |
-| `staging` (répétition `rehearsal`) | — | VM app et VM PostgreSQL, comme la production | PostgreSQL 16 sur VM | Redirigés vers une boîte de test | Le temps d'une répétition de bascule (section 8) |
-| `production` | — | VM | PostgreSQL 16 sur VM | Resend | Permanent |
+| `test` | - | Poste et CI (`pytest`) | Base `learnhub_test` | En mémoire | Le temps des tests |
+| `preview` | - | Vercel, un déploiement par pull request | Une branche Neon par pull request | Redirigés vers une boîte de test | Supprimé à la fermeture de la PR |
+| `staging` (recette) | - | VM, identique à la production | Neon | Resend | Permanent |
+| `staging` (répétition `rehearsal`) | - | VM app et VM PostgreSQL, comme la production | PostgreSQL 16 sur VM | Redirigés vers une boîte de test | Le temps d'une répétition de bascule (section 8) |
+| `production` | - | VM | PostgreSQL 16 sur VM | Resend | Permanent |
 
 `LH_ENVIRONMENT` décrit le **comportement** de l'application (secrets exigés, cookies, e-mails), pas la façon de la lancer : les deux modes locaux partagent donc la même valeur, `development`, et ne diffèrent que par leur fichier `.env`.
 
@@ -306,11 +306,11 @@ Fournisseur actif par défaut : **Hetzner** pour la recette et la production (mo
 
 | Fournisseur | Secrets | Variables (OIDC, sans secret) |
 | --- | --- | --- |
-| Hetzner | `HCLOUD_TOKEN` | — |
-| Azure | — | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` |
-| AWS | — | `AWS_ROLE_ARN` (rôle assumé par OIDC) |
-| GCP | — | `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID` |
-| DigitalOcean | `DIGITALOCEAN_TOKEN` | — |
+| Hetzner | `HCLOUD_TOKEN` | - |
+| Azure | - | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` |
+| AWS | - | `AWS_ROLE_ARN` (rôle assumé par OIDC) |
+| GCP | - | `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID` |
+| DigitalOcean | `DIGITALOCEAN_TOKEN` | - |
 | Cloudflare (edge) | `CLOUDFLARE_API_TOKEN` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` |
 
 Les autres secrets (clé SSH, coffre Ansible, état Terraform) sont inchangés. Chaque fournisseur reste facultatif : un environnement GitHub n'a besoin que des identifiants des fournisseurs qu'il utilise.

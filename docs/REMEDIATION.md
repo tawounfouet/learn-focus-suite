@@ -1,6 +1,6 @@
-# Remédiation de la maquette — learn-focus-suite
+# Remédiation de la maquette - learn-focus-suite
 
-> **Version** : 1.0 — 8 décembre 2026
+> **Version** : 1.0 - 8 décembre 2026
 > **Base** : commit `205c65b` (3 février 2026) de [tawounfouet/learn-focus-suite](https://github.com/tawounfouet/learn-focus-suite)
 > **Source** : audit du 8 décembre 2026 (constats H1–H5, M1–M7, F1–F8)
 
@@ -82,7 +82,7 @@ La maquette est considérée prête quand **tous** les critères suivants sont v
 
 | Lot | Contenu | Constats traités | Charge estimée | Dépend de |
 |---|---|---|---|---|
-| 0 | Socle, dépendances, outillage | H4, H5, F1, F2, F5, F7 | 0,5 j | — |
+| 0 | Socle, dépendances, outillage | H4, H5, F1, F2, F5, F7 | 0,5 j | - |
 | 1 | Modèle de données et couche mock persistée | H1, M2 | 1,5 j | 0 |
 | 2 | Routage, navigation, rôles de démo | M1, routes fantômes, H2 (démo) | 1 j | 1 |
 | 3 | Coquille applicative responsive | H3, M3 | 1 j | 2 |
@@ -98,7 +98,7 @@ Découpage conseillé : **une pull request par lot**. Les lots 4, 5 et 6 peuvent
 
 ---
 
-## 4. Lot 0 — Socle, dépendances, outillage
+## 4. Lot 0 - Socle, dépendances, outillage
 
 **But** : un dépôt qui s'installe, compile en mode strict et ne contient plus de vulnérabilité connue haute ou critique.
 
@@ -107,7 +107,7 @@ Découpage conseillé : **une pull request par lot**. Les lots 4, 5 et 6 peuvent
 La branche 6 de React Router conserve des failles non corrigées (redirections ouvertes, ReDoS dans `matchPath`). Il faut passer en **v7**. En mode déclaratif (`<BrowserRouter>` + `<Routes>`), la migration ne demande aucun changement de code : le paquet `react-router-dom` v7 réexporte la même API. Les 19 routes ont été vérifiées après montée de version.
 
 ```jsonc
-// package.json — extraits
+// package.json - extraits
 "dependencies": {
   "react-router-dom": "^7.18.7",
   "zod": "^4.6.7",                  // ne garder que si utilisé (lot 5)
@@ -150,7 +150,7 @@ Résultat mesuré après ces changements : `npm ci` OK, build OK, `tsc --strict`
 - [x] Ajouter Prettier, avec un script `format` et une vérification `format:check`
 - [x] Supprimer le code mort : `pages/Index.tsx`, `components/NavLink.tsx`, `App.css`. Garder `EmptyState`, `LMSSkeleton` et `LMSBadge` **seulement** s'ils sont branchés aux lots 4 à 6 (F5).
 - [x] Retirer les dépendances inutilisées après les lots 4 à 6 (vérification avec `npx knip`) (F5)
-- [x] `index.html` : `lang="fr"`, vrai titre (« LearnHub — Démo LMS »), description, favicon et image og propres, plus de référence à Lovable (F7)
+- [x] `index.html` : `lang="fr"`, vrai titre (« LearnHub - Démo LMS »), description, favicon et image og propres, plus de référence à Lovable (F7)
 - [x] `package.json` : `"name": "learnhub-demo"`, `"version": "0.1.0"`, `"engines": { "node": ">=20" }`
 - [x] Réécrire `README.md` : présentation, captures, stack, scripts, structure, mention « démo, données simulées » (F7)
 
@@ -158,7 +158,7 @@ Résultat mesuré après ces changements : `npm ci` OK, build OK, `tsc --strict`
 
 ---
 
-## 5. Lot 1 — Modèle de données et couche mock
+## 5. Lot 1 - Modèle de données et couche mock
 
 **But** : une seule source de vérité, normalisée, accessible uniquement par une couche de services asynchrone. Les pages ne lisent plus jamais de tableau en dur (H1) et tous les chiffres sont **dérivés**, pas stockés (M2).
 
@@ -168,7 +168,7 @@ Résultat mesuré après ces changements : `npm ci` OK, build OK, `tsc --strict`
 src/
   domain/
     types.ts          # types métier
-    selectors.ts      # calculs dérivés (progression, stats…) — purs et testés
+    selectors.ts      # calculs dérivés (progression, stats…) - purs et testés
   data/
     seed/             # jeux de données initiaux (courses.ts, users.ts…)
     mockDb.ts         # base en mémoire + persistance localStorage
@@ -235,7 +235,7 @@ export const progressPct = (e: Enrollment | undefined, total: number) =>
 ### 5.4 Couche mock
 
 ```ts
-// src/data/mockDb.ts — principe
+// src/data/mockDb.ts - principe
 const STORAGE_KEY = "learnhub-demo:v1";
 const latency = () => new Promise((r) => setTimeout(r, 150 + Math.random() * 250));
 
@@ -268,7 +268,7 @@ export const resetDemo = () => localStorage.removeItem(STORAGE_KEY);
 
 ---
 
-## 6. Lot 2 — Routage, navigation, rôles de démo
+## 6. Lot 2 - Routage, navigation, rôles de démo
 
 ### 6.1 Plan des routes cible
 
@@ -311,14 +311,14 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 - [x] `DemoSessionProvider` : rôle courant `learner | instructor | admin`, persisté en `localStorage`, exposé par `useDemoSession()`
 - [x] Le sélecteur « Démo : Changer de vue » modifie le rôle **puis** navigue vers l'accueil du rôle. Il reste visible quand la sidebar est réduite (menu déroulant sur l'avatar).
 - [x] Garde `<RequireRole role="admin">` : sur une route d'un autre rôle, afficher « Cette page est réservée aux administrateurs », avec un bouton « Passer en vue Admin (démo) ». Pas de redirection silencieuse.
-- [x] Bandeau discret « Mode démonstration — données fictives » dans la coquille, refermable
+- [x] Bandeau discret « Mode démonstration - données fictives » dans la coquille, refermable
 - [x] Bouton « Déconnexion » : ouvre une boîte de dialogue « Mode démo : réinitialiser la session ? », au lieu d'une icône inerte
 
 **Critères d'acceptation** : chaque route du tableau affiche son propre `<h1>` ; le bouton retour du navigateur fonctionne entre les leçons ; un lien copié vers une leçon ouvre exactement cette leçon.
 
 ---
 
-## 7. Lot 3 — Coquille applicative responsive
+## 7. Lot 3 - Coquille applicative responsive
 
 **Problème** (H3) : `DashboardLayout` applique `paddingLeft: 256px` en style inline, et la sidebar est fixe à toutes les tailles. Sur un écran de 390 px, les pages mesurent de 419 à 836 px de large.
 
@@ -362,7 +362,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 
 ---
 
-## 8. Lot 4 — Parcours apprenant
+## 8. Lot 4 - Parcours apprenant
 
 ### 8.1 Tableau de bord `/`
 
@@ -399,7 +399,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 - [x] Bouton **« Marquer comme terminée »** (mutation), puis passage automatique à la leçon suivante avec un toast ; état « Terminée ✓ » réversible
 - [x] Rendu selon le type de leçon :
   - `video` : élément `<video>` natif avec une courte vidéo libre de droits servie localement (ou un lecteur simulé **cohérent** : barre et minuteur qui avancent réellement, pas « 7:23 / 20:15 » fixe) ; contrôles avec libellés
-  - `reading` : contenu rendu avec `@tailwindcss/typography` — *à partir de blocs structurés (titres, paragraphes, listes, code, encadrés) plutôt que de Markdown, sans dépendance supplémentaire*
+  - `reading` : contenu rendu avec `@tailwindcss/typography` - *à partir de blocs structurés (titres, paragraphes, listes, code, encadrés) plutôt que de Markdown, sans dépendance supplémentaire*
   - `quiz` : 3 à 5 questions à choix multiple, correction, score ; la leçon est terminée si le score ≥ 70 %
   - `exercise` : énoncé + zone de réponse + « Soumettre » (simulé)
 - [x] Onglets Description, Ressources et Discussion construits avec `Tabs` shadcn (navigation clavier et rôles ARIA fournis)
@@ -418,7 +418,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 
 ---
 
-## 9. Lot 5 — Parcours formateur
+## 9. Lot 5 - Parcours formateur
 
 ### 9.1 Création et édition de cours (M6)
 
@@ -426,7 +426,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 - [x] react-hook-form + schéma zod : titre (5 à 100 caractères), description (≥ 50), catégorie et niveau obligatoires, prix ≥ 0, au moins 1 module avec 1 leçon pour publier
 - [x] Messages d'erreur sous les champs, `aria-invalid`, focus sur la première erreur
 - [x] Champs de titre de leçon et sélecteurs de type **contrôlés** (aujourd'hui `value` sans `onChange` : champ figé)
-- [x] Ajouter, renommer, supprimer (avec confirmation) et réordonner modules et leçons — *réordonnancement par boutons monter / descendre, accessibles au clavier ; poignées de glisser-déposer retirées (pas de dépendance supplémentaire)*
+- [x] Ajouter, renommer, supprimer (avec confirmation) et réordonner modules et leçons - *réordonnancement par boutons monter / descendre, accessibles au clavier ; poignées de glisser-déposer retirées (pas de dépendance supplémentaire)*
 - [x] Image de couverture : glisser-déposer et clic réels, contrôle type et taille (≤ 5 Mo), aperçu
 - [x] Tags en « chips » (Entrée pour ajouter, croix pour retirer)
 - [x] Statut : Brouillon ou « Soumettre pour révision » (le statut « Publié » est réservé à l'admin)
@@ -443,7 +443,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 
 ---
 
-## 10. Lot 6 — Parcours administrateur
+## 10. Lot 6 - Parcours administrateur
 
 - [x] `/admin/users` : table paginée, recherche, filtre par rôle ; actions : changer le rôle, suspendre, réactiver (avec confirmation) ; « Ajouter un utilisateur » → `Dialog` avec formulaire validé
 - [x] `/admin/courses` : file de modération des cours « En révision » ; actions Publier, Refuser (avec motif) ; le statut se reflète côté formateur
@@ -454,7 +454,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 
 ---
 
-## 11. Lot 7 — Accessibilité (WCAG 2.2 AA)
+## 11. Lot 7 - Accessibilité (WCAG 2.2 AA)
 
 État mesuré : 2 à 7 boutons sans nom accessible par page, aucun `aria-label` ni `htmlFor` dans le code applicatif, 9 imbrications `<button>` dans `<a>` sur la fiche cours (M4).
 
@@ -476,7 +476,7 @@ L'authentification réelle est hors périmètre, mais le rôle ne doit plus dép
 
 ---
 
-## 12. Lot 8 — Design system, thème et contenus
+## 12. Lot 8 - Design system, thème et contenus
 
 ### 12.1 Thème et couleurs (F6)
 
@@ -512,7 +512,7 @@ Les tokens `--chart-1` à `--chart-5` existent déjà dans `index.css` et `tailw
   }
   ```
 
-- [x] Rapatrier les images en local au lieu de les lier depuis Unsplash ; remplacer les photos de visages réels par des avatars générés (F8) — *couvertures générées en SVG (≈ 3 ko chacune, plus léger que du WebP) ; avatars à initiales*
+- [x] Rapatrier les images en local au lieu de les lier depuis Unsplash ; remplacer les photos de visages réels par des avatars générés (F8) - *couvertures générées en SVG (≈ 3 ko chacune, plus léger que du WebP) ; avatars à initiales*
 
 ### 12.3 Contenus et micro-copie
 
@@ -525,7 +525,7 @@ Les tokens `--chart-1` à `--chart-5` existent déjà dans `index.css` et `tailw
 
 ---
 
-## 13. Lot 9 — Tests, performance, CI
+## 13. Lot 9 - Tests, performance, CI
 
 ### 13.1 Tests (F3)
 
@@ -590,9 +590,9 @@ jobs:
 ```
 
 - [x] Ajouter les scripts `typecheck`, `test:e2e`, `format:check`, et la dépendance `@vitest/coverage-v8` pour `--coverage`
-- [ ] Protéger la branche `main` : CI verte obligatoire, 1 relecture — *à faire par le propriétaire du dépôt dans les réglages GitHub*
+- [ ] Protéger la branche `main` : CI verte obligatoire, 1 relecture - *à faire par le propriétaire du dépôt dans les réglages GitHub*
 - [x] Dependabot (npm, hebdomadaire, versions mineures et correctifs groupés)
-- [ ] Déploiement de prévisualisation par pull request (Vercel, Netlify ou Cloudflare Pages) — *réécritures SPA prêtes (`public/_redirects`, `vercel.json`) ; il reste à connecter un hébergeur*
+- [ ] Déploiement de prévisualisation par pull request (Vercel, Netlify ou Cloudflare Pages) - *réécritures SPA prêtes (`public/_redirects`, `vercel.json`) ; il reste à connecter un hébergeur*
 
 ---
 

@@ -1,4 +1,4 @@
-# LearnHub — démo LMS
+# LearnHub - démo LMS
 
 Démonstration cliquable d'une plateforme de formation en ligne (LMS), en français, avec trois parcours complets : **apprenant**, **formateur** et **administrateur**.
 

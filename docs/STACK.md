@@ -1,6 +1,6 @@
-# LearnHub — Stack technique v1
+# LearnHub - Stack technique v1
 
-> Version du 8 décembre 2026. Document de référence : *LearnHub — Backend : architecture et spécifications v1* (décisions D1 à D14). Feuille de route : [`ROADMAP.md`](./ROADMAP.md). Modèle de données : [`DATA_MODEL.md`](./DATA_MODEL.md). API : [`API.md`](./API.md). Infrastructure : [`INFRA.md`](./INFRA.md). Décisions d'architecture : [`adr/`](./adr/README.md).
+> Version du 8 décembre 2026. Document de référence : *LearnHub - Backend : architecture et spécifications v1* (décisions D1 à D14). Feuille de route : [`ROADMAP.md`](./ROADMAP.md). Modèle de données : [`DATA_MODEL.md`](./DATA_MODEL.md). API : [`API.md`](./API.md). Infrastructure : [`INFRA.md`](./INFRA.md). Décisions d'architecture : [`adr/`](./adr/README.md).
 
 Légende du statut :
 - **Validé** : choix confirmé par le porteur du projet.

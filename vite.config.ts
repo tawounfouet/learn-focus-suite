@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => ({
       name: "learnhub-artifact-head",
       transformIndexHtml: (html: string) =>
         html
-          .replace("<title>LearnHub — Démo LMS</title>", `<title>LearnHub — Démo LMS</title>${artifactHead}`)
+          .replace("<title>LearnHub - Démo LMS</title>", `<title>LearnHub - Démo LMS</title>${artifactHead}`)
           .replace("'Inter Variable'", "'Inter'"),
     },
   ].filter(Boolean),

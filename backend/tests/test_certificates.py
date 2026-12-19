@@ -1,4 +1,4 @@
-"""Jalon J2, lot 4 : certificats (R6) — émission unique, numéro de séquence, consultation,
+"""Jalon J2, lot 4 : certificats (R6) - émission unique, numéro de séquence, consultation,
 vérification publique et PDF."""
 
 import asyncio

@@ -1,4 +1,4 @@
-# LearnHub — API (backend)
+# LearnHub - API (backend)
 
 API REST de LearnHub : Python 3.12, FastAPI, SQLAlchemy 2 (async), PostgreSQL 16, Alembic.
 Conception : [`docs/API.md`](../docs/API.md), [`docs/DATA_MODEL.md`](../docs/DATA_MODEL.md), [`docs/STACK.md`](../docs/STACK.md).

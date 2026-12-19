@@ -51,7 +51,7 @@ Contrôles de `/health/ready` :
 | Erreurs 5xx | Sentry, projet API : alerte sur tout nouveau problème, et sur plus de 10 événements en 5 minutes | Dans Sentry |
 | Erreurs du front | Sentry, projet front : nouveau problème | Dans Sentry |
 | Site ou API injoignable | Moniteur HTTP sur `https://<domaine>/api/v1/health/ready` toutes les minutes, alerte après 2 échecs | Sentry Uptime ou tout service équivalent |
-| File de tâches arrêtée, e-mails bloqués | Le même moniteur : `/health/ready` répond 503 | — |
+| File de tâches arrêtée, e-mails bloqués | Le même moniteur : `/health/ready` répond 503 | - |
 | Échec de sauvegarde | Signal de vie après chaque sauvegarde pgBackRest réussie ; moniteur « cron » quotidien (marge de 2 h) | `vault_backup_checkin_url` (base auto-hébergée) |
 | Disque de la base | Signal de vie horaire tant que le disque des données est rempli à moins de 85 % ; moniteur « cron » horaire | `vault_disk_checkin_url` (base auto-hébergée) |
 

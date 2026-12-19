@@ -1,4 +1,4 @@
-# Revue de sécurité — OWASP ASVS niveau 2
+# Revue de sécurité - OWASP ASVS niveau 2
 
 **Statut** : revue initiale du 13 décembre 2026 (préparation du jalon J5), à refaire avant la mise en production.
 **Référentiel** : OWASP ASVS 5.0, niveau 2, chapitre par chapitre. Les exigences sans objet pour LearnHub (OAuth fournisseur, WebRTC, etc.) sont omises.
@@ -14,7 +14,7 @@ Constats, par priorité :
 
 | N° | Constat | Priorité | Échéance |
 | --- | --- | --- | --- |
-| S-1 | ~~Widget Friendly Captcha absent du front~~ : corrigé (widget sur l'inscription) | — | Fait |
+| S-1 | ~~Widget Friendly Captcha absent du front~~ : corrigé (widget sur l'inscription) | - | Fait |
 | S-2 | Pas de second facteur (MFA), même pour les administrateurs | Haute | J5 |
 | S-3 | L'inscription révèle qu'une adresse a déjà un compte (409) | Moyenne | J5 (décision) |
 | S-4 | Cookie de session sans préfixe `__Host-` | Basse | J5 |
@@ -25,7 +25,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 
 ## 2. Revue par chapitre
 
-### V1 — Encodage et assainissement
+### V1 - Encodage et assainissement
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Échappement HTML | Conforme | React échappe par défaut ; aucun `dangerouslySetInnerHTML` ; contenu riche des leçons en JSON TipTap rendu par composants |
 | Gabarits serveur | Conforme | Jinja (e-mails, back-office) avec échappement automatique |
 
-### V2 — Validation et logique métier
+### V2 - Validation et logique métier
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Limites anti-abus | Conforme | Limitation de débit : inscription, connexion, mot de passe oublié, renvoi de lien, confirmation du mot de passe, commentaires, avis, envois de fichiers, paiement, messages, vérification de certificat, recherche du Studio |
 | Cohérence des transitions | Conforme | Statuts des cours (brouillon, revue, planifié, publié, archivé, corbeille) vérifiés côté serveur (409 sinon) |
 
-### V3 — Sécurité du front web
+### V3 - Sécurité du front web
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Cookies | Partiel | `HttpOnly`, `Secure`, `SameSite=Lax` ; préfixe `__Host-` manquant (S-4) |
 | Liens externes | Conforme | `rel="noopener noreferrer"` sur les liens sortants |
 
-### V4 — API et services web
+### V4 - API et services web
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Erreurs normalisées | Conforme | RFC 9457 (`application/problem+json`), sans trace ni détail interne |
 | Contrat et documentation | Conforme | `/api/v1/openapi.json` et `/api/v1/docs` servis en développement et en test seulement (corrigé) |
 
-### V5 — Fichiers
+### V5 - Fichiers
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Taille et quotas | Conforme | Bornes par type de média, envoi direct vers R2 par URL signée à durée courte |
 | Stockage hors racine web | Conforme | Objets privés sur R2, lecture par URL signée ; nettoyage des objets orphelins |
 
-### V6 — Authentification
+### V6 - Authentification
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Second facteur | **À faire** | Aucun (S-2) ; ré-authentification déjà exigée pour les actions sensibles (`confirm-password`) |
 | Changement de mot de passe | Partiel | Uniquement par lien e-mail (S-5) |
 
-### V7 — Sessions
+### V7 - Sessions
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -88,14 +88,14 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Expiration | Conforme | Inactivité 12 h (30 jours avec « rester connecté »), durée maximale 30 jours |
 | Révocation | Conforme | Déconnexion, réinitialisation du mot de passe, suspension et anonymisation révoquent toutes les sessions ; pas encore de liste des sessions ni de déconnexion à distance dans le compte (amélioration possible, hors niveau 2) |
 
-### V8 — Autorisations
+### V8 - Autorisations
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
 | Contrôle côté serveur | Conforme | Dépendances FastAPI par rôle (apprenant, formateur, admin) et par propriété (un formateur ne voit que ses cours) ; tests d'accès croisés |
 | Back-office | Conforme | Admins seulement, lecture seule (transaction `READ ONLY`), liste d'adresses IP au proxy, consultations journalisées |
 
-### V9 et V11 — Jetons et cryptographie
+### V9 et V11 - Jetons et cryptographie
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -103,13 +103,13 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Clés dérivées | Conforme | HKDF depuis `LH_SECRET_KEY` (jeton CSRF lié à la session, secret du back-office) |
 | Données chiffrées au repos | Conforme | Contenu de la file d'e-mails chiffré (`LH_OUTBOX_ENCRYPTION_KEY`) |
 
-### V12 — Communications
+### V12 - Communications
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
 | TLS | Conforme | TLS de bout en bout (Caddy ACME ou Nginx), base Neon en `sslmode=require`, API écoutant sur la boucle locale |
 
-### V13 — Configuration
+### V13 - Configuration
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | Mode debug | Conforme | Documentation interactive et contrat masqués hors développement |
 | Dépendances | Conforme | `pip-audit` (dépendances figées), `npm audit` (toute vulnérabilité des dépendances livrées, HIGH et plus pour l'outillage), Trivy sur l'image (HIGH et CRITICAL), Dependabot |
 
-### V14 — Protection des données
+### V14 - Protection des données
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -125,7 +125,7 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 | RGPD | Partiel | Export des données et suppression par anonymisation faits ; registre des traitements à rédiger (J5) |
 | Journaux | Conforme | IP masquées dans le back-office ; aucun mot de passe ni jeton journalisé |
 
-### V16 — Journalisation et erreurs
+### V16 - Journalisation et erreurs
 
 | Contrôle | Statut | Mise en œuvre |
 | --- | --- | --- |
@@ -134,17 +134,17 @@ Corrigés dans cette revue : contrat OpenAPI servi en production (désormais mas
 
 ## 3. Constats ouverts
 
-**S-1 — Widget Friendly Captcha (corrigé).** L'API exige `captchaToken` à l'inscription dès que l'environnement est exposé. Le formulaire charge le SDK à la demande, avec la clé de site donnée par `GET /auth/captcha`. Il refuse l'envoi tant que le contrôle n'est pas terminé et relance le contrôle après chaque refus, car un jeton ne sert qu'une fois. La CSP autorise les cadres `*.frcapi.com`. À vérifier en recette avec la vraie clé : le widget ne peut pas être exercé hors ligne.
+**S-1 - Widget Friendly Captcha (corrigé).** L'API exige `captchaToken` à l'inscription dès que l'environnement est exposé. Le formulaire charge le SDK à la demande, avec la clé de site donnée par `GET /auth/captcha`. Il refuse l'envoi tant que le contrôle n'est pas terminé et relance le contrôle après chaque refus, car un jeton ne sert qu'une fois. La CSP autorise les cadres `*.frcapi.com`. À vérifier en recette avec la vraie clé : le widget ne peut pas être exercé hors ligne.
 
-**S-2 — Second facteur.** Le niveau 2 attend une authentification multifacteur. Proposition : TOTP (application d'authentification) avec codes de secours, obligatoire pour les administrateurs, proposé aux formateurs et aux apprenants.
+**S-2 - Second facteur.** Le niveau 2 attend une authentification multifacteur. Proposition : TOTP (application d'authentification) avec codes de secours, obligatoire pour les administrateurs, proposé aux formateurs et aux apprenants.
 
-**S-3 — Énumération à l'inscription.** Le 409 « adresse déjà utilisée » confirme l'existence d'un compte. Atténué par la limitation de débit et le CAPTCHA. Option conforme : répondre toujours « vérifiez votre boîte » et envoyer au titulaire existant un e-mail « vous avez déjà un compte ». Coût : un parcours d'inscription moins direct. À décider.
+**S-3 - Énumération à l'inscription.** Le 409 « adresse déjà utilisée » confirme l'existence d'un compte. Atténué par la limitation de débit et le CAPTCHA. Option conforme : répondre toujours « vérifiez votre boîte » et envoyer au titulaire existant un e-mail « vous avez déjà un compte ». Coût : un parcours d'inscription moins direct. À décider.
 
-**S-4 — Préfixe `__Host-`.** Renommer le cookie `__Host-lh_session` en production (sans `Domain`, `Path=/`, `Secure`) empêche un sous-domaine de l'écraser. Les sessions en cours seraient perdues une fois.
+**S-4 - Préfixe `__Host-`.** Renommer le cookie `__Host-lh_session` en production (sans `Domain`, `Path=/`, `Secure`) empêche un sous-domaine de l'écraser. Les sessions en cours seraient perdues une fois.
 
-**S-5 — Changement de mot de passe connecté.** Ajouter `POST /me/password` (ancien et nouveau mot de passe, révocation des autres sessions, e-mail de notification).
+**S-5 - Changement de mot de passe connecté.** Ajouter `POST /me/password` (ancien et nouveau mot de passe, révocation des autres sessions, e-mail de notification).
 
-**S-6 — HSTS `preload`.** À ajouter une fois le domaine de production stabilisé, en connaissance de cause : le retrait de la liste de préchargement prend des mois.
+**S-6 - HSTS `preload`.** À ajouter une fois le domaine de production stabilisé, en connaissance de cause : le retrait de la liste de préchargement prend des mois.
 
 ## 4. Politique CSP
 
@@ -157,7 +157,7 @@ Source unique : `security/csp.json`. `{media}` y devient l'origine du stockage d
 | `img-src`, `media-src` | `'self' data: blob: {media}` | Images et médias signés, aperçus locaux avant envoi |
 | `connect-src` | `'self' {media}` | API même origine, envoi direct vers R2 |
 | `frame-src` | `https://www.youtube-nocookie.com https://*.frcapi.com` | Vidéos intégrées, widget Friendly Captcha |
-| `object-src` | `'none'` | — |
+| `object-src` | `'none'` | - |
 | `frame-ancestors` | `'none'` | Anti-clickjacking |
 
 Le back-office a sa propre politique, plus stricte (`backend/app/backoffice/__init__.py`).

@@ -1,4 +1,4 @@
-# LearnHub — Infrastructure (IaC)
+# LearnHub - Infrastructure (IaC)
 
 Toute l'infrastructure est décrite dans ce dossier. Spécifications : [`docs/INFRA.md`](../docs/INFRA.md) ; plan : [`docs/INFRA_PLAN.md`](../docs/INFRA_PLAN.md) ; raisons des choix : [ADR](../docs/adr/README.md).
 
