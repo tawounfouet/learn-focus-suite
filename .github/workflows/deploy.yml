@@ -145,7 +145,7 @@ jobs:
       - run: tar -C dist -czf front.tar.gz .
       # Code de l'API pour le moteur systemd (ADR 0009) ; ignoré par le moteur docker.
       - run: git archive --format=tar.gz -o backend.tar.gz HEAD:backend
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: front
           path: |
