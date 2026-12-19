@@ -181,6 +181,8 @@ jobs:
               "app_mail_from": f"LearnHub <no-reply@{domain}>",
               "app_resend_api_key": "",
               "app_noindex": True,
+              # Image publiée plus haut, nommée d'après le dépôt (suit un éventuel renommage).
+              "app_image": f"ghcr.io/{os.environ['GITHUB_REPOSITORY'].lower()}-api",
               "app_registry_username": os.environ["REGISTRY_USER"],
               "app_registry_token": os.environ["REGISTRY_TOKEN"],
           }

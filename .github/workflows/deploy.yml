@@ -219,6 +219,7 @@ jobs:
         run: |
           ansible-playbook -i "$INVENTORY" playbooks/deploy.yml \
             -e app_version=${{ needs.target.outputs.sha }} \
+            -e app_image=ghcr.io/${{ github.repository }}-api \
             -e app_front_archive="$RUNNER_TEMP/front.tar.gz" \
             -e app_backend_archive="$RUNNER_TEMP/backend.tar.gz"
       - id: url

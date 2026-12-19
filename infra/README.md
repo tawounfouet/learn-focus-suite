@@ -70,7 +70,7 @@ Chaque racine a son propre état (`<env>/<racine>/terraform.tfstate` dans R2). L
 | Cloudflare R2 | Le compartiment d'état `learnhub-tfstate`, créé à la main en juridiction UE, et un jeton R2 *Object Read & Write* limité à ce compartiment (identifiant et secret S3). |
 | Neon | Une clé API (recette uniquement). |
 | Azure | Un abonnement, et une identité pour Terraform (voir ci-dessous). |
-| AWS (facultatif) | Un compte, et un rôle IAM assumable par GitHub (OIDC : fournisseur d'identité `token.actions.githubusercontent.com`, condition sur `repo:tawounfouet/learn-focus-suite:environment:<env>`). En local : un profil (`AWS_PROFILE`). |
+| AWS (facultatif) | Un compte, et un rôle IAM assumable par GitHub (OIDC : fournisseur d'identité `token.actions.githubusercontent.com`, condition sur `repo:tawounfouet/learnhub:environment:<env>`). En local : un profil (`AWS_PROFILE`). |
 | GCP (facultatif) | Un projet par environnement, un compte de service et un fournisseur Workload Identity Federation pour GitHub (OIDC). En local : `gcloud auth application-default login`. |
 | DigitalOcean (facultatif) | Un jeton API personnel en lecture-écriture. |
 | SSH | Une paire de clés dédiée au déploiement : `ssh-keygen -t ed25519 -f learnhub-deploy -C deploy@learnhub`. |
@@ -86,7 +86,7 @@ az ad sp create --id <appId>
 az ad app federated-credential create --id <appId> --parameters '{
   "name": "github-staging",
   "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:tawounfouet/learn-focus-suite:environment:staging",
+  "subject": "repo:tawounfouet/learnhub:environment:staging",
   "audiences": ["api://AzureADTokenExchange"]
 }'
 az role assignment create --assignee <appId> --role Contributor --scope /subscriptions/<abonnement>
@@ -162,7 +162,7 @@ Si le paquet GHCR de l'image est privé, ajouter au coffre `vault_registry_usern
 - **Production** : `git tag v1.0.0 && git push origin v1.0.0`, puis approbation dans GitHub.
 - **À la main** : workflow *Déploiement* (bouton *Run workflow*), ou `make deploy ENV=staging PROVIDER=hetzner VERSION=<sha> FRONT=front.tar.gz`.
 
-Une version est l'image `ghcr.io/tawounfouet/learn-focus-suite-api:<sha>` et l'archive du front construite avec `npm run build:release` (mode API réelle imposé), qui contient `version.json`. Le workflow refuse un commit absent de `main` ou sans CI verte, et échoue si l'environnement n'est pas provisionné. Le playbook télécharge l'image, applique les migrations (`alembic upgrade head`), redémarre l'API et le worker de la file des e-mails, publie le front, puis contrôle `https://<domaine>/api/v1/health`, la page d'accueil et le SHA servi par `version.json`. En cas d'échec, l'image et le front précédents sont remis en service. Les migrations ne sont pas annulées : chaque migration doit rester compatible avec la version précédente du code.
+Une version est l'image `ghcr.io/tawounfouet/learnhub-api:<sha>` et l'archive du front construite avec `npm run build:release` (mode API réelle imposé), qui contient `version.json`. Le workflow refuse un commit absent de `main` ou sans CI verte, et échoue si l'environnement n'est pas provisionné. Le playbook télécharge l'image, applique les migrations (`alembic upgrade head`), redémarre l'API et le worker de la file des e-mails, publie le front, puis contrôle `https://<domaine>/api/v1/health`, la page d'accueil et le SHA servi par `version.json`. En cas d'échec, l'image et le front précédents sont remis en service. Les migrations ne sont pas annulées : chaque migration doit rester compatible avec la version précédente du code.
 
 ## Modifier l'infrastructure
 

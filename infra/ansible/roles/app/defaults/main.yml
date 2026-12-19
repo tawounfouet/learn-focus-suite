@@ -25,8 +25,9 @@ app_backend_archive: ""
 # vide : pas de service worker.
 app_worker_command: "python -m app.scripts.worker"
 
-# Image de l'API construite par la CI ; l'étiquette est le SHA du commit.
-app_image: ghcr.io/tawounfouet/learn-focus-suite-api
+# Image de l'API construite par la CI ; l'étiquette est le SHA du commit. Les workflows passent ce
+# nom d'après celui du dépôt (ghcr.io/<propriétaire>/<dépôt>-api) : il suit un renommage.
+app_image: ghcr.io/tawounfouet/learnhub-api
 # Identifiants du registre, si le paquet GHCR est privé.
 app_registry: ghcr.io
 app_registry_username: ""
