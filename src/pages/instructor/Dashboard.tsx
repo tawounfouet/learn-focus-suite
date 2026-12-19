@@ -90,7 +90,11 @@ export default function InstructorDashboard() {
                   }}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                    <BarChart
+                      accessibilityLayer={false}
+                      data={chartData}
+                      margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
+                    >
                       <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
                       <XAxis
                         dataKey="month"

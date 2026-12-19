@@ -16,7 +16,7 @@ import {
   useLearnerDashboard,
   useMyCourses,
 } from "@/hooks/queries";
-import { chartTheme } from "@/lib/chart-theme";
+import { chartTheme, tooltipFormatter } from "@/lib/chart-theme";
 import { formatDate, formatDuration, formatMonthShort, formatNumber, NBSP, plural } from "@/lib/format";
 
 export default function LearnerDashboard() {
@@ -137,7 +137,11 @@ export default function LearnerDashboard() {
           }}
         >
           <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={chartData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+            <AreaChart
+              accessibilityLayer={false}
+              data={chartData}
+              margin={{ top: 5, right: 5, left: -20, bottom: 0 }}
+            >
               <defs>
                 <linearGradient id="learner-hours" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={chartTheme.series[0]} stopOpacity={0.3} />
@@ -154,7 +158,7 @@ export default function LearnerDashboard() {
               <YAxis tick={chartTheme.axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
               <Tooltip
                 {...chartTheme.tooltip}
-                formatter={(v: number) => [`${v.toLocaleString("fr-FR")}${NBSP}h`, "Temps"]}
+                formatter={tooltipFormatter((v) => `${v.toLocaleString("fr-FR")}${NBSP}h`, "Temps")}
               />
               <Area
                 type="monotone"

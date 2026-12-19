@@ -18,7 +18,7 @@ import { QueryState } from "@/components/common/QueryState";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAdminReports } from "@/hooks/queries";
-import { chartTheme } from "@/lib/chart-theme";
+import { chartTheme, tooltipFormatter } from "@/lib/chart-theme";
 import { downloadCsv } from "@/lib/csv";
 import {
   formatMoney,
@@ -91,7 +91,11 @@ export default function Reports() {
                   )}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <LineChart data={series} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                    <LineChart
+                      accessibilityLayer={false}
+                      data={series}
+                      margin={{ top: 5, right: 10, left: -20, bottom: 0 }}
+                    >
                       <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
                       <XAxis
                         dataKey="month"
@@ -137,7 +141,11 @@ export default function Reports() {
                   }}
                 >
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={series} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                    <BarChart
+                      accessibilityLayer={false}
+                      data={series}
+                      margin={{ top: 5, right: 10, left: 0, bottom: 0 }}
+                    >
                       <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
                       <XAxis
                         dataKey="month"
@@ -154,7 +162,7 @@ export default function Reports() {
                       />
                       <Tooltip
                         {...chartTheme.tooltip}
-                        formatter={(v: number) => [formatMoney(v), "Revenus nets (HT)"]}
+                        formatter={tooltipFormatter(formatMoney, "Revenus nets (HT)")}
                       />
                       <Bar dataKey="revenus" fill={chartTheme.series[2]} radius={[4, 4, 0, 0]} />
                     </BarChart>
